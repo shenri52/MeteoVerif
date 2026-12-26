@@ -31,8 +31,8 @@ internal object ComfortRiskNarratives {
         }.distinct()
         val explanation = when {
             reasons.isEmpty() -> "Les paramètres exploitables conduisent à ce niveau de confort sur la période."
-            reasons.size == 1 -> "Ce classement s'explique principalement parce que \${reasons.single()}."
-            else -> "Ce classement s'explique notamment parce que \${reasons.dropLast(1).joinToString(", ")}, et que \${reasons.last()}."
+            reasons.size == 1 -> "Ce classement s'explique principalement parce que ${reasons.single()}."
+            else -> "Ce classement s'explique notamment parce que ${reasons.dropLast(1).joinToString(", ")}, et que ${reasons.last()}."
         }
         return if (hours.any { it.incomplete }) {
             "$explanation Certaines données sont incomplètes ou incompatibles ; l'évaluation reste prudente."
@@ -66,11 +66,11 @@ internal object ComfortRiskNarratives {
         val modelReason = if (drivers.isEmpty()) "les signaux météorologiques exploitables" else drivers.joinToString(", ")
         val explanation = when {
             officialRank > modelRisk ->
-                "Le niveau est fixé par la vigilance officielle Météo-France \${official.label.lowercase(java.util.Locale.FRENCH)}, qui constitue un plancher de sécurité pour cette date."
+                "Le niveau est fixé par la vigilance officielle Météo-France ${official.label.lowercase(java.util.Locale.FRENCH)}, qui constitue un plancher de sécurité pour cette date."
             modelRisk > officialRank ->
-                "La vigilance officielle est \${official.label.lowercase(java.util.Locale.FRENCH)}, mais $modelReason conduisent MeteoVerif à estimer un risque supérieur."
+                "La vigilance officielle est ${official.label.lowercase(java.util.Locale.FRENCH)}, mais $modelReason conduisent MeteoVerif à estimer un risque supérieur."
             officialRank > 1 ->
-                "La vigilance officielle \${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau de risque."
+                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau de risque."
             modelRisk > 1 ->
                 "La vigilance officielle est verte, mais $modelReason justifient un risque MeteoVerif plus élevé."
             else ->
