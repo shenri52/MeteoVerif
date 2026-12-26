@@ -98,4 +98,63 @@ class OutingAssessmentTest {
         assertTrue(text.contains("vigilance officielle est verte"))
         assertTrue(text.contains("vent"))
     }
+
+    @Test fun minorityRainSignalKeepsThePeriodPossibleWithPrecautions() {
+        assertEquals(
+            OutingAdvice.POSSIBLE_WITH_PRECAUTIONS,
+            OutingAssessment.evaluate(hour(dryCount = 4))
+        )
+    }
+
+    @Test fun oneSevereThermalSignalCannotBeAveragedAway() {
+        assertEquals(
+            OutingAdvice.DISCOURAGED,
+            OutingAssessment.evaluate(
+                hour(
+                    thermalCount = 1,
+                    thermalComfort = ComfortLevel.DISCOURAGED,
+                    thermalRisk = RiskLevel.VERY_HIGH
+                )
+            )
+        )
+    }
+
+    @Test fun insufficientCompatibleThermalCoverageNeverProducesAReassuringAdvice() {
+        assertEquals(
+            OutingAdvice.NOT_EVALUABLE,
+            OutingAssessment.evaluate(hour(thermalCount = 2))
+        )
+    }
+
+    @Test fun yellowOfficialVigilanceIsExplainedAsTheMinimumRiskLevel() {
+        val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
+        val model = ModelComfortRisk(
+            "AROME", start, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW,
+            neutral, neutral, neutral, PhenomenonAssessment(null, null, false), false
+        )
+        val assessment = HourComfortRisk(
+            start, ComfortLevel.FAVORABLE, RiskLevel.MODERATE,
+            DepartmentVigilance.YELLOW, false, listOf(model)
+        )
+        val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
+        assertTrue(text.contains("vigilance officielle jaune"))
+        assertTrue(text.contains("plancher") || text.contains("minimum"))
+    }
+
+    @Test fun comfortExplanationNamesTheThermalDriverWhenItDeterminesTheLevel() {
+        val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
+        val heat = PhenomenonAssessment(
+            ComfortLevel.UNFAVORABLE, RiskLevel.HIGH, false, listOf("Humidex calculé : 42.0.")
+        )
+        val model = ModelComfortRisk(
+            "AROME", start, ComfortLevel.UNFAVORABLE, RiskLevel.HIGH,
+            neutral, heat, neutral, PhenomenonAssessment(null, null, false), false
+        )
+        val assessment = HourComfortRisk(
+            start, ComfortLevel.UNFAVORABLE, RiskLevel.HIGH,
+            DepartmentVigilance.GREEN, false, listOf(model)
+        )
+        val text = ComfortRiskNarratives.comfort(listOf(assessment), ComfortLevel.UNFAVORABLE)
+        assertTrue(text.contains("chaleur et l'humidité"))
+    }
 }
