@@ -111,6 +111,7 @@ internal object OutingAssessment {
         if ((maxWind ?: 0.0) > 30.0) reasons += "le vent dépasse 30 km/h"
         if ((thermalWorst?.rank ?: 0) >= 3) reasons += "la chaleur ou le froid rend la sortie peu confortable"
         if ((riskWorst?.rank ?: 0) >= 3) reasons += "le niveau de risque météo est élevé"
+        else if ((riskWorst?.rank ?: 0) == 2) reasons += "le risque estimé reste modéré"
         if (hours.any { it.officialVigilance == DepartmentVigilance.YELLOW }) reasons += "la vigilance officielle est jaune"
         if (hours.any { it.officialVigilance == DepartmentVigilance.ORANGE || it.officialVigilance == DepartmentVigilance.RED }) {
             reasons += "la vigilance officielle impose une prudence renforcée"
@@ -118,7 +119,7 @@ internal object OutingAssessment {
         return when {
             reasons.isNotEmpty() -> "Avis établi notamment parce que ${reasons.distinct().joinToString(" ; ")}."
             advice == OutingAdvice.FAVORABLE ->
-                "Pas de signal défavorable majeur : pluie peu probable selon les modèles, vent limité et absence d'extrême thermique détecté."
+                "Pas de signal défavorable majeur : aucun modèle horaire disponible ne signale de pluie, le vent reste limité et aucun extrême thermique n'est détecté."
             else ->
                 "Les conditions restent envisageables, mais le confort ou le niveau de risque justifie des précautions."
         }
