@@ -46,6 +46,7 @@ Les publications sont préparées directement par GitHub Actions : vérification
 
 - [Cahier des charges](docs/CAHIER_DES_CHARGES.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Méthodologie de lecture de « En Bref » et des meilleurs créneaux](docs/METHODOLOGIE_LECTURE.md)
 - [Fournisseurs et conditions d'accès](docs/FOURNISSEURS.md)
 - [Guide de configuration](docs/GUIDE_CONFIGURATION_API.md)
 - [Compilation et Releases](docs/BUILD_ET_RELEASE.md)

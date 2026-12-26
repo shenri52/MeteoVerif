@@ -872,7 +872,7 @@ class MainActivity : Activity() {
         )
         renderComfortRiskSection(riskPanel)
         bestSlotsContainer.addView(sectionTitle("Meilleurs créneaux pour sortir"))
-        bestSlotsContainer.addView(label("En cours de développement — à utiliser avec prudence.", 11f, muted).apply { setPadding(0, 0, 0, dp(6)) })
+        bestSlotsContainer.addView(label("Estimation indicative — à utiliser avec prudence.", 11f, muted).apply { setPadding(0, 0, 0, dp(6)) })
         bestSlotsContainer.addView(label("Créneaux continus d'au moins 2 heures repérés à partir des prévisions disponibles.", 12f, muted)
             .apply { setPadding(0, 0, 0, dp(8)) })
 
@@ -1242,6 +1242,27 @@ class MainActivity : Activity() {
         developer.addView(TextView(this).apply { text = "Dépôt GitHub : github.com/shenri52/MeteoVerif"; textSize = 12f; setTextColor(blue); setPadding(0, dp(4), 0, dp(4)); autoLinkMask = android.text.util.Linkify.WEB_URLS; linksClickable = true; setLinkTextColor(blue); movementMethod = android.text.method.LinkMovementMethod.getInstance(); setOnClickListener { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/shenri52/MeteoVerif"))) } })
         developer.addView(Button(this).apply { text = "Vérifier les mises à jour"; isAllCaps = false; textSize = 12f; setTextColor(Color.WHITE); background = rounded(blue, 12); minHeight = 0; minimumHeight = 0; setPadding(dp(8), 0, dp(8), 0); setOnClickListener { checkForUpdates() } }, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(8) })
         pageContent.addView(developer, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+        pageContent.addView(sectionTitle("Méthodologie des calculs"))
+        val summaryMethod = card()
+        summaryMethod.addView(title("En Bref · prochaines 6 h et 12 h", 14f).apply { setTextColor(blue) })
+        summaryMethod.addView(justifiedLabel(
+            "Température : les valeurs minimales et maximales disponibles sont regroupées sur toute la période, tous modèles confondus. L'écart correspond à la plus grande différence entre modèles à une même heure ; il ne s'agit pas de l'écart entre le minimum et le maximum de toute la période.\n\nPluie : chaque modèle n'est retenu que si ses intervalles valides couvrent toute la période sans trou ni chevauchement. L'application compare ensuite les cumuls complets disponibles. Un cumul partiel ou un intervalle qui déborde de la période est écarté ; les cumuls sur plusieurs heures ne sont jamais répartis artificiellement.\n\nVent : les valeurs disponibles sont regroupées pour afficher le minimum et le maximum. L'écart est la plus grande différence entre modèles à une même heure. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
+            11f, ink
+        ).apply { setPadding(0, dp(6), 0, 0) })
+        pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val slotsMethod = card()
+        slotsMethod.addView(title("Meilleurs créneaux pour sortir", 14f).apply { setTextColor(blue) })
+        slotsMethod.addView(justifiedLabel(
+            "La recherche porte sur les prochaines 24 heures et repère des périodes continues d'au moins deux heures. Elle utilise les cinq sources avec précipitations horaires : AROME, ARPEGE, ICON, UKMO et MET Norway. Infoclimat est exclu de ce calcul, car ses cumuls sont fournis sur trois heures.\n\nPour chaque heure, il faut au moins trois modèles avec une donnée de pluie exploitable ; au moins 75 % des modèles disponibles doivent ne pas annoncer de pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie). Il faut aussi au moins trois valeurs de vent disponibles, et le vent maximal parmi elles doit être inférieur ou égal à 30 km/h.\n\nLes périodes retenues sont classées d'abord par durée décroissante, puis par vent maximal croissant ; jusqu'à trois créneaux sont affichés. La température moyenne est une information indicative : elle ne décide pas du classement. Si les données sont insuffisantes, aucun créneau n'est proposé.",
+            11f, ink
+        ).apply { setPadding(0, dp(6), 0, 0) })
+        slotsMethod.addView(justifiedLabel(
+            "Ces critères simples ne constituent ni une prévision garantie ni un conseil de sécurité. Ils ne remplacent pas la vigilance officielle. Les cartes Confort et Risque sont une évaluation distincte : elles ne modifient pas le classement des meilleurs créneaux.",
+            10f, muted
+        ).apply { setPadding(0, dp(8), 0, 0) })
+        pageContent.addView(slotsMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
         pageContent.addView(sectionTitle("Fournisseurs météo et licences"))
         val sourceTitle = TextView(this).apply { textSize = 14f; setTextColor(blue); setTypeface(null, Typeface.BOLD); setPadding(0, dp(8), 0, dp(4)) }
         val sourceDescription = TextView(this).apply {

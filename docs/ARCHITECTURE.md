@@ -22,9 +22,13 @@ Les échéances sont affichées en heure locale et les comparaisons utilisent le
 
 L'écran Synthèse affiche la vignette officielle départementale Météo-France dans une WebView. Le code départemental est déterminé à partir des coordonnées de la ville sélectionnée par l'API Découpage administratif de geo.api.gouv.fr, puis mémorisé localement. La vignette distante reste indépendante des évaluations de risque MeteoVerif et se met à jour selon le rythme du service officiel. Un bouton ouvre la page officielle du département dans le navigateur ; son adresse est construite à partir du nom officiel du département fourni par geo.api.gouv.fr. Sa couleur reprend le niveau maximal officiel du jour lu sur la page accessible Météo-France. Le niveau est mis en cache 15 minutes. Si la page ne peut pas être interprétée de façon fiable, le bouton reste neutre plutôt que d'afficher un faux niveau vert.
 
+## Résumé « En Bref »
+
+Pour les horizons de 6 h et 12 h, les températures et les vents affichent les minima et maxima parmi les valeurs disponibles de tous les modèles et de toutes les heures de la période. L'écart est la différence maximale entre modèles à une même heure. Pour la pluie, un modèle n'est retenu que si ses intervalles valides couvrent exactement toute la période, de façon continue ; les cumuls complets disponibles sont ensuite comparés. Les intervalles incomplets ou débordant de l'horizon sont ignorés. Les cumuls ne sont jamais ventilés artificiellement.
+
 ## Meilleurs créneaux
 
-L'écran utilise les quatre sources fournissant des précipitations horaires : AROME, ICON, UKMO et MET Norway. Infoclimat GFS reste dans la comparaison détaillée, mais ses cumuls sur trois heures ne sont pas convertis artificiellement en valeurs horaires.
+L'écran utilise les cinq sources fournissant des précipitations horaires : AROME, ARPEGE, ICON, UKMO et MET Norway. Infoclimat GFS reste dans la comparaison détaillée, mais ses cumuls sur trois heures ne sont pas convertis artificiellement en valeurs horaires.
 
 Le calcul repère des plages continues d'au moins deux heures. Il demande au moins trois modèles avec une donnée de pluie, au moins 75 % de ces modèles sans pluie annoncée, au moins trois modèles avec une donnée de vent et un vent maximal prévu inférieur ou égal à 30 km/h. Les seuils sont affichés dans l'écran. La température est présentée comme information complémentaire et ne décide pas à elle seule du classement.
 
