@@ -28,8 +28,7 @@ internal object UpdateSecurity {
             uri.userInfo != null || (uri.port != -1 && uri.port != 443)
         ) return false
         val path = uri.path ?: return false
-        return path.startsWith("/shenri52/MeteoComparateur/releases/download/") ||
-            path.startsWith("/shenri52/MeteoVerif/releases/download/")
+        return path.startsWith("/shenri52/MeteoVerif/releases/download/")
     }
 
     fun isValidSha256(value: String?): Boolean = value != null && sha256Pattern.matches(value)
