@@ -20,8 +20,8 @@ class UpdateSecurityTest {
         assertFalse(UpdateSecurity.isNewerVersion("unknown", "latest"))
     }
 
-    @Test fun releaseAssetUrlAcceptsBothRepositoryNamesAndRejectsOtherLocations() {
-        assertTrue(UpdateSecurity.isAllowedReleaseAssetUrl(
+    @Test fun releaseAssetUrlAcceptsOnlyTheCurrentRepositoryAndRejectsOtherLocations() {
+        assertFalse(UpdateSecurity.isAllowedReleaseAssetUrl(
             "https://github.com/shenri52/MeteoComparateur/releases/download/v0.17.5/MeteoComparateur.apk"
         ))
         assertTrue(UpdateSecurity.isAllowedReleaseAssetUrl(

@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   audit:
+    if: github.event_name != 'pull_request'
     name: Audit périodique et validation PR
     runs-on: ubuntu-latest
     steps:

@@ -99,7 +99,7 @@ jobs:
             -storepass android \
             -alias androiddebugkey \
             -keypass android \
-            -dname "CN=Meteo Comparateur Temporary CI" \
+            -dname "CN=MeteoVerif Temporary CI" \
             -keyalg RSA -keysize 2048 -validity 10000
           chmod 600 "$KEYSTORE_PATH"
           {

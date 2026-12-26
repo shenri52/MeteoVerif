@@ -28,8 +28,8 @@ android {
         applicationId = "fr.meteocomparateur"
         minSdk = 26
         targetSdk = 35
-        versionCode = 47
-        versionName = "0.18.8"
+        versionCode = 48
+        versionName = "0.18.9"
     }
 
     buildTypes {

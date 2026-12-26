@@ -1,6 +1,11 @@
 name: Nettoyage des runs
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/nettoyage.yml"
   schedule:
     - cron: '0 3 * * 0'   # tous les dimanches à 3h00 (UTC)
   workflow_dispatch:       # lancement manuel possible
@@ -18,5 +23,5 @@ jobs:
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
-          retain_days: 7
+          retain_days: 3
           keep_minimum_runs: 1
