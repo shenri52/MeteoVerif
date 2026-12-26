@@ -1,6 +1,9 @@
 name: Contrôles périodiques, dépendances et sécurité
 
 on:
+  pull_request:
+    branches:
+      - main
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   audit:
+    if: github.event_name != 'pull_request'
     name: Audit périodique et validation PR
     runs-on: ubuntu-latest
     steps:
