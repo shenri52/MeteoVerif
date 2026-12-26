@@ -93,13 +93,13 @@ internal object ComfortRiskNarratives {
         }
         val explanation = when {
             officialRank > modelRisk ->
-                "Le niveau est fixé par la vigilance officielle Météo-France ${officialLabel}, qui constitue un plancher de sécurité pour cette date."
+                "Le niveau est fixé par la vigilance officielle ${officialLabel} de Météo-France, qui constitue un plancher de sécurité pour cette date."
             modelRisk > officialRank ->
-                "La vigilance officielle est ${official.label.lowercase(java.util.Locale.FRENCH)}, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
+                "La vigilance officielle est ${officialLabel}, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
             officialRank > 1 && modelRisk == officialRank ->
-                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau ; $officialAgreementDetail."
+                "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau ; $officialAgreementDetail."
             officialRank > 1 ->
-                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau de risque."
+                "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau de risque."
             modelRisk > 1 ->
                 "La vigilance officielle est verte, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
             else ->
