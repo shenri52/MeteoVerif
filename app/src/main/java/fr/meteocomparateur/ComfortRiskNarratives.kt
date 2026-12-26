@@ -58,6 +58,12 @@ internal object ComfortRiskNarratives {
             models.maxOfOrNull { it.phenomena.risk?.rank ?: 0 } ?: 0
         ).maxOrNull() ?: 0
         val official = hours.mapNotNull { it.officialVigilance }.maxByOrNull { it.ordinal }!!
+        val officialLabel = when (official) {
+            DepartmentVigilance.GREEN -> "verte"
+            DepartmentVigilance.YELLOW -> "jaune"
+            DepartmentVigilance.ORANGE -> "orange"
+            DepartmentVigilance.RED -> "rouge"
+        }
         val officialRank = when (official) {
             DepartmentVigilance.GREEN -> 1
             DepartmentVigilance.YELLOW -> 2
@@ -87,7 +93,7 @@ internal object ComfortRiskNarratives {
         }
         val explanation = when {
             officialRank > modelRisk ->
-                "Le niveau est fixé par la vigilance officielle Météo-France ${official.label.lowercase(java.util.Locale.FRENCH)}, qui constitue un plancher de sécurité pour cette date."
+                "Le niveau est fixé par la vigilance officielle Météo-France ${officialLabel}, qui constitue un plancher de sécurité pour cette date."
             modelRisk > officialRank ->
                 "La vigilance officielle est ${official.label.lowercase(java.util.Locale.FRENCH)}, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
             officialRank > 1 && modelRisk == officialRank ->
