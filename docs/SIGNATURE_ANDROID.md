@@ -4,7 +4,7 @@ Dernière révision : 23 décembre 2026.
 
 ## Certificat actuellement utilisé
 
-- Alias conservé : `meteocomparateur-release` (nom historique volontairement inchangé pour préserver la clé existante).
+- Alias technique du keystore conservé à l'identique ; il n'influence pas l'identifiant de paquet distribué.
 - Type de clé : JKS, RSA 4096 bits.
 - Empreinte SHA-256 du certificat : `9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757`.
 - Nouvel identifiant de paquet distribué : `fr.meteoverif`.
