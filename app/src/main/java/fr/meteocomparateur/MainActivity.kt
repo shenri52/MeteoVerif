@@ -747,7 +747,7 @@ class MainActivity : Activity() {
 
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
         val departmentCode = prefs.getString("vigilance_department_code", null)
-        val timezone = prefs.getString("timezone", "Europe/Paris") ?: "Europe/Paris"
+        val timezone = SafeTimeZone.from(prefs.getString("timezone", "Europe/Paris")).id
         val zone = SafeTimeZone.from(timezone)
         val periodStart = java.time.ZonedDateTime.now(zone)
             .withMinute(0).withSecond(0).withNano(0).toInstant()
