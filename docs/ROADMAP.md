@@ -18,7 +18,7 @@ Aucune nouvelle fonctionnalité. Corrections uniquement :
 - Utiliser un fuseau horaire sûr avec repli sur `Europe/Paris` dans l'actualisation et le formatage des dates/heures.
 - Interdire explicitement les fenêtres secondaires et l'ouverture automatique de fenêtres JavaScript dans le WebView de vigilance.
 - Tester l'addition exacte de huit cumuls Infoclimat consécutifs de trois heures sur 24 h, et rejeter les périodes incomplètes ou chevauchantes.
-- Supprimer les anciennes URL et références de dépôt MeteoComparateur dans le mécanisme de mise à jour et les documents visibles. Conserver uniquement l'identifiant technique Android historique nécessaire à la continuité d'installation, ainsi que le certificat de signature.
+- Limiter le mécanisme de mise à jour au dépôt actuel et retirer toute compatibilité vers l'ancienne adresse. Conserver uniquement l'identifiant technique Android historique nécessaire à la continuité d'installation, ainsi que le certificat de signature.
 
 ## Modification à contrôler lors du test final
 
