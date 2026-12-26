@@ -622,10 +622,15 @@ class MainActivity : Activity() {
                         super.onPageFinished(view, url)
                         if (url?.startsWith("https://vigilance.meteofrance.fr/") == true) {
                             val loadedView = view ?: return
-                            loadedView.postVisualStateCallback(0L) {
-                                widgetLoading.visibility = View.GONE
-                                loadedView.visibility = View.VISIBLE
-                            }
+                            loadedView.postVisualStateCallback(
+                                0L,
+                                object : WebView.VisualStateCallback() {
+                                    override fun onComplete(requestId: Long) {
+                                        widgetLoading.visibility = View.GONE
+                                        loadedView.visibility = View.VISIBLE
+                                    }
+                                }
+                            )
                         }
                     }
 
