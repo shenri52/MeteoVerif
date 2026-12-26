@@ -6,7 +6,7 @@ Application Android native Kotlin, sans serveur applicatif personnel. Les prévi
 
 ## Application Android
 
-- `MainActivity.kt` : navigation, écrans Résumé, Détail, Synthèse, À propos, recherche de ville et localisation ponctuelle. La présentation et les parcours restent gérés ici.
+- `MainActivity.kt` : navigation, écrans Résumé, Détail, Sorties, À propos, recherche de ville et localisation ponctuelle. La présentation et les parcours restent gérés ici.
 - `ForecastCardData.kt` : préparation commune des échéances, normalisation des précipitations, intervalles et signal pluie, sans dépendance Android ni interface.
 - `WeatherValueValidation.kt` : contrôles partagés des nombres reçus des fournisseurs météo et de leurs caches.
 - `CitySearchClient.kt` : géocodage Open-Meteo pour les communes françaises.
@@ -20,17 +20,17 @@ Les échéances sont affichées en heure locale et les comparaisons utilisent le
 
 ## Vigilance officielle Météo-France
 
-L'écran Synthèse affiche la vignette officielle départementale Météo-France dans une WebView. Le code départemental est déterminé à partir des coordonnées de la ville sélectionnée par l'API Découpage administratif de geo.api.gouv.fr, puis mémorisé localement. La vignette distante reste indépendante des évaluations de risque MeteoVerif et se met à jour selon le rythme du service officiel. Un bouton ouvre la page officielle du département dans le navigateur ; son adresse est construite à partir du nom officiel du département fourni par geo.api.gouv.fr. Sa couleur reprend le niveau maximal officiel du jour lu sur la page accessible Météo-France. Le niveau est mis en cache 15 minutes. Si la page ne peut pas être interprétée de façon fiable, le bouton reste neutre plutôt que d'afficher un faux niveau vert.
+L'écran Sorties affiche la vignette officielle départementale Météo-France dans une WebView. Le code départemental est déterminé à partir des coordonnées de la ville sélectionnée par l'API Découpage administratif de geo.api.gouv.fr, puis mémorisé localement. La vignette distante reste indépendante des évaluations de risque MeteoVerif et se met à jour selon le rythme du service officiel. Un bouton ouvre la page officielle du département dans le navigateur ; son adresse est construite à partir du nom officiel du département fourni par geo.api.gouv.fr. Sa couleur reprend le niveau maximal officiel du jour lu sur la page accessible Météo-France. Le niveau est mis en cache 15 minutes. Si la page ne peut pas être interprétée de façon fiable, le bouton reste neutre plutôt que d'afficher un faux niveau vert.
 
 ## Résumé « En Bref »
 
 Pour les horizons de 6 h et 12 h, les températures et les vents affichent les minima et maxima parmi les valeurs disponibles de tous les modèles et de toutes les heures de la période. L'écart est la différence maximale entre modèles à une même heure. Pour la pluie, un modèle n'est retenu que si ses intervalles valides couvrent exactement toute la période, de façon continue ; les cumuls complets disponibles sont ensuite comparés. Les intervalles incomplets ou débordant de l'horizon sont ignorés. Les cumuls ne sont jamais ventilés artificiellement.
 
-## Meilleurs créneaux
+## Avis de sortie et créneaux
 
-L'écran utilise les cinq sources fournissant des précipitations horaires : AROME, ARPEGE, ICON, UKMO et MET Norway. Infoclimat GFS reste dans la comparaison détaillée, mais ses cumuls sur trois heures ne sont pas convertis artificiellement en valeurs horaires.
+L'avis est établi pour des périodes continues d'au moins deux heures. Il combine les niveaux Confort et Risque calculés séparément, la vigilance officielle Météo-France, les signaux horaires de pluie, le vent maximal et les températures ressenties. Les quatre niveaux sont Favorable, Possible avec précautions, Peu favorable et Déconseillée. Les explications de Confort et de Risque apparaissent directement dans chaque créneau ; il n'existe plus de rubrique d'affichage séparée.
 
-Le calcul repère des plages continues d'au moins deux heures. Il demande au moins trois modèles avec une donnée de pluie, au moins 75 % de ces modèles sans pluie annoncée, au moins trois modèles avec une donnée de vent et un vent maximal prévu inférieur ou égal à 30 km/h. Les seuils sont affichés dans l'écran. La température est présentée comme information complémentaire et ne décide pas à elle seule du classement.
+Le calcul exige au moins trois modèles horaires exploitables pour la pluie, le vent et les températures. Une majorité d'au moins 75 % de modèles sans pluie est nécessaire pour éviter un classement défavorable lié à la pluie ; le vent supérieur à 30 km/h dégrade l'avis. Les extrêmes thermiques sont évalués à partir des indicateurs de chaleur et de froid déjà utilisés par le moteur Confort/Risque. Les créneaux peuvent traverser minuit et la vigilance officielle est vérifiée séparément pour chaque date.
 
 ## Mise à jour Android
 
@@ -40,8 +40,8 @@ Au lancement (au plus une fois par semaine) et sur demande depuis À propos, l'a
 
 - `build-apk.yml` : compilation Debug et Release, tests unitaires Kotlin/Python, contrôle du certificat et publication d'artefacts.
 - `release-apk.yml` : compilation et publication d'une Release à partir d'un tag `v*`.
-- `nettoyage.yml` : entretien du dépôt.
-- `signing-key-keepalive.yml` : maintien de la clé de signature persistante.
+- `maintenance-review.yml` : revue des dépendances, scan complet de l’historique Git et vérification périodique de la clé de signature.
+- `nettoyage.yml` : suppression automatique des anciens runs après 7 jours, en conservant au moins le dernier run de chaque workflow.
 
 ## Données locales et permissions
 
