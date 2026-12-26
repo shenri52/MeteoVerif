@@ -56,6 +56,13 @@ La méthode détaillée est décrite dans [docs/METHODE_CONFORT_RISQUE.md](METHO
 - Installation sur le téléphone HONOR confirmée OK.
 - [Consulter la Release v0.18.6](https://github.com/shenri52/MeteoVerif/releases/tag/v0.18.6)
 
+## Prochaine Release en préparation
+
+- Titre prévu : `MeteoVerif v0.18.7`
+- Tag prévu : `v0.18.7`
+- Version Android : `0.18.7` — `versionCode 46`
+- Publication non autorisée pour le moment : attendre la fusion de la PR, les contrôles finaux et mon feu vert explicite.
+
 ## Étapes à suivre à chaque nouvelle Release
 
 **A — Assistant**
