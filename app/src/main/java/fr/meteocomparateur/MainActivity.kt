@@ -68,7 +68,7 @@ class MainActivity : Activity() {
     private lateinit var selectedCity: TextView
     private lateinit var weatherStatus: TextView
     private lateinit var providersContainer: LinearLayout
-    private lateinit var bestSlotsContainer: LinearLayout
+    private lateinit var outingsContainer: LinearLayout
     private var latestForecastSources: List<Pair<String, List<ForecastCardData>>> = emptyList()
     private lateinit var comparisonContainer: LinearLayout
     private lateinit var rootLayout: LinearLayout
@@ -79,7 +79,6 @@ class MainActivity : Activity() {
     private var refreshInProgress = false
     private var departmentLookupInProgress = false
     private var vigilanceWebView: WebView? = null
-    private var comfortRiskPanel: LinearLayout? = null
     private var outingAdvicePanel: LinearLayout? = null
     private var vigilanceReloadOnResume = false
     private var firstResume = true
@@ -285,15 +284,15 @@ class MainActivity : Activity() {
         }
         quickAction("Résumé") { showSummary() }
         quickAction("Détail") { showHourlyDetail() }
-        quickAction("Synthèse") { showBestSlots() }
+        quickAction("Sorties") { showOutingAdvice() }
         updateNavigationSelection("Résumé")
         content.addView(quickNavigation, LinearLayout.LayoutParams(-1, -2))
         comparisonContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(comparisonContainer)
         providersContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         content.addView(providersContainer)
-        bestSlotsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        content.addView(bestSlotsContainer)
+        outingsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        content.addView(outingsContainer)
         val displayedVersion = runCatching {
             packageManager.getPackageInfo(packageName, 0).versionName
         }.getOrNull()?.let { "Version $it" } ?: "Version inconnue"
@@ -377,7 +376,7 @@ class MainActivity : Activity() {
         disposeVigilanceWebView()
         comparisonContainer.visibility = View.VISIBLE
         providersContainer.visibility = View.GONE
-        bestSlotsContainer.visibility = View.GONE
+        outingsContainer.visibility = View.GONE
         updateNavigationSelection("Résumé")
     }
 
@@ -385,16 +384,16 @@ class MainActivity : Activity() {
         disposeVigilanceWebView()
         comparisonContainer.visibility = View.GONE
         providersContainer.visibility = View.VISIBLE
-        bestSlotsContainer.visibility = View.GONE
+        outingsContainer.visibility = View.GONE
         updateNavigationSelection("Détail")
     }
 
-    private fun showBestSlots() {
-        updateNavigationSelection("Synthèse")
+    private fun showOutingAdvice() {
+        updateNavigationSelection("Sorties")
         comparisonContainer.visibility = View.GONE
         providersContainer.visibility = View.GONE
-        bestSlotsContainer.visibility = View.VISIBLE
-        renderBestSlotsContent()
+        outingsContainer.visibility = View.VISIBLE
+        renderOutingAdviceContent()
     }
 
 
@@ -430,7 +429,6 @@ class MainActivity : Activity() {
         if (cacheIsFresh) {
             if (cachedLevel != null) applyOfficialVigilanceButton(button, departmentCode, cachedLevel)
             else applyOfficialVigilanceUnavailableButton(button, departmentCode)
-            comfortRiskPanel?.let { renderComfortRiskSection(it) }
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
         }
@@ -462,8 +460,7 @@ class MainActivity : Activity() {
 
                 if (levels?.today != null) applyOfficialVigilanceButton(button, departmentCode, levels.today)
                 else applyOfficialVigilanceUnavailableButton(button, departmentCode)
-                comfortRiskPanel?.let { renderComfortRiskSection(it) }
-                outingAdvicePanel?.let { renderOutingAdviceSection(it) }
+                    outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
     }
@@ -502,226 +499,6 @@ class MainActivity : Activity() {
         latestForecastSources.flatMap { (provider, forecasts) ->
             forecasts.mapNotNull { forecast -> forecast.toComfortRiskInput(provider) }
         }
-
-    private fun buildComfortRiskWindows(
-        hours: List<HourComfortRisk>,
-        zone: ZoneId
-    ): List<Pair<ComfortRiskWindow, List<HourComfortRisk>>> {
-        val result = mutableListOf<Pair<ComfortRiskWindow, List<HourComfortRisk>>>()
-        val byLocalDate = hours.sortedBy { it.validAt }
-            .groupBy { it.validAt.atZone(zone).toLocalDate() }
-
-        byLocalDate.values.forEach { dayHours ->
-            val sorted = dayHours.sortedBy { it.validAt }
-            var index = 0
-            while (index < sorted.size) {
-                val remaining = sorted.size - index
-                if (remaining == 1) {
-                    // Rattacher l'heure restante au dernier bloc du même jour pour conserver
-                    // des créneaux d'au moins deux heures sans franchir minuit.
-                    val last = result.lastOrNull()
-                    if (last != null &&
-                        last.second.last().validAt.plusSeconds(3600L) == sorted[index].validAt &&
-                        last.second.last().validAt.atZone(zone).toLocalDate() ==
-                            sorted[index].validAt.atZone(zone).toLocalDate()
-                    ) {
-                        val merged = last.second + sorted[index]
-                        val summary = ComfortRiskAssessment.summarizeWindow(merged)
-                        if (summary != null) {
-                            result.removeAt(result.lastIndex)
-                            result += summary to merged
-                        }
-                    }
-                    index++
-                    continue
-                }
-
-                val blockSize = if (remaining == 3) 3 else 2
-                val group = sorted.subList(index, index + blockSize).toList()
-                ComfortRiskAssessment.summarizeWindow(group)?.let { result += it to group }
-                index += blockSize
-            }
-        }
-        return result
-    }
-
-    private fun renderComfortRiskSection(panel: LinearLayout) {
-        panel.removeAllViews()
-        panel.addView(title("Confort et risque sur 24 h", 15f).apply {
-            setTextColor(blue)
-            setPadding(0, 0, 0, dp(5))
-        })
-        panel.addView(label(
-            "Deux évaluations indépendantes. Chaque créneau couvre au moins deux heures et retient les conditions les moins favorables. Le risque ne peut jamais être inférieur à la vigilance officielle Météo-France.",
-            11f, muted
-        ).apply { setPadding(0, 0, 0, dp(8)) })
-
-        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
-        val departmentCode = prefs.getString("vigilance_department_code", null)
-        val timezone = prefs.getString("timezone", "Europe/Paris") ?: "Europe/Paris"
-        val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("Europe/Paris"))
-        val periodStart = java.time.ZonedDateTime.now(zone)
-            .withMinute(0).withSecond(0).withNano(0).toInstant()
-        val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
-        if (inputs.isEmpty()) {
-            panel.addView(label(
-                "Les prévisions nécessaires à l'évaluation Confort/Risque ne sont pas encore disponibles.",
-                12f, muted
-            ))
-            return
-        }
-
-        val assessments = (0 until 24).map { index ->
-            val hourStart = periodStart.plusSeconds(index * 3600L)
-            val localDate = hourStart.atZone(zone).toLocalDate()
-            val official = officialVigilanceForDate(localDate, departmentCode)
-            ComfortRiskAssessment.assessHour(hourStart, inputs, official)
-        }
-        val windows = buildComfortRiskWindows(assessments, zone)
-
-        fun scoreTile(
-            titleText: String,
-            comfort: ComfortLevel?,
-            risk: RiskLevel?,
-            isRisk: Boolean
-        ): LinearLayout {
-            val rank = if (isRisk) risk?.rank else comfort?.rank
-            val scoreLabel = if (isRisk) risk?.label else comfort?.label
-            val backgroundColor = when {
-                rank == null -> Color.rgb(105, 112, 124)
-                isRisk -> when (rank) {
-                    1 -> Color.rgb(48, 113, 157)
-                    2 -> Color.rgb(69, 96, 164)
-                    3 -> Color.rgb(105, 78, 165)
-                    else -> Color.rgb(137, 61, 157)
-                }
-                else -> when (rank) {
-                    1 -> Color.rgb(24, 138, 111)
-                    2 -> Color.rgb(54, 149, 127)
-                    3 -> Color.rgb(83, 145, 128)
-                    else -> Color.rgb(111, 130, 116)
-                }
-            }
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = rounded(backgroundColor, 12)
-                addView(label(titleText, 10f, Color.WHITE, true))
-                addView(label(
-                    if (rank == null) "Non évaluable" else "$rank · $scoreLabel",
-                    13f, Color.WHITE, true
-                ).apply { setPadding(0, dp(3), 0, 0) })
-            }
-        }
-
-        if (windows.isEmpty()) {
-            panel.addView(label(
-                "Aucun créneau continu d'au moins deux heures avec un niveau de confort exploitable n'a pu être regroupé.",
-                12f, muted
-            ).apply { setPadding(0, 0, 0, dp(6)) })
-        } else {
-            windows.forEach { (window, group) ->
-                val windowCard = card().apply {
-                    elevation = 0f
-                    background = GradientDrawable().apply {
-                        setColor(surface)
-                        cornerRadius = dp(16).toFloat()
-                        setStroke(dp(1), dividerColor)
-                    }
-                }
-                windowCard.addView(title(
-                    "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
-                    13f
-                ).apply { setTextColor(blue) })
-                val scores = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                scores.addView(
-                    scoreTile("Confort", window.comfort, null, false),
-                    LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) }
-                )
-                scores.addView(
-                    scoreTile("Risque", null, window.risk, true),
-                    LinearLayout.LayoutParams(0, -2, 1f)
-                )
-                windowCard.addView(scores, LinearLayout.LayoutParams(-1, -2).apply {
-                    topMargin = dp(6)
-                })
-                windowCard.addView(justifiedLabel(
-                    "Confort : ${ComfortRiskNarratives.comfort(group, window.comfort)}",
-                    10f, muted
-                ).apply { setPadding(0, dp(6), 0, 0) })
-                windowCard.addView(justifiedLabel(
-                    "Risque : ${ComfortRiskNarratives.risk(group, window.risk)}",
-                    10f, muted
-                ).apply { setPadding(0, dp(4), 0, 0) })
-
-                val officialMissing = group.any { it.officialVigilance == null }
-                if (officialMissing) {
-                    windowCard.addView(label(
-                        "Risque non évaluable — vigilance officielle indisponible.",
-                        11f, muted
-                    ).apply { setPadding(0, dp(6), 0, 0) })
-                } else {
-                    val officialMaximum = group.mapNotNull { it.officialVigilance }
-                        .maxByOrNull { it.ordinal }
-                    windowCard.addView(label(
-                        "Plancher officiel Météo-France : ${officialMaximum?.label ?: "indisponible"}.",
-                        11f, muted
-                    ).apply { setPadding(0, dp(6), 0, 0) })
-                    if (window.risk == null) {
-                        windowCard.addView(label(
-                            "Risque non évaluable — données météo insuffisantes.",
-                            11f, muted
-                        ).apply { setPadding(0, dp(4), 0, 0) })
-                    }
-                }
-                val phenomenonNotes = group.flatMap { it.models }
-                    .flatMap { it.phenomena.notes }.distinct()
-                if (phenomenonNotes.isNotEmpty()) {
-                    windowCard.addView(label(
-                        "Phénomènes signalés : ${phenomenonNotes.joinToString(" ")}",
-                        10f, muted
-                    ).apply { setPadding(0, dp(5), 0, 0) })
-                }
-                if (window.incomplete) {
-                    windowCard.addView(label(
-                        "Évaluation partielle : certaines variables ou sources sont indisponibles ou incompatibles.",
-                        10f, muted
-                    ).apply { setPadding(0, dp(4), 0, 0) })
-                }
-                panel.addView(windowCard, LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(8)
-                })
-            }
-        }
-
-        val groupedInstants = windows.flatMap { it.second }.map { it.validAt }.toSet()
-        val isolatedSignals = assessments.filter { hour ->
-            hour.validAt !in groupedInstants &&
-                ((hour.comfort?.rank ?: 0) >= 3 || (hour.risk?.rank ?: 0) >= 3)
-        }
-        if (isolatedSignals.isNotEmpty()) {
-            panel.addView(title("Signaux ponctuels", 12f).apply {
-                setTextColor(ink)
-                setPadding(0, dp(4), 0, dp(4))
-            })
-            isolatedSignals.take(4).forEach { hour ->
-                val hazardNotes = hour.models.flatMap { it.phenomena.notes }.distinct()
-                val details = (listOfNotNull(
-                    hour.comfort?.takeIf { it.rank >= 3 }?.let { "Confort ${it.rank} · ${it.label}" },
-                    hour.risk?.takeIf { it.rank >= 3 }?.let { "Risque ${it.rank} · ${it.label}" }
-                ) + hazardNotes.take(2)).joinToString(" / ")
-                panel.addView(label(
-                    "${formatDateTime(hour.validAt, zone.id)} · $details",
-                    11f, muted
-                ).apply { setPadding(0, 0, 0, dp(3)) })
-            }
-        }
-
-        panel.addView(label(
-            "Les estimations automatiques ne remplacent pas les consignes officielles. Un bon confort ne compense jamais un risque.",
-            10f, muted
-        ).apply { setPadding(0, dp(5), 0, 0) })
-    }
 
     private fun applyOfficialVigilanceButton(
         button: Button,
@@ -778,7 +555,7 @@ class MainActivity : Activity() {
                             val currentLongitude = prefs.getString("longitude", null)?.toDoubleOrNull()
                             val sameSelectedLocation = currentLatitude == latitude && currentLongitude == longitude
                             if (!sameSelectedLocation) {
-                                if (bestSlotsContainer.visibility == View.VISIBLE) renderBestSlotsContent()
+                                if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                                 return@post
                             }
                             if (!resolvedCode.isNullOrBlank()) {
@@ -786,7 +563,7 @@ class MainActivity : Activity() {
                                     .putString("vigilance_department_code", resolvedCode)
                                     .putString("vigilance_department_page_slug", resolvedPageSlug)
                                     .apply()
-                                if (bestSlotsContainer.visibility == View.VISIBLE) renderBestSlotsContent()
+                                if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                             } else {
                                 status.text = "Département indisponible. Vérifiez la connexion puis réessayez."
                             }
@@ -799,7 +576,7 @@ class MainActivity : Activity() {
                     textSize = 12f
                     setOnClickListener {
                         if (!departmentLookupInProgress && !isFinishing && !isDestroyed) {
-                            renderBestSlotsContent()
+                            renderOutingAdviceContent()
                         }
                     }
                 }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
@@ -808,13 +585,22 @@ class MainActivity : Activity() {
             val widgetPath = meteoFranceWidgetPath(departmentCode)
             if (widgetPath == null) {
                 panel.addView(label("Code départemental non pris en charge par le widget Météo-France.", 12f, muted))
-                bestSlotsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
+                outingsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
                 })
                 return
             }
             val widgetUrl = "https://vigilance.meteofrance.fr/fr/widget-vigilance/$widgetPath"
+            val widgetLoading = label(
+                "Chargement de la vigilance officielle Météo-France…",
+                12f, muted
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(18), dp(8), dp(18))
+            }
+            panel.addView(widgetLoading, LinearLayout.LayoutParams(-1, dp(142)))
             val webView = WebView(this).apply {
+                visibility = View.GONE
                 setBackgroundColor(Color.TRANSPARENT)
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
@@ -829,9 +615,42 @@ class MainActivity : Activity() {
                 }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest
+                        view: WebView?, request: WebResourceRequest
                     ): Boolean = request.url.host != "vigilance.meteofrance.fr"
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        if (url?.startsWith("https://vigilance.meteofrance.fr/") == true) {
+                            widgetLoading.visibility = View.GONE
+                            view?.visibility = View.VISIBLE
+                        }
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: android.webkit.WebResourceError?
+                    ) {
+                        super.onReceivedError(view, request, error)
+                        if (request?.isForMainFrame == true) {
+                            widgetLoading.text = "La vigilance officielle n'a pas pu être chargée. Vérifiez la connexion puis rouvrez Sorties."
+                            widgetLoading.visibility = View.VISIBLE
+                            view?.visibility = View.GONE
+                        }
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        errorResponse: android.webkit.WebResourceResponse?
+                    ) {
+                        super.onReceivedHttpError(view, request, errorResponse)
+                        if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
+                            widgetLoading.text = "La vigilance officielle est momentanément indisponible. Réessayez en rouvrant Sorties."
+                            widgetLoading.visibility = View.VISIBLE
+                            view?.visibility = View.GONE
+                        }
+                    }
                 }
                 loadUrl(widgetUrl)
             }
@@ -872,27 +691,20 @@ class MainActivity : Activity() {
             ).apply { setPadding(0, dp(6), 0, 0) })
         }
 
-        bestSlotsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
+        outingsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(8)
         })
     }
 
-    private fun renderBestSlotsContent() {
+    private fun renderOutingAdviceContent() {
         disposeVigilanceWebView()
-        bestSlotsContainer.removeAllViews()
-        comfortRiskPanel = null
+        outingsContainer.removeAllViews()
         outingAdvicePanel = null
         addOfficialVigilanceCard()
 
-        val riskPanel = card().apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
-        comfortRiskPanel = riskPanel
-        bestSlotsContainer.addView(riskPanel, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(10)
-        })
-        renderComfortRiskSection(riskPanel)
         val outingPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         outingAdvicePanel = outingPanel
-        bestSlotsContainer.addView(outingPanel)
+        outingsContainer.addView(outingPanel)
         renderOutingAdviceSection(outingPanel)
     }
 
@@ -1034,11 +846,11 @@ class MainActivity : Activity() {
                     11f, ink, true
                 ))
                 panel.addView(justifiedLabel(
-                    ComfortRiskNarratives.comfort(relatedHours, comfort),
+                    "Confort : ${ComfortRiskNarratives.comfort(relatedHours, comfort)}",
                     10f, muted
                 ).apply { setPadding(0, dp(4), 0, 0) })
                 panel.addView(justifiedLabel(
-                    ComfortRiskNarratives.risk(relatedHours, risk),
+                    "Risques : ${ComfortRiskNarratives.risk(relatedHours, risk)}",
                     10f, muted
                 ).apply { setPadding(0, dp(4), 0, 0) })
                 panel.addView(justifiedLabel(
@@ -1053,10 +865,18 @@ class MainActivity : Activity() {
 
         val criteria = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
         criteria.addView(label("Comment lire l'avis :", 11f, ink, true))
-        criteria.addView(justifiedLabel(
-            "Favorable : confort favorable, risque très faible, aucun modèle horaire disponible ne prévoit de pluie et vent maximal au plus égal à 30 km/h. Possible avec précautions : au moins 75 % des modèles ne prévoient pas de pluie et le risque reste au plus modéré, mais un signal appelle à la prudence. Peu favorable : moins de 75 % des modèles écartent la pluie, vent supérieur à 30 km/h, confort dégradé ou risque élevé. Déconseillée : confort ou risque très défavorable. Si la vigilance officielle ou les données essentielles manquent, aucun avis rassurant n'est calculé.",
-            10f, muted
-        ).apply { setPadding(0, dp(4), 0, 0) })
+        val adviceGuidance = listOf(
+            "Favorable : confort favorable, risque très faible, aucun modèle horaire disponible ne prévoit de pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique.",
+            "Possible avec précautions : les conditions restent globalement acceptables, mais un signal appelle à la prudence (risque modéré, pluie signalée par une minorité de modèles ou vigilance jaune).",
+            "Peu favorable : pluie insuffisamment écartée par les modèles, vent supérieur à 30 km/h, confort dégradé ou risque élevé.",
+            "Déconseillée : confort ou risque très défavorable, ou phénomène météo particulièrement préoccupant.",
+            "Avis non évaluable : vigilance officielle ou données météo essentielles indisponibles ; aucun avis rassurant n'est alors calculé."
+        )
+        adviceGuidance.forEach { item ->
+            criteria.addView(justifiedLabel("• $item", 10f, muted).apply {
+                setPadding(0, dp(5), 0, 0)
+            })
+        }
         container.addView(criteria, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(8)
             bottomMargin = dp(12)
@@ -1540,7 +1360,7 @@ class MainActivity : Activity() {
         searchResults.removeAllViews()
         searchVisible = false
         searchPanel.visibility = View.GONE
-        if (bestSlotsContainer.visibility == View.VISIBLE) renderBestSlotsContent()
+        if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
         refreshWeather(forceRefresh = true)
     }
 
@@ -1689,7 +1509,7 @@ class MainActivity : Activity() {
                 val comparisonSources = listOf("Météo-France" to arome, "ARPEGE" to arpege, "DWD / ICON EU" to icon, "Infoclimat" to info, "UKMO Global" to ukmo, "MET Norway" to met)
                 latestForecastSources = comparisonSources
                 renderComparison(periodStart, comparisonSources)
-                if (bestSlotsContainer.visibility == View.VISIBLE) renderBestSlotsContent()
+                if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                 renderProviderGrid(listOf(
                     ProviderSection("Météo-France", "AROME HD · Open-Meteo", aromeDetail, aromeStatus, aromeUpdatedAt),
                     ProviderSection("ARPEGE Europe", "Modèle Météo-France · 11 km · Open-Meteo", arpegeDetail, arpegeStatus, arpegeUpdatedAt),
@@ -2233,7 +2053,7 @@ class MainActivity : Activity() {
                 cityInput.setText(cityName.substringBefore(","))
                 searchVisible = false
                 searchPanel.visibility = View.GONE
-                if (bestSlotsContainer.visibility == View.VISIBLE) renderBestSlotsContent()
+                if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                 refreshWeather(forceRefresh = true)
             }
         }
