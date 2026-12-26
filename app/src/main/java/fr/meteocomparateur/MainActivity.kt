@@ -271,7 +271,7 @@ class MainActivity : Activity() {
             val button = Button(this).apply {
                 text = caption
                 isAllCaps = false
-                textSize = if (caption == "Meilleurs créneaux") 10.5f else 12f
+                textSize = 12f
                 minHeight = 0
                 minimumHeight = 0
                 setPadding(dp(4), 0, dp(4), 0)
