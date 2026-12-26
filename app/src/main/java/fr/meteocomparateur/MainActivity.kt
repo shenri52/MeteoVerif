@@ -618,7 +618,14 @@ class MainActivity : Activity() {
             ).apply { setPadding(0, 0, 0, dp(6)) })
         } else {
             windows.forEach { (window, group) ->
-                val windowCard = card()
+                val windowCard = card().apply {
+                    elevation = 0f
+                    background = GradientDrawable().apply {
+                        setColor(surface)
+                        cornerRadius = dp(16).toFloat()
+                        setStroke(dp(1), dividerColor)
+                    }
+                }
                 windowCard.addView(title(
                     "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     13f
@@ -635,6 +642,14 @@ class MainActivity : Activity() {
                 windowCard.addView(scores, LinearLayout.LayoutParams(-1, -2).apply {
                     topMargin = dp(6)
                 })
+                windowCard.addView(justifiedLabel(
+                    "Confort : ${ComfortRiskNarratives.comfort(group, window.comfort)}",
+                    10f, muted
+                ).apply { setPadding(0, dp(6), 0, 0) })
+                windowCard.addView(justifiedLabel(
+                    "Risque : ${ComfortRiskNarratives.risk(group, window.risk)}",
+                    10f, muted
+                ).apply { setPadding(0, dp(4), 0, 0) })
 
                 val officialMissing = group.any { it.officialVigilance == null }
                 if (officialMissing) {
@@ -848,7 +863,7 @@ class MainActivity : Activity() {
             })
             updateOfficialVigilanceButton(departmentCode, vigilanceButton, prefs)
 
-            panel.addView(label(
+            panel.addView(justifiedLabel(
                 "Vignette officielle actualisée automatiquement. La couleur du bouton reprend le niveau départemental maximal annoncé pour aujourd'hui par Météo-France ; si ce niveau ne peut pas être vérifié, le bouton conserve une couleur neutre. Les niveaux officiels restent distincts des évaluations de risque de MeteoVerif.",
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
@@ -864,140 +879,181 @@ class MainActivity : Activity() {
         bestSlotsContainer.removeAllViews()
         comfortRiskPanel = null
         addOfficialVigilanceCard()
+
         val riskPanel = card().apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
         comfortRiskPanel = riskPanel
-        bestSlotsContainer.addView(
-            riskPanel,
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
-        )
+        bestSlotsContainer.addView(riskPanel, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(10)
+        })
         renderComfortRiskSection(riskPanel)
-        bestSlotsContainer.addView(sectionTitle("Meilleurs créneaux pour sortir"))
-        bestSlotsContainer.addView(label("Estimation indicative — à utiliser avec prudence.", 11f, muted).apply { setPadding(0, 0, 0, dp(6)) })
-        bestSlotsContainer.addView(label("Créneaux continus d'au moins 2 heures repérés à partir des prévisions disponibles.", 12f, muted)
-            .apply { setPadding(0, 0, 0, dp(8)) })
+        renderOutingAdviceSection()
+    }
+
+    /**
+     * The outing periods are derived from the same hourly Comfort/Risk assessments.
+     * They may cross midnight; official vigilance is looked up separately for each date.
+     */
+    private fun renderOutingAdviceSection() {
+        bestSlotsContainer.addView(sectionTitle("Avis de sortie · créneaux sur 24 h"))
+        bestSlotsContainer.addView(justifiedLabel(
+            "Périodes continues d'au moins deux heures. L'avis combine le confort, le risque, la vigilance officielle, la pluie prévue, le vent maximal et les températures ressenties. Un créneau peut traverser minuit : la vigilance est alors vérifiée séparément pour chaque date.",
+            11f, muted
+        ).apply { setPadding(0, 0, 0, dp(8)) })
 
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
         if (hourlySources.size < 3) {
-            bestSlotsContainer.addView(label("Les prévisions horaires ne sont pas encore disponibles. Actualisez les données puis réessayez.", 13f, muted))
+            bestSlotsContainer.addView(label(
+                "Les prévisions horaires ne sont pas encore assez nombreuses pour établir un avis de sortie.",
+                12f, muted
+            ))
             return
         }
 
-        data class HourAssessment(
-            val instant: Instant, val rainAvailable: Int, val dryModels: Int,
-            val maxWindKmh: Double?, val averageTemperature: Double?, val favorable: Boolean
-        )
-
-        val timezone = getSharedPreferences("meteo_preferences", MODE_PRIVATE).getString("timezone", "Europe/Paris") ?: "Europe/Paris"
-        val zone = ZoneId.of(timezone)
-        val periodStart = java.time.ZonedDateTime.now(zone).withMinute(0).withSecond(0).withNano(0).toInstant()
-        val periodEnd = periodStart.plusSeconds(24L * 3600L)
-        val forecastsByProvider = hourlySources.associate { (name, forecasts) -> name to forecasts.associateBy { it.slotKey } }
-        // Les créneaux réutilisent les signaux pluie déjà normalisés dans ForecastCardData.
+        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val departmentCode = prefs.getString("vigilance_department_code", null)
+        val timezone = prefs.getString("timezone", "Europe/Paris") ?: "Europe/Paris"
+        val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("Europe/Paris"))
+        val periodStart = java.time.ZonedDateTime.now(zone)
+            .withMinute(0).withSecond(0).withNano(0).toInstant()
+        val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
+        val forecastsByProvider = hourlySources.associate { (name, forecasts) ->
+            name to forecasts.associateBy { it.slotKey }
+        }
         val rainByProvider = hourlySources.associate { (name, forecasts) ->
             name to forecasts.mapNotNull { forecast ->
-                val displayInstant = forecast.precipitationDisplayInstant()
-                    ?: return@mapNotNull null
+                val displayInstant = forecast.precipitationDisplayInstant() ?: return@mapNotNull null
                 if (forecast.precipitationIntervalSeconds != 3600L) return@mapNotNull null
-                if (forecast.precipitationMmForDisplay == null && forecast.precipitationProbabilityForDisplay == null) {
-                    return@mapNotNull null
-                }
+                if (forecast.precipitationMmForDisplay == null &&
+                    forecast.precipitationProbabilityForDisplay == null
+                ) return@mapNotNull null
                 displayInstant to forecast.rainExpected
             }.toMap()
         }
-        val forecastInstants = forecastsByProvider.values.flatMap { it.keys.mapNotNull { key -> runCatching { Instant.parse(key) }.getOrNull() } }
-        val rainInstants = rainByProvider.values.flatMap { it.keys }
-        val instants = (forecastInstants + rainInstants).distinct().sorted()
-            .filter { !it.isBefore(periodStart) && it.isBefore(periodEnd) }
 
-        val assessments = instants.map { instant ->
-            val rainSignals = hourlySources.mapNotNull { source -> rainByProvider[source.first]?.get(instant) }
-            val dryModels = rainSignals.count { !it }
+        val assessedHours = (0 until 24).map { index ->
+            val instant = periodStart.plusSeconds(index * 3600L)
+            val modelHour = ComfortRiskAssessment.assessHour(
+                instant,
+                inputs,
+                officialVigilanceForDate(instant.atZone(zone).toLocalDate(), departmentCode)
+            )
+            val rainSignals = hourlySources.mapNotNull { source ->
+                rainByProvider[source.first]?.get(instant)
+            }
             val winds = hourlySources.mapNotNull { source ->
-                forecastsByProvider[source.first]?.get(instant.toString())?.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
+                forecastsByProvider[source.first]?.get(instant.toString())?.windKmh
+                    ?.takeIf { it.isFinite() && it >= 0.0 }
             }
             val temperatures = hourlySources.mapNotNull { source ->
-                forecastsByProvider[source.first]?.get(instant.toString())?.temperature?.takeIf { it.isFinite() }
+                forecastsByProvider[source.first]?.get(instant.toString())?.temperature
+                    ?.takeIf { it.isFinite() }
             }
-            val maxWind = winds.maxOrNull()
-            val averageTemperature = temperatures.takeIf { it.isNotEmpty() }?.average()
-            val requiredDryModels = kotlin.math.ceil(rainSignals.size * 0.75).toInt()
-            val favorable = rainSignals.size >= 3 && dryModels >= requiredDryModels &&
-                winds.size >= 3 && maxWind != null && maxWind <= 30.0
-            HourAssessment(instant, rainSignals.size, dryModels, maxWind, averageTemperature, favorable)
+            OutingHourInput(
+                validAt = instant,
+                comfort = modelHour.comfort,
+                risk = modelHour.risk,
+                officialVigilance = modelHour.officialVigilance,
+                rainModelCount = rainSignals.size,
+                dryModelCount = rainSignals.count { !it },
+                windModelCount = winds.size,
+                maxWindKmh = winds.maxOrNull(),
+                temperatureModelCount = temperatures.size,
+                thermalComfort = modelHour.models.mapNotNull { it.temperature.comfort }
+                    .maxByOrNull { it.rank },
+                thermalRisk = modelHour.models.mapNotNull { it.temperature.risk }
+                    .maxByOrNull { it.rank },
+                phenomenonRisk = modelHour.models.mapNotNull { it.phenomena.risk }
+                    .maxByOrNull { it.rank }
+            )
         }
 
-        val groups = mutableListOf<MutableList<HourAssessment>>()
-        assessments.filter { it.favorable }.forEach { hour ->
-            val current = groups.lastOrNull()
-            if (current != null && current.last().instant.plusSeconds(3600L) == hour.instant) current.add(hour)
-            else groups.add(mutableListOf(hour))
+        val modelHoursByInstant = (0 until 24).associate { index ->
+            val instant = periodStart.plusSeconds(index * 3600L)
+            instant to ComfortRiskAssessment.assessHour(
+                instant, inputs, officialVigilanceForDate(instant.atZone(zone).toLocalDate(), departmentCode)
+            )
         }
-        val windows = groups.filter { it.size >= 2 }
-            .sortedWith(compareByDescending<MutableList<HourAssessment>> { it.size }
-                .thenBy { group -> group.mapNotNull { it.maxWindKmh }.maxOrNull() ?: Double.MAX_VALUE }
-                .thenBy { it.first().instant }).take(3)
-
-        fun addBestSlotCard(group: List<HourAssessment>, periodLabel: String) {
-        val minimumDry = group.minOf { it.dryModels }
-        val maximumWind = group.mapNotNull { it.maxWindKmh }.maxOrNull()
-        val averageTemperature = group.mapNotNull { it.averageTemperature }.takeIf { it.isNotEmpty() }?.average()
-        val panel = card()
-        panel.addView(title(periodLabel, 15f).apply { setTextColor(blue) })
-        panel.addView(label("Au moins $minimumDry modèles sans pluie", 12f, ink, true))
-        panel.addView(label("Vent maximal prévu : ${maximumWind?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "indisponible"}", 12f, ink))
-        averageTemperature?.let {
-            panel.addView(label("Température moyenne indicative : ${String.format(Locale.FRANCE, "%.1f°", it)}", 12f, ink))
-        }
-        bestSlotsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        }
+        val windows = OutingAssessment.windows(assessedHours)
+            .sortedWith(
+                compareBy<OutingWindow> { it.advice.rank }
+                    .thenByDescending { it.endExclusive.epochSecond - it.start.epochSecond }
+                    .thenBy { it.start }
+            )
+            .take(3)
 
         if (windows.isEmpty()) {
             val empty = card()
-            empty.addView(label("Aucun créneau d'au moins deux heures ne remplit actuellement les critères. Cela ne signifie pas qu'il est impossible de sortir : les conditions peuvent simplement être moins favorables ou certaines données manquer.", 12f, muted))
+            empty.addView(justifiedLabel(
+                "Aucun créneau continu d'au moins deux heures ne peut actuellement recevoir un avis fiable. Cela peut venir de conditions défavorables ou de données météo/vigilance insuffisantes ; l'absence de créneau ne signifie pas qu'il est impossible de sortir.",
+                11f, muted
+            ))
             bestSlotsContainer.addView(empty)
         } else {
-            if (windows.size == 1) {
-                val group = windows.single()
-                val startAt = group.first().instant
-                val endAt = group.last().instant.plusSeconds(3600L)
-                val periodLabel = "${formatDateTime(startAt, timezone)} – ${formatDateTime(endAt, timezone)}"
-                addBestSlotCard(group, periodLabel)
-            } else {
-                // Quand plusieurs créneaux sont proposés, regrouper les cartes par date.
-                windows.groupBy { it.first().instant.atZone(zone).toLocalDate() }
-                    .toSortedMap()
-                    .forEach { (date, dailyGroups) ->
-                        val dateLabel = DateTimeFormatter.ofPattern("EEEE dd/MM", Locale.FRANCE)
-                            .format(date).replaceFirstChar { it.uppercase(Locale.FRANCE) }
-                        bestSlotsContainer.addView(title(dateLabel, 14f).apply {
-                            setTextColor(ink)
-                            setPadding(0, dp(10), 0, dp(6))
-                        })
-                        dailyGroups.sortedBy { it.first().instant }.forEachIndexed { index, group ->
-                            val startAt = group.first().instant
-                            val endAt = group.last().instant.plusSeconds(3600L)
-                            val sameDay = startAt.atZone(zone).toLocalDate() == endAt.minusSeconds(1).atZone(zone).toLocalDate()
-                            val periodLabel = if (sameDay) {
-                                "Créneau ${index + 1} · ${formatHour(startAt, timezone)} – ${formatHour(endAt, timezone)}"
-                            } else {
-                                "Créneau ${index + 1} · ${formatHour(startAt, timezone)} – ${formatDateTime(endAt, timezone)}"
-                            }
-                            addBestSlotCard(group, periodLabel)
-                        }
+            windows.forEach { window ->
+                val relatedHours = window.hours.mapNotNull { modelHoursByInstant[it.validAt] }
+                val comfort = relatedHours.mapNotNull { it.comfort }.maxByOrNull { it.rank }
+                val risk = if (relatedHours.any { it.risk == null }) null
+                    else relatedHours.mapNotNull { it.risk }.maxByOrNull { it.rank }
+                val panel = card().apply {
+                    elevation = 0f
+                    background = GradientDrawable().apply {
+                        setColor(surface)
+                        cornerRadius = dp(16).toFloat()
+                        setStroke(dp(1), dividerColor)
                     }
+                }
+                panel.addView(title(
+                    "\${formatDateTime(window.start, zone.id)} – \${formatDateTime(window.endExclusive, zone.id)}",
+                    14f
+                ).apply { setTextColor(blue) })
+                val adviceColor = when (window.advice) {
+                    OutingAdvice.FAVORABLE -> Color.rgb(24, 138, 111)
+                    OutingAdvice.POSSIBLE_WITH_PRECAUTIONS -> Color.rgb(180, 130, 35)
+                    OutingAdvice.UNFAVORABLE -> Color.rgb(190, 105, 35)
+                    OutingAdvice.DISCOURAGED -> Color.rgb(166, 58, 70)
+                    OutingAdvice.NOT_EVALUABLE -> Color.rgb(105, 112, 124)
+                }
+                panel.addView(label(window.advice.label, 12f, Color.WHITE, true).apply {
+                    background = rounded(adviceColor, 10)
+                    setPadding(dp(9), dp(5), dp(9), dp(5))
+                }.also {
+                    it.layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+                        topMargin = dp(3)
+                        bottomMargin = dp(5)
+                    }
+                })
+                panel.addView(label(
+                    "Confort : \${comfort?.let { "\${it.rank} · \${it.label}" } ?: "Non évaluable"}  |  Risque : \${risk?.let { "\${it.rank} · \${it.label}" } ?: "Non évaluable"}",
+                    11f, ink, true
+                ))
+                panel.addView(justifiedLabel(
+                    ComfortRiskNarratives.comfort(relatedHours, comfort),
+                    10f, muted
+                ).apply { setPadding(0, dp(4), 0, 0) })
+                panel.addView(justifiedLabel(
+                    ComfortRiskNarratives.risk(relatedHours, risk),
+                    10f, muted
+                ).apply { setPadding(0, dp(4), 0, 0) })
+                panel.addView(justifiedLabel(
+                    OutingAssessment.explanation(window.hours, window.advice),
+                    10f, muted
+                ).apply { setPadding(0, dp(4), 0, 0) })
+                bestSlotsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(8)
+                })
             }
         }
+
         val criteria = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
-        criteria.addView(label("Critères de repérage :", 11f, ink, true))
+        criteria.addView(label("Comment lire l'avis :", 11f, ink, true))
         criteria.addView(justifiedLabel(
-            "• Au moins 3 modèles horaires disponibles.\n• Au moins 75 % des modèles sans pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie).\n• Au moins 3 modèles avec vent renseigné et vent maximal inférieur ou égal à 30 km/h.",
-            10f, muted
-        ).apply { setPadding(0, dp(4), 0, dp(4)) })
-        criteria.addView(justifiedLabel(
-            "Infoclimat n'est pas compté dans ce calcul car ses précipitations sont des cumuls sur 3 heures.",
+            "Favorable : conditions confortables, risque très faible, pluie peu probable et vent au plus égal à 30 km/h. Possible avec précautions : les conditions restent envisageables, mais un facteur appelle à la prudence. Peu favorable : pluie, vent, température ressentie ou risque rendent la sortie moins adaptée. Déconseillée : confort ou risque très défavorable. Si la vigilance officielle ou les données essentielles manquent, aucun avis rassurant n'est calculé.",
             10f, muted
         ).apply { setPadding(0, dp(4), 0, 0) })
-        bestSlotsContainer.addView(criteria, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(12) })
+        bestSlotsContainer.addView(criteria, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(8)
+            bottomMargin = dp(12)
+        })
     }
 
     private fun maybeCheckForUpdates() {
