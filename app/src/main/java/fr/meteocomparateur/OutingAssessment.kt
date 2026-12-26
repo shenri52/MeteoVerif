@@ -40,7 +40,7 @@ internal object OutingAssessment {
         if (hour.officialVigilance == null || hour.comfort == null || hour.risk == null ||
             hour.rainModelCount < 3 || hour.windModelCount < 3 ||
             hour.maxWindKmh == null || !hour.maxWindKmh.isFinite() || hour.maxWindKmh < 0.0 ||
-            hour.temperatureModelCount < 3 || hour.thermalModelCount < 3 ||
+            hour.temperatureModelCount < 3 ||
             hour.dryModelCount !in 0..hour.rainModelCount
         ) return OutingAdvice.NOT_EVALUABLE
 
@@ -48,6 +48,11 @@ internal object OutingAssessment {
         val thermalRiskRank = hour.thermalRisk?.rank ?: return OutingAdvice.NOT_EVALUABLE
         val phenomenonRiskRank = hour.phenomenonRisk?.rank ?: 0
         val dryRatio = hour.dryModelCount.toDouble() / hour.rainModelCount.toDouble()
+        // A single severe thermal signal is retained conservatively; reassuring advice
+        // requires at least three compatible thermal assessments.
+        if (hour.thermalModelCount < 3 && thermalComfortRank < 3 && thermalRiskRank < 3) {
+            return OutingAdvice.NOT_EVALUABLE
+        }
 
         if (hour.comfort.rank >= 4 || hour.risk.rank >= 4 ||
             thermalComfortRank >= 4 || thermalRiskRank >= 4 || phenomenonRiskRank >= 4
