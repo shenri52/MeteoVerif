@@ -22,13 +22,13 @@ Aucune nouvelle fonctionnalité. Corrections uniquement :
 
 ## Modification à contrôler lors du test final
 
-### Contrôles effectués par l'assistant avant la Release
+### Contrôles à effectuer par l'assistant avant la Release
 
-- Tests Kotlin/Python et compilations Debug/Release réussis.
-- Audit des dépendances et scan complet des secrets réussis.
-- Vérification du certificat de signature et de l'identifiant Android.
-- Vérification de l'absence de référence à l'ancien dépôt dans le mécanisme de mise à jour.
-- Contrôle du workflow de nettoyage : conservation de 3 jours, avec au moins un run par workflow.
+- Exécuter les tests Kotlin/Python et les compilations Debug/Release.
+- Exécuter l'audit des dépendances et le scan complet des secrets.
+- Vérifier le certificat de signature et l'identifiant Android.
+- Vérifier que le mécanisme de mise à jour n'accepte que le dépôt actuel.
+- Contrôler le workflow de nettoyage : conservation de 3 jours, avec au moins un run par workflow.
 
 ### Contrôles à effectuer sur le téléphone HONOR, une seule fois après publication
 
