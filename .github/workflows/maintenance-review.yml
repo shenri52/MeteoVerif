@@ -1,4 +1,4 @@
-name: Revue périodique dépendances et permissions
+name: Contrôles périodiques, dépendances et sécurité
 
 on:
   pull_request:
