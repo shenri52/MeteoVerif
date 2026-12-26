@@ -127,7 +127,7 @@ jobs:
           EXPECTED_CERT="9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757"
           echo "Release package id=$PACKAGE_ID"
           echo "Certificat APK=$APK_CERT"
-          test "$PACKAGE_ID" = "fr.meteocomparateur.debug"
+          test "$PACKAGE_ID" = "fr.meteoverif"
           test -n "$KEY_CERT" && test "$KEY_CERT" = "$EXPECTED_CERT" && test "$APK_CERT" = "$EXPECTED_CERT"
           sha256sum release-assets/*.apk > release-assets/SHA256SUMS.txt
 

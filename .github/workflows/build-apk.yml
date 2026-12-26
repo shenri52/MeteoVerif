@@ -168,7 +168,8 @@ jobs:
           test -n "$DEBUG_CERT" && test -n "$RELEASE_CERT"
           test "$KEY_CERT" = "$RELEASE_CERT"
           test "$DEBUG_CERT" != "$RELEASE_CERT"
-          test -n "$DEBUG_ID" && test "$DEBUG_ID" = "$RELEASE_ID"
+          test "$DEBUG_ID" = "fr.meteoverif.debug"
+          test "$RELEASE_ID" = "fr.meteoverif"
           if [[ "$GITHUB_EVENT_NAME" != "pull_request" && "$GITHUB_REF" == "refs/heads/main" ]]; then
             EXPECTED_CERT="9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757"
             test "$KEY_CERT" = "$EXPECTED_CERT"

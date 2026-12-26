@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "fr.meteocomparateur"
+    namespace = "fr.meteoverif"
     compileSdk = 35
 
     // CI injects signing material through environment variables. Local builds may
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "fr.meteocomparateur"
+        applicationId = "fr.meteoverif"
         minSdk = 26
         targetSdk = 35
         versionCode = 48
@@ -43,7 +43,6 @@ android {
             // Personal distribution: trusted CI builds use the dedicated release certificate.
             // Pull requests use a disposable key and cannot update installed builds.
             signingConfig = signingConfigs.getByName("ci")
-            applicationIdSuffix = ".debug"
         }
     }
 
