@@ -7,7 +7,10 @@ internal object ComfortRiskNarratives {
             return "Confort non évaluable : les données disponibles ne permettent pas de comparer suffisamment les conditions ressenties."
         }
         if (level.rank == 1) {
-            return "Les facteurs évalués ne signalent pas de gêne marquée ; les conditions les plus favorables sont retenues."
+            val positive = "Les facteurs évalués ne signalent pas de gêne marquée ; les conditions les plus favorables sont retenues."
+            return if (hours.any { it.incomplete }) {
+                "$positive Certaines données restent toutefois incomplètes ; l'évaluation est à lire avec prudence."
+            } else positive
         }
         val models = hours.flatMap { it.models }
         val drivers = listOf(
@@ -73,7 +76,7 @@ internal object ComfortRiskNarratives {
             modelRisk > officialRank ->
                 "La vigilance officielle est ${official.label.lowercase(java.util.Locale.FRENCH)}, mais $modelReason conduisent MeteoVerif à estimer un risque supérieur."
             officialRank > 1 && modelRisk == officialRank ->
-                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau ; les signaux des modèles sont cohérents avec ce classement."
+                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau ; ${if (drivers.isEmpty()) "les autres signaux disponibles sont cohérents avec ce classement" else "les modèles signalent aussi $modelReason"}."
             officialRank > 1 ->
                 "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau de risque."
             modelRisk > 1 ->
