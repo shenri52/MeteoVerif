@@ -12,7 +12,7 @@ internal object ComfortRiskNarratives {
         val models = hours.flatMap { it.models }
         val drivers = listOf(
             "wind" to models.any { it.wind.comfort?.rank == level.rank },
-            "temperature" to models.any { it.temperature.comfort?.rank == level.rank },
+            "temperature" to models.any { model -> model.temperature.comfort?.rank == level.rank && model.temperature.notes.none { it.contains("Zone thermique neutre") } },
             "rain" to models.any { it.rain.comfort?.rank == level.rank },
             "phenomena" to models.any { it.phenomena.comfort?.rank == level.rank }
         ).filter { it.second }.map { it.first }
