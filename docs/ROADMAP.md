@@ -2,84 +2,72 @@
 
 Mise à jour : 26 décembre 2026.
 
-Le dépôt utilise le nom MeteoVerif. Les anciennes Releases, leurs tags et leurs APK sont conservés dans l'historique.
-
 ## Reste à faire
 
-- Finaliser les explications automatiques des niveaux Confort et Risque et leur alignement justifié dans la carte de vigilance.
-- Finaliser l'Avis de sortie intégré aux créneaux, avec pluie, vent maximal de 30 km/h, températures extrêmes et vigilance officielle.
-- Vérifier les cas limites, les données manquantes, les divergences entre modèles et les créneaux traversant minuit.
-- Revue complète, tests automatisés, CI, audit des dépendances et scan de secrets avant la prochaine Release.
+- Terminer la simplification de l'écran **Sorties** et le message de chargement du widget Météo-France.
+- Vérifier les workflows regroupés, les tests, les compilations, les dépendances et la sécurité.
+- Préparer et publier la Release **MeteoVerif v0.18.8**.
+- Effectuer le contrôle final sur le téléphone HONOR.
+- Nettoyer les branches devenues inutiles après validation de cette Release.
 
-## Evolution à terminer — Confort, Risque et Avis de sortie
+## Evolution à terminer
 
-Le moteur Confort/Risque et les cartes sont intégrés. La nouvelle évolution conserve deux évaluations indépendantes et ajoute un Avis de sortie à chaque période continue d'au moins deux heures.
-
-Les explications sont générées à partir des facteurs qui contribuent réellement au niveau affiché : vent, température ressentie, précipitations, phénomènes signalés et vigilance officielle. Elles doivent expliquer notamment pourquoi MeteoVerif peut afficher un risque supérieur alors que la vigilance départementale Météo-France est verte.
-
-L'Avis de sortie utilise quatre niveaux :
-1. **Favorable**
-2. **Possible avec précautions**
-3. **Peu favorable**
-4. **Déconseillée**
-
-Il combine Confort, Risque, pluie horaire, vent maximal et température ressentie. Un risque élevé ne peut jamais être compensé par un bon confort. La vigilance officielle reste un plancher absolu ; si elle est indisponible pour une date, aucun avis rassurant n'est calculé.
-
-Les créneaux peuvent traverser minuit. Chaque heure utilise la vigilance officielle de sa propre date. Les températures très chaudes ou très froides dégradent l'avis à partir des indicateurs thermiques déjà utilisés par le moteur, sans ajouter de seuil arbitraire.
-
-La méthode détaillée est décrite dans [docs/METHODE_CONFORT_RISQUE.md](METHODE_CONFORT_RISQUE.md) et [docs/METHODOLOGIE_LECTURE.md](METHODOLOGIE_LECTURE.md).
+- Remplacer l'onglet « Synthèse » par **« Sorties »**.
+- Supprimer l'affichage séparé de la rubrique Confort et Risque. Les évaluations restent calculées indépendamment et leurs explications sont conservées dans chaque avis de sortie, précédées des libellés **« Confort : »** et **« Risques : »**.
+- Conserver dans À propos la méthode complète d'évaluation du confort et du risque.
+- Afficher un message d'attente jusqu'à la fin du chargement visuel du widget de vigilance Météo-France, avec un message explicite en cas d'échec.
+- Présenter « Comment lire l'avis » sous forme de liste à puces, avec une ligne par niveau.
+- Réduire le nombre de workflows et de runs redondants sans supprimer les contrôles utiles.
 
 ## Modification à contrôler lors du test final
 
 ### Contrôles effectués par l'assistant avant la Release
-- Explications adaptées aux conditions réellement retenues par les calculs.
-- Distinction claire entre vigilance officielle verte et risque MeteoVerif supérieur.
-- Aucun avis rassurant lorsque la vigilance officielle ou les données météo essentielles sont indisponibles.
-- Aucun risque élevé compensé par un bon confort.
-- Prise en compte de la pluie, du vent maximal de 30 km/h et des extrêmes thermiques.
-- Créneaux continus d'au moins deux heures, y compris ceux traversant minuit.
-- Tests des quatre niveaux d'Avis de sortie et des transitions de date.
-- Vérification de l'alignement justifié du texte de vigilance et des contours uniformes des cartes.
+- Les tests Kotlin/Python et la compilation Debug/Release passent.
+- Les workflows consolidés exécutent toujours le contrôle des dépendances, le scan complet des secrets et la vérification périodique de la clé de signature.
+- Les builds de branche ne sont plus déclenchés en double : les changements sont contrôlés par la PR, puis sur `main`.
+- Les anciens runs sont conservés 7 jours, avec au moins le dernier run par workflow.
+- L'identifiant Android, le certificat de signature et le mécanisme de mise à jour restent inchangés.
 
-### Contrôles à effectuer sur le téléphone HONOR, une seule fois après publication de l'APK signé
-- Synthèse : texte de vigilance justifié comme dans À propos.
-- Confort/Risque : contours réguliers et explications lisibles et cohérentes.
-- Avis de sortie : quatre niveaux, raisons compréhensibles, pluie, vent et températures extrêmes.
-- Créneaux traversant minuit avec vigilance différente aujourd'hui et demain.
-- Vérifier qu'une vigilance indisponible ne donne jamais un avis rassurant.
+### Contrôles à effectuer sur le téléphone HONOR, une seule fois après publication
+- Onglet nommé « Sorties » et titre « Avis de sortie ».
+- Widget Météo-France : message d'attente visible jusqu'à l'affichage complet ; message d'indisponibilité si le chargement échoue.
+- Absence de rubrique séparée Confort et Risque.
+- Chaque créneau présente clairement les niveaux et les explications « Confort : » et « Risques : ».
+- « Comment lire l'avis » affiche un point par niveau.
+- Les explications détaillées restent disponibles dans À propos.
+- Vérifier que les créneaux, les quatre niveaux et les cas traversant minuit restent cohérents.
 
 ## Dernière Release publiée
 
-- Titre : `MeteoVerif v0.18.6`
-- Tag : `v0.18.6`
-- Version Android : `0.18.6` — `versionCode 45`
+- Titre : `MeteoVerif v0.18.7`
+- Tag : `v0.18.7`
+- Version Android : `0.18.7` — `versionCode 46`
 - Installation sur le téléphone HONOR confirmée OK.
-- [Consulter la Release v0.18.6](https://github.com/shenri52/MeteoVerif/releases/tag/v0.18.6)
 
 ## Prochaine Release en préparation
 
-- Titre prévu : `MeteoVerif v0.18.7`
-- Tag prévu : `v0.18.7`
-- Version Android : `0.18.7` — `versionCode 46`
-- Publication non autorisée pour le moment : attendre la fusion de la PR, les contrôles finaux et mon feu vert explicite.
+- Titre prévu : `MeteoVerif v0.18.8`
+- Tag prévu : `v0.18.8`
+- Version Android : `0.18.8` — `versionCode 47`
+- Ne pas publier avant la réussite des contrôles finaux et mon feu vert explicite.
 
 ## Étapes à suivre à chaque nouvelle Release
 
 **A — Assistant**
-1. Terminer les modifications convenues et effectuer une revue complète du code.
-2. Exécuter les tests Kotlin/Python, la CI, l'audit des dépendances et le scan complet de secrets.
-3. Ne fusionner qu'après réussite des contrôles et vérification du diff complet.
-4. Fournir le **titre exact** et le **tag exact** de la Release, puis indiquer explicitement quand la publier.
+1. Terminer les modifications convenues et revoir le diff complet.
+2. Exécuter les tests Kotlin/Python, les compilations Debug/Release, l'audit des dépendances et le scan complet des secrets.
+3. Vérifier la clé et le certificat de signature sur `main`.
+4. Donner le **titre exact** et le **tag exact**, puis indiquer clairement quand publier.
 
 **B — Utilisateur**
 1. Créer et publier la Release GitHub avec le titre et le tag fournis.
-2. Laisser GitHub Actions générer et joindre automatiquement `MeteoVerif.apk` et `SHA256SUMS.txt` ; ne pas téléverser l'APK manuellement.
+2. Laisser GitHub Actions joindre automatiquement `MeteoVerif.apk` et `SHA256SUMS.txt`.
 
 **C — Assistant puis utilisateur**
-1. Vérifier la Release, l'APK signé, le certificat, l'identifiant Android et la somme SHA-256.
-2. Confirmer que l'APK est prêt pour le test final sur le téléphone HONOR.
-3. Effectuer ce test une seule fois, puis vérifier le résultat et actualiser la feuille de route.
+1. Vérifier l'APK publié, son certificat, son identifiant Android et son SHA-256.
+2. Confirmer que l'APK est prêt pour le test final.
+3. Effectuer une seule installation et validation finale sur HONOR, puis actualiser cette feuille de route.
 
 ## Nettoyage des branches
 
-Le nettoyage est reporté après la prochaine Release, une fois l'APK signé installé et validé sur HONOR. La liste exacte des branches obsolètes sera présentée avant suppression. La branche `main`, les tags et l'historique des Releases seront conservés.
+Le nettoyage sera effectué après la validation de la Release v0.18.8. Les branches fusionnées et les branches abandonnées seront présentées avec leur nom exact avant suppression. La branche `main`, les tags et l'historique des Releases seront conservés.
