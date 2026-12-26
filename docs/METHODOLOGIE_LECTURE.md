@@ -59,6 +59,7 @@ Les seuils sont des repères prudents de l'application, pas des seuils officiels
 - Ces critères sont des repères simples de comparaison, pas une prévision garantie ni un conseil de sécurité.
 - La couverture et la fraîcheur des données varient selon les modèles et les fournisseurs.
 - Les phénomènes localisés ou dangereux ne sont pas tous capturés par ces critères simples.
-- La vigilance officielle Météo-France doit toujours être consultée et n'est jamais remplacée par les meilleurs créneaux.
-- Les cartes Confort et Risque constituent une évaluation distincte. Elles ne modifient pas le classement de l'algorithme historique des meilleurs créneaux.
+- La vigilance officielle Météo-France reste prioritaire et n'est jamais remplacée par l'Avis de sortie.
+- L'Avis de sortie réutilise les évaluations Confort et Risque ; il ne les moyenne pas et ne peut pas abaisser le plancher officiel.
+- Les modèles automatiques ne sont pas validés par un prévisionniste humain dans l'application.
 
