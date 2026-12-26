@@ -1,6 +1,11 @@
 name: Nettoyage des runs
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/nettoyage.yml"
   schedule:
     - cron: '0 3 * * 0'   # tous les dimanches à 3h00 (UTC)
   workflow_dispatch:       # lancement manuel possible
