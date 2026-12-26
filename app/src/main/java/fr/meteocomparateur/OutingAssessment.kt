@@ -20,6 +20,7 @@ internal data class OutingHourInput(
     val windModelCount: Int,
     val maxWindKmh: Double?,
     val temperatureModelCount: Int,
+    val thermalModelCount: Int,
     val thermalComfort: ComfortLevel?,
     val thermalRisk: RiskLevel?,
     val phenomenonRisk: RiskLevel?
@@ -38,7 +39,8 @@ internal object OutingAssessment {
     fun evaluate(hour: OutingHourInput): OutingAdvice {
         if (hour.officialVigilance == null || hour.comfort == null || hour.risk == null ||
             hour.rainModelCount < 3 || hour.windModelCount < 3 ||
-            hour.maxWindKmh == null || hour.temperatureModelCount < 3 ||
+            hour.maxWindKmh == null || !hour.maxWindKmh.isFinite() || hour.maxWindKmh < 0.0 ||
+            hour.temperatureModelCount < 3 || hour.thermalModelCount < 3 ||
             hour.dryModelCount !in 0..hour.rainModelCount
         ) return OutingAdvice.NOT_EVALUABLE
 
