@@ -1307,14 +1307,22 @@ class MainActivity : Activity() {
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
+        val comfortRiskMethod = card()
+        comfortRiskMethod.addView(title("Confort et risque", 14f).apply { setTextColor(blue) })
+        comfortRiskMethod.addView(justifiedLabel(
+            "Le confort et le risque sont évalués séparément à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. Pour chaque période, MeteoVerif retient les conditions de confort les moins favorables et le risque le plus élevé ; un signal défavorable crédible n'est pas effacé par la moyenne des autres modèles. Les explications affichées sous les niveaux sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France constitue un plancher obligatoire pour le risque. Le risque MeteoVerif peut être supérieur, jamais inférieur. Si la vigilance applicable à une date ne peut pas être vérifiée, le risque et l'avis de sortie ne sont pas présentés comme rassurants. Un bon confort ne compense jamais un risque.",
+            11f, ink
+        ).apply { setPadding(0, dp(6), 0, 0) })
+        pageContent.addView(comfortRiskMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
         val slotsMethod = card()
-        slotsMethod.addView(title("Meilleurs créneaux pour sortir", 14f).apply { setTextColor(blue) })
+        slotsMethod.addView(title("Avis de sortie et créneaux", 14f).apply { setTextColor(blue) })
         slotsMethod.addView(justifiedLabel(
-            "La recherche porte sur les prochaines 24 heures et repère des périodes continues d'au moins deux heures. Elle utilise les cinq sources avec précipitations horaires : AROME, ARPEGE, ICON, UKMO et MET Norway. Infoclimat est exclu de ce calcul, car ses cumuls sont fournis sur trois heures.\n\nPour chaque heure, il faut au moins trois modèles avec une donnée de pluie exploitable ; au moins 75 % des modèles disponibles doivent ne pas annoncer de pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie). Il faut aussi au moins trois valeurs de vent disponibles, et le vent maximal parmi elles doit être inférieur ou égal à 30 km/h.\n\nLes périodes retenues sont classées d'abord par durée décroissante, puis par vent maximal croissant ; jusqu'à trois créneaux sont affichés. La température moyenne est une information indicative : elle ne décide pas du classement. Si les données sont insuffisantes, aucun créneau n'est proposé.",
+            "L'avis de sortie est associé à chaque période continue d'au moins deux heures. Il combine les niveaux de confort et de risque avec les signaux horaires de pluie, le vent maximal, les températures ressenties et la vigilance officielle. Les quatre niveaux sont : Favorable, Possible avec précautions, Peu favorable et Déconseillée.\n\nUn créneau favorable suppose notamment une majorité nette de modèles sans pluie, un vent maximal ne dépassant pas 30 km/h, l'absence d'extrême thermique détecté, un confort favorable et un risque très faible. Une pluie prévue par une part importante des modèles, un vent supérieur à 30 km/h, une chaleur ou un sensation de froid marquée, ou un risque plus élevé dégrade l'avis. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid déjà utilisés par le moteur Confort/Risque.\n\nLes périodes peuvent traverser minuit. Chaque heure utilise la vigilance officielle correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé. Jusqu'à trois périodes sont présentées selon leur niveau d'avis, leur durée et leur proximité.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         slotsMethod.addView(justifiedLabel(
-            "Ces critères simples ne constituent ni une prévision garantie ni un conseil de sécurité. Ils ne remplacent pas la vigilance officielle. Les cartes Confort et Risque sont une évaluation distincte : elles ne modifient pas le classement des meilleurs créneaux.",
+            "Ces évaluations automatiques sont indicatives. Elles ne remplacent ni les prévisions détaillées, ni les consignes officielles, ni le jugement des autorités.",
             10f, muted
         ).apply { setPadding(0, dp(8), 0, 0) })
         pageContent.addView(slotsMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
