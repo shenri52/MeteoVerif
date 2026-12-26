@@ -70,4 +70,21 @@ Mise à jour : 26 décembre 2026.
 
 ## Nettoyage des branches
 
-Le nettoyage sera effectué après la validation de la Release v0.18.8. Les branches fusionnées et les branches abandonnées seront présentées avec leur nom exact avant suppression. La branche `main`, les tags et l'historique des Releases seront conservés.
+Le nettoyage sera effectué après la validation de la Release v0.18.8. Les branches suivantes sont candidates à la suppression :
+
+- `docs/confort-risque-methodology` (PR #117)
+- `docs/define-risk-floor-meteofrance` (PR #116)
+- `docs/final-scoring-and-source-compatibility` (PR #120)
+- `docs/in-app-methodology-explanation` (PR #124)
+- `docs/roadmap-confort-risk-merged` (PR #123)
+- `docs/temperature-rain-methodology` (PR #119)
+- `docs/thermal-precipitation-interval-clarifications` (PR #121)
+- `docs/wind-comfort-risk-thresholds` (PR #118)
+- `feat/arome-15min-summary-layout` (PR #113, évolution ensuite abandonnée)
+- `feat/official-meteo-france-vigilance` (PR #115)
+- `feature/avis-sortie-explications` (PR #125)
+- `feature/confort-risk-ui` (PR #122)
+- `feature/synthese-avis-sortie-simplification` (aucune PR ; branche identique à `main`)
+- `fix/v0.18.5-summary-detail-arome` (PR #114)
+
+Après fusion de la PR #126 et validation de la Release v0.18.8, ajouter aussi `feature/sorties-simplification` à la suppression. La branche `main`, les tags et l'historique des Releases seront conservés.
