@@ -960,6 +960,9 @@ class MainActivity : Activity() {
                 windModelCount = winds.size,
                 maxWindKmh = winds.maxOrNull(),
                 temperatureModelCount = temperatures.size,
+                thermalModelCount = modelHour.models.count {
+                    it.temperature.comfort != null && it.temperature.risk != null
+                },
                 thermalComfort = modelHour.models.mapNotNull { it.temperature.comfort }
                     .maxByOrNull { it.rank },
                 thermalRisk = modelHour.models.mapNotNull { it.temperature.risk }
