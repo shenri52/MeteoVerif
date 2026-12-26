@@ -86,9 +86,9 @@ internal data class ComfortRiskWindow(
 )
 
 /**
- * Pure Kotlin assessment engine. It does not change or call the existing best-slot
- * algorithm. Missing or incompatible inputs stay unevaluated instead of becoming
- * a reassuring level 1.
+ * Pure Kotlin engine for the independent comfort and risk assessments.
+ * The outing-advice layer reuses these results without averaging them or lowering
+ * the official vigilance floor. Missing or incompatible inputs stay unevaluated.
  */
 internal object ComfortRiskAssessment {
     private const val HOUR_SECONDS = 3600L
