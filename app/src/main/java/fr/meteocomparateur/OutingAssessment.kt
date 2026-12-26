@@ -109,7 +109,7 @@ internal object OutingAssessment {
             reasons += "la vigilance officielle impose une prudence renforcée"
         }
         return when {
-            reasons.isNotEmpty() -> "Avis établi notamment parce que \${reasons.distinct().joinToString(" ; ")}."
+            reasons.isNotEmpty() -> "Avis établi notamment parce que ${reasons.distinct().joinToString(" ; ")}."
             advice == OutingAdvice.FAVORABLE ->
                 "Pas de signal défavorable majeur : pluie peu probable selon les modèles, vent limité et absence d'extrême thermique détecté."
             else ->
