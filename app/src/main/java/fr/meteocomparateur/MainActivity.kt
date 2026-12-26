@@ -890,9 +890,10 @@ class MainActivity : Activity() {
             bottomMargin = dp(10)
         })
         renderComfortRiskSection(riskPanel)
-        outingAdvicePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        bestSlotsContainer.addView(outingAdvicePanel)
-        renderOutingAdviceSection(outingAdvicePanel!!)
+        val outingPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        outingAdvicePanel = outingPanel
+        bestSlotsContainer.addView(outingPanel)
+        renderOutingAdviceSection(outingPanel)
     }
 
     /**
