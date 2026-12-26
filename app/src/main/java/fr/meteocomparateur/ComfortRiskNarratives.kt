@@ -47,7 +47,7 @@ internal object ComfortRiskNarratives {
     }
 
     fun risk(hours: List<HourComfortRisk>, level: RiskLevel?): String {
-        if (hours.any { it.officialVigilance == null } || level == null) {
+        if (hours.isEmpty() || hours.any { it.officialVigilance == null } || level == null) {
             return "Risque non évaluable : la vigilance officielle applicable à toute la période n'a pas pu être vérifiée. Aucun niveau rassurant n'est supposé."
         }
         val models = hours.flatMap { it.models }
