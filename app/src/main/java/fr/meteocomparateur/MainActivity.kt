@@ -607,6 +607,8 @@ class MainActivity : Activity() {
                 isHorizontalScrollBarEnabled = false
                 settings.apply {
                     javaScriptEnabled = true
+                    javaScriptCanOpenWindowsAutomatically = false
+                    setSupportMultipleWindows(false)
                     domStorageEnabled = true
                     allowFileAccess = false
                     allowContentAccess = false
@@ -746,7 +748,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
         val departmentCode = prefs.getString("vigilance_department_code", null)
         val timezone = prefs.getString("timezone", "Europe/Paris") ?: "Europe/Paris"
-        val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("Europe/Paris"))
+        val zone = SafeTimeZone.from(timezone)
         val periodStart = java.time.ZonedDateTime.now(zone)
             .withMinute(0).withSecond(0).withNano(0).toInstant()
         val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
@@ -909,32 +911,20 @@ class MainActivity : Activity() {
         if (!automatic) android.widget.Toast.makeText(this, "Recherche d'une nouvelle version…", android.widget.Toast.LENGTH_SHORT).show()
         worker.execute {
             try {
-                // Version de transition : essayer le nouveau dépôt, puis l'ancien.
-                // L'ancien nom restera accepté après le renommage pour les installations existantes.
-                val repositories = listOf("MeteoVerif", "MeteoComparateur")
-                var release: org.json.JSONObject? = null
-                var lastRepositoryError: Exception? = null
-                for (repository in repositories) {
-                    val connection = (java.net.URL("https://api.github.com/repos/shenri52/$repository/releases/latest")
-                        .openConnection() as java.net.HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 20000
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("User-Agent", "MeteoVerif-Android")
-                    }
-                    try {
-                        val code = connection.responseCode
-                        if (code !in 200..299) throw IllegalStateException("GitHub ($repository) : HTTP $code")
-                        release = org.json.JSONObject(BoundedIo.readText(connection.inputStream, 2L * 1024L * 1024L))
-                        break
-                    } catch (error: Exception) {
-                        lastRepositoryError = error
-                    } finally {
-                        connection.disconnect()
-                    }
+                val connection = (java.net.URL("https://api.github.com/repos/shenri52/MeteoVerif/releases/latest")
+                    .openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 20000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "MeteoVerif-Android")
                 }
-                val latestRelease = release ?: throw (lastRepositoryError
-                    ?: IllegalStateException("Aucune Release GitHub accessible."))
+                val latestRelease = try {
+                    val code = connection.responseCode
+                    if (code !in 200..299) throw IllegalStateException("GitHub : HTTP $code")
+                    org.json.JSONObject(BoundedIo.readText(connection.inputStream, 2L * 1024L * 1024L))
+                } finally {
+                    connection.disconnect()
+                }
                 val tag = latestRelease.optString("tag_name")
                 val assetList = latestRelease.optJSONArray("assets") ?: org.json.JSONArray()
                 var apkUrl: String? = null
@@ -1057,13 +1047,27 @@ class MainActivity : Activity() {
             runCatching { verificationFile.delete() }
             return
         }
-        val downloaded = runCatching {
-            packageManager.getPackageArchiveInfo(verificationFile.absolutePath, 0)
-        }.getOrNull()
+        // La suppression du téléchargement n'est autorisée qu'après les mêmes contrôles
+        // d'empreinte SHA-256 et de certificat que ceux appliqués avant l'installation.
+        val trustedDownload = runCatching {
+            verifyDownloadedUpdate(
+                verificationFile,
+                prefs.getString("update_expected_sha256", null)
+            )
+        }.getOrDefault(false)
+        val signatureFlags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val downloaded = if (trustedDownload) runCatching {
+            packageManager.getPackageArchiveInfo(verificationFile.absolutePath, signatureFlags)
+        }.getOrNull() else null
         runCatching { verificationFile.delete() }
 
-        // Après installation réussie, supprimer le téléchargement public et la copie vérifiée.
-        // Si l'installation a été annulée, conserver le téléchargement public dans Téléchargements.
+        // Après installation réussie et vérification cryptographique, supprimer le téléchargement.
+        // Si l'installation a été annulée ou si la vérification échoue, le conserver.
         if (downloaded != null && downloaded.packageName == packageName &&
             downloaded.versionCode <= installed.versionCode) {
             manager.remove(downloadId)
@@ -1396,7 +1400,7 @@ class MainActivity : Activity() {
         weatherStatus.text = "Mise à jour des prévisions…"
         providersContainer.removeAllViews()
         worker.execute {
-            val periodStart = java.time.ZonedDateTime.now(ZoneId.of(timezone)).withMinute(0).withSecond(0).withNano(0).toInstant()
+            val periodStart = java.time.ZonedDateTime.now(SafeTimeZone.from(timezone)).withMinute(0).withSecond(0).withNano(0).toInstant()
             val periodEnd = periodStart.plusSeconds(24 * 3600)
             var infoclimatForecasts = emptyList<ForecastCardData>()
             var aromeForecasts = emptyList<ForecastCardData>()
@@ -1662,19 +1666,8 @@ class MainActivity : Activity() {
             val temperatureSpread = temperaturesByHour.values.filter { it.size >= 2 }
                 .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
 
-            val rainTotals = inWindow.mapNotNull { (name, forecasts) ->
-                val intervals = forecasts.mapNotNull { forecast ->
-                    val intervalStart = forecast.precipitationStartInstant ?: return@mapNotNull null
-                    val intervalEnd = forecast.precipitationEndInstant ?: return@mapNotNull null
-                    val amount = forecast.precipitationMmValidated ?: return@mapNotNull null
-                    if (intervalStart.isBefore(start) || intervalEnd.isAfter(end)) null
-                    else if (!intervalStart.isBefore(intervalEnd)) null
-                    else Triple(intervalStart, intervalEnd, amount)
-                }.sortedBy { it.first }
-                val contiguous = intervals.isNotEmpty() &&
-                    intervals.zipWithNext().all { (current, next) -> current.second == next.first }
-                val complete = contiguous && intervals.first().first == start && intervals.last().second == end
-                if (complete) intervals.sumOf { it.third } else null
+            val rainTotals = inWindow.mapNotNull { (_, forecasts) ->
+                PrecipitationAggregation.completeWindowTotal(forecasts, start, end)
             }
             val windsByHour = inWindow.flatMap { (_, forecasts) ->
                 forecasts.mapNotNull { forecast ->
@@ -2084,10 +2077,10 @@ class MainActivity : Activity() {
         value?.let { String.format(Locale.FRANCE, "%.1f mm", it) }
 
     private fun formatHour(instant: Instant, timezone: String): String =
-        DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(ZoneId.of(timezone)).format(instant)
+        DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(SafeTimeZone.from(timezone)).format(instant)
 
     private fun formatDateTime(instant: Instant, timezone: String): String =
-        DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.FRANCE).withZone(ZoneId.of(timezone)).format(instant)
+        DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.FRANCE).withZone(SafeTimeZone.from(timezone)).format(instant)
 
     private fun formatSourceUpdate(timestamp: Long): String =
         DateTimeFormatter.ofPattern("dd/MM à HH:mm", Locale.FRANCE)
