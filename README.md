@@ -13,7 +13,7 @@ Application Android native et gratuite qui compare les prévisions météo de pl
 - Actualisation à l'ouverture, à la reprise et par action manuelle ; aucun suivi GPS permanent.
 - Vérification automatique des nouvelles versions au lancement (au plus une fois par semaine), avec contrôle manuel depuis À propos ; téléchargement de l'APK et installation guidée par Android.
 
-Les créneaux proposés sont indicatifs : ils reposent sur les prévisions disponibles, avec des seuils simples et explicités dans l'écran. Ils ne constituent pas une garantie météorologique.
+Les avis de sortie sont indicatifs : ils reposent sur les prévisions disponibles, avec des critères explicités dans l'écran et dans À propos. Ils ne constituent pas une garantie météorologique.
 
 ## Conditions d'utilisation des sources météo
 
