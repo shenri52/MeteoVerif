@@ -930,13 +930,15 @@ class MainActivity : Activity() {
             }.toMap()
         }
 
+        val modelHoursByInstant = (0 until 24).associate { index ->
+            val instant = periodStart.plusSeconds(index * 3600L)
+            instant to ComfortRiskAssessment.assessHour(
+                instant, inputs, officialVigilanceForDate(instant.atZone(zone).toLocalDate(), departmentCode)
+            )
+        }
         val assessedHours = (0 until 24).map { index ->
             val instant = periodStart.plusSeconds(index * 3600L)
-            val modelHour = ComfortRiskAssessment.assessHour(
-                instant,
-                inputs,
-                officialVigilanceForDate(instant.atZone(zone).toLocalDate(), departmentCode)
-            )
+            val modelHour = modelHoursByInstant.getValue(instant)
             val rainSignals = hourlySources.mapNotNull { source ->
                 rainByProvider[source.first]?.get(instant)
             }
@@ -967,12 +969,6 @@ class MainActivity : Activity() {
             )
         }
 
-        val modelHoursByInstant = (0 until 24).associate { index ->
-            val instant = periodStart.plusSeconds(index * 3600L)
-            instant to ComfortRiskAssessment.assessHour(
-                instant, inputs, officialVigilanceForDate(instant.atZone(zone).toLocalDate(), departmentCode)
-            )
-        }
         val windows = OutingAssessment.windows(assessedHours)
             .sortedWith(
                 compareBy<OutingWindow> { it.advice.rank }
@@ -1003,7 +999,7 @@ class MainActivity : Activity() {
                     }
                 }
                 panel.addView(title(
-                    "\${formatDateTime(window.start, zone.id)} – \${formatDateTime(window.endExclusive, zone.id)}",
+                    "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
                 ).apply { setTextColor(blue) })
                 val adviceColor = when (window.advice) {
@@ -1023,7 +1019,7 @@ class MainActivity : Activity() {
                     }
                 })
                 panel.addView(label(
-                    "Confort : \${comfort?.let { "\${it.rank} · \${it.label}" } ?: "Non évaluable"}  |  Risque : \${risk?.let { "\${it.rank} · \${it.label}" } ?: "Non évaluable"}",
+                    "Confort : ${comfort?.let { "${it.rank} · ${it.label}" } ?: "Non évaluable"}  |  Risque : ${risk?.let { "${it.rank} · ${it.label}" } ?: "Non évaluable"}",
                     11f, ink, true
                 ))
                 panel.addView(justifiedLabel(
