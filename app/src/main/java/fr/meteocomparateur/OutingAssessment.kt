@@ -56,8 +56,7 @@ internal object OutingAssessment {
             hour.maxWindKmh > 30.0 || dryRatio < 0.75
         ) return OutingAdvice.UNFAVORABLE
 
-        if (hour.comfort.rank >= 2 || hour.risk.rank >= 2 ||
-            hour.maxWindKmh > 25.0 || dryRatio < 1.0
+        if (hour.comfort.rank >= 2 || hour.risk.rank >= 2 || dryRatio < 1.0
         ) return OutingAdvice.POSSIBLE_WITH_PRECAUTIONS
 
         return OutingAdvice.FAVORABLE
