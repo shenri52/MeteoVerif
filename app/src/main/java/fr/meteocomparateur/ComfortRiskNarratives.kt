@@ -70,13 +70,18 @@ internal object ComfortRiskNarratives {
             if (models.any { it.phenomena.risk?.rank == modelRisk && modelRisk > 1 }) add("un phénomène météo signalé")
         }.distinct()
         val modelReason = if (drivers.isEmpty()) "les signaux météorologiques exploitables" else drivers.joinToString(", ")
+        val officialAgreementDetail = if (drivers.isEmpty()) {
+            "les autres signaux disponibles sont cohérents avec ce classement"
+        } else {
+            "les modèles signalent aussi $modelReason"
+        }
         val explanation = when {
             officialRank > modelRisk ->
                 "Le niveau est fixé par la vigilance officielle Météo-France ${official.label.lowercase(java.util.Locale.FRENCH)}, qui constitue un plancher de sécurité pour cette date."
             modelRisk > officialRank ->
                 "La vigilance officielle est ${official.label.lowercase(java.util.Locale.FRENCH)}, mais $modelReason conduisent MeteoVerif à estimer un risque supérieur."
             officialRank > 1 && modelRisk == officialRank ->
-                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau ; ${if (drivers.isEmpty()) "les autres signaux disponibles sont cohérents avec ce classement" else "les modèles signalent aussi $modelReason"}."
+                "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau ; $officialAgreementDetail."
             officialRank > 1 ->
                 "La vigilance officielle ${official.label.lowercase(java.util.Locale.FRENCH)} impose au minimum ce niveau de risque."
             modelRisk > 1 ->
