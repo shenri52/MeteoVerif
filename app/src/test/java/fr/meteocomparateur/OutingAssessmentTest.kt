@@ -157,4 +157,11 @@ class OutingAssessmentTest {
         val text = ComfortRiskNarratives.comfort(listOf(assessment), ComfortLevel.UNFAVORABLE)
         assertTrue(text.contains("chaleur et l'humidité"))
     }
+
+    @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
+        assertEquals(
+            OutingAdvice.NOT_EVALUABLE,
+            OutingAssessment.evaluate(hour(risk = RiskLevel.VERY_LOW, official = DepartmentVigilance.RED))
+        )
+    }
 }
