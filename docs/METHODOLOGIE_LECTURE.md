@@ -16,7 +16,7 @@ Les valeurs Min/Max mélangent les heures et les modèles : elles donnent une en
 
 ## Confort et Risque
 
-Les deux évaluations sont indépendantes et sont calculées à partir des variables réellement disponibles pour chaque modèle et chaque heure.
+Les deux évaluations sont indépendantes et sont calculées à partir des variables réellement disponibles pour chaque modèle et chaque heure. Elles ne sont plus présentées dans une rubrique séparée de l’application : elles apparaissent dans chaque Avis de sortie, sous les libellés « Confort » et « Risques », avec leur explication respective.
 
 - **Confort :** retient le niveau le moins favorable rencontré dans la période, en tenant compte du vent, de la chaleur ou du froid ressentis, de la pluie et des phénomènes signalés.
 - **Risque :** retient le signal de risque le plus élevé crédible. Un signal défavorable d'un modèle n'est pas effacé par la moyenne ou l'accord des autres.

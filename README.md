@@ -8,12 +8,12 @@ Application Android native et gratuite qui compare les prévisions météo de pl
 
 - Prévisions sur 24 heures avec six familles de modèles : Météo-France AROME HD et ARPEGE Europe via Open-Meteo, ICON (DWD), Infoclimat GFS, MET Norway et UKMO Global.
 - Accueil avec des synthèses des six et douze prochaines heures (température, pluie, vent, min/max et écarts entre prévisions), puis résumé comparatif, matrice horaire colorée (température par couleur, pluie par point) et détail horaire par fournisseur. Pour Infoclimat, les points de pluie couvrent les trois heures concernées par le cumul GFS ; ils ne représentent pas trois cumuls horaires distincts. L'heure de dernière récupération des données en cache est affichée pour chaque source.
-- Écran « Synthèse » (meilleurs créneaux) : fonctionnalité en phase de construction et de test, à utiliser avec prudence. Elle repère des périodes d'au moins deux heures avec peu de pluie annoncée et un vent modéré, à partir des cinq sources horaires (Météo-France AROME, ARPEGE, ICON, MET Norway et UKMO). Infoclimat GFS, qui fournit des cumuls sur trois heures, reste visible dans la comparaison détaillée mais n'est pas utilisé pour ce calcul horaire.
+- Écran « Sorties » : affiche les avis de sortie et les créneaux continus d'au moins deux heures. Chaque avis combine confort, risque, vigilance officielle, pluie, vent maximal et températures ressenties ; les explications de confort et de risque sont affichées directement dans chaque créneau. Les périodes peuvent traverser minuit et la vigilance est vérifiée pour chaque date.
 - Recherche de commune, sélection par toucher et localisation ponctuelle.
 - Actualisation à l'ouverture, à la reprise et par action manuelle ; aucun suivi GPS permanent.
 - Vérification automatique des nouvelles versions au lancement (au plus une fois par semaine), avec contrôle manuel depuis À propos ; téléchargement de l'APK et installation guidée par Android.
 
-Les créneaux proposés sont indicatifs : ils reposent sur les prévisions disponibles, avec des seuils simples et explicités dans l'écran. Ils ne constituent pas une garantie météorologique.
+Les avis de sortie sont indicatifs : ils reposent sur les prévisions disponibles, avec des critères explicités dans l'écran et dans À propos. Ils ne constituent pas une garantie météorologique.
 
 ## Conditions d'utilisation des sources météo
 

@@ -1,17 +1,9 @@
-name: Revue périodique dépendances et permissions
+name: Contrôles périodiques, dépendances et sécurité
 
 on:
   pull_request:
     branches:
       - main
-    paths:
-      - "scripts/audit_repo_maintenance.py"
-      - "scripts/check_gradle_dependency_report.py"
-      - ".github/workflows/**"
-      - "gradle/**"
-      - "gradle.properties"
-      - "settings.gradle*"
-      - "app/build.gradle.kts"
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
@@ -68,3 +60,61 @@ jobs:
             dependency-report-build.txt
           if-no-files-found: ignore
           retention-days: 30
+
+  gitleaks:
+    name: Scan full Git history
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install verified Gitleaks CLI
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          checksums="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSLo "$archive" "$base/$archive"
+          curl -fsSLo "$checksums" "$base/$checksums"
+          grep "  $archive$" "$checksums" | sha256sum --check -
+          sudo tar -xzf "$archive" -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: Scan all branches and tags in Git history
+        run: gitleaks git --redact --verbose --log-opts="--all" .
+
+  verify-key:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    name: Verify protected release signing secret
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Decode and verify signing secret
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 repository secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD repository secret}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS repository secret}"
+          KEYSTORE_PATH="$RUNNER_TEMP/meteoverif-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          KEY_CERT=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk -F': ' '/SHA256: / {gsub(":", "", $2); print tolower($2); exit}')
+          EXPECTED_CERT="9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757"
+          test "$KEY_CERT" = "$EXPECTED_CERT"
+          echo "La clé de signature est lisible et son certificat correspond à l'empreinte attendue."
