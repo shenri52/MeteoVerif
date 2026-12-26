@@ -1,20 +1,9 @@
 name: Revue périodique dépendances et permissions
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
-    paths:
-      - "scripts/audit_repo_maintenance.py"
-      - "scripts/check_gradle_dependency_report.py"
-      - ".github/workflows/**"
-      - "gradle/**"
-      - "gradle.properties"
-      - "settings.gradle*"
-      - "app/build.gradle.kts"
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
@@ -100,7 +89,7 @@ jobs:
         run: gitleaks git --redact --verbose --log-opts="--all" .
 
   verify-key:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     name: Verify protected release signing secret
     runs-on: ubuntu-latest
     steps:
