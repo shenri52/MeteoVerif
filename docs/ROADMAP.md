@@ -4,38 +4,40 @@ Mise à jour : 26 décembre 2026.
 
 ## Reste à faire
 
-- Terminer la simplification de l'écran **Sorties** et le message de chargement du widget Météo-France.
-- Vérifier les workflows regroupés, les tests, les compilations, les dépendances et la sécurité.
-- Préparer et publier la Release **MeteoVerif v0.18.8**.
+- Terminer la revue corrective de la mise à jour intégrée, des fuseaux horaires et du WebView.
+- Vérifier les tests Kotlin/Python, les compilations Debug/Release, les dépendances et la sécurité sur la PR puis sur `main`.
+- Préparer la Release **MeteoVerif v0.18.9**.
 - Effectuer le contrôle final sur le téléphone HONOR.
-- Nettoyer les branches devenues inutiles après validation de cette Release.
+- Après validation du téléphone, supprimer les branches de travail devenues inutiles (liste ci-dessous).
 
 ## Evolution à terminer
 
-- Remplacer l'onglet « Synthèse » par **« Sorties »**.
-- Supprimer l'affichage séparé de la rubrique Confort et Risque. Les évaluations restent calculées indépendamment et leurs explications sont conservées dans chaque avis de sortie, précédées des libellés **« Confort : »** et **« Risques : »**.
-- Conserver dans À propos la méthode complète d'évaluation du confort et du risque.
-- Afficher un message d'attente jusqu'à la fin du chargement visuel du widget de vigilance Météo-France, avec un message explicite en cas d'échec.
-- Présenter « Comment lire l'avis » sous forme de liste à puces, avec une ligne par niveau.
-- Réduire le nombre de workflows et de runs redondants sans supprimer les contrôles utiles.
+Aucune nouvelle fonctionnalité. Corrections uniquement :
+
+- Vérifier l'empreinte SHA-256 et le certificat Android avant de supprimer le téléchargement d'une mise à jour installée.
+- Utiliser un fuseau horaire sûr avec repli sur `Europe/Paris` dans l'actualisation et le formatage des dates/heures.
+- Interdire explicitement les fenêtres secondaires et l'ouverture automatique de fenêtres JavaScript dans le WebView de vigilance.
+- Tester l'addition exacte de huit cumuls Infoclimat consécutifs de trois heures sur 24 h, et rejeter les périodes incomplètes ou chevauchantes.
+- Supprimer les anciennes URL et références de dépôt MeteoComparateur dans le mécanisme de mise à jour et les documents visibles. Conserver uniquement l'identifiant technique Android historique nécessaire à la continuité d'installation, ainsi que le certificat de signature.
 
 ## Modification à contrôler lors du test final
 
 ### Contrôles effectués par l'assistant avant la Release
-- Les tests Kotlin/Python et la compilation Debug/Release passent.
-- Les workflows consolidés exécutent toujours le contrôle des dépendances, le scan complet des secrets et la vérification périodique de la clé de signature.
-- Les builds de branche ne sont plus déclenchés en double : les changements sont contrôlés par la PR, puis sur `main`.
-- Les anciens runs sont conservés 7 jours, avec au moins le dernier run par workflow.
-- L'identifiant Android, le certificat de signature et le mécanisme de mise à jour restent inchangés.
+
+- Tests Kotlin/Python et compilations Debug/Release réussis.
+- Audit des dépendances et scan complet des secrets réussis.
+- Vérification du certificat de signature et de l'identifiant Android.
+- Vérification de l'absence de référence à l'ancien dépôt dans le mécanisme de mise à jour.
+- Contrôle du workflow de nettoyage : conservation de 3 jours, avec au moins un run par workflow.
 
 ### Contrôles à effectuer sur le téléphone HONOR, une seule fois après publication
-- Onglet nommé « Sorties » et titre « Avis de sortie ».
-- Widget Météo-France : message d'attente visible jusqu'à l'affichage complet ; message d'indisponibilité si le chargement échoue.
-- Absence de rubrique séparée Confort et Risque.
-- Chaque créneau présente clairement les niveaux et les explications « Confort : » et « Risques : ».
-- « Comment lire l'avis » affiche un point par niveau.
-- Les explications détaillées restent disponibles dans À propos.
-- Vérifier que les créneaux, les quatre niveaux et les cas traversant minuit restent cohérents.
+
+- Mise à jour intégrée : détection, téléchargement, vérification et installation.
+- Après installation, suppression du téléchargement et des fichiers temporaires vérifiés.
+- L'application s'actualise normalement et ne reste pas bloquée sur « Actualisation… ».
+- Les écrans Résumé, Détail et Sorties s'affichent correctement.
+- Le widget de vigilance Météo-France s'affiche après son chargement et reste utilisable.
+- Les cumuls de pluie affichés sur 24 h restent cohérents.
 
 ## Dernière Release publiée
 
@@ -46,10 +48,10 @@ Mise à jour : 26 décembre 2026.
 
 ## Prochaine Release en préparation
 
-- Titre prévu : `MeteoVerif v0.18.8`
-- Tag prévu : `v0.18.8`
-- Version Android : `0.18.8` — `versionCode 47`
-- Ne pas publier avant la réussite des contrôles finaux et mon feu vert explicite.
+- Titre prévu : `MeteoVerif v0.18.9`
+- Tag prévu : `v0.18.9`
+- Version Android : `0.18.9` — `versionCode 48`
+- La version intermédiaire `0.18.8` ne doit pas être publiée : les corrections sont regroupées dans `0.18.9`.
 
 ## Étapes à suivre à chaque nouvelle Release
 
@@ -70,7 +72,9 @@ Mise à jour : 26 décembre 2026.
 
 ## Nettoyage des branches
 
-Le nettoyage sera effectué après la validation de la Release v0.18.8. Les branches suivantes sont candidates à la suppression :
+Le nettoyage aura lieu **après la publication et la validation de la Release v0.18.9 sur le téléphone HONOR**. Ne pas supprimer `main`, les tags ni l'historique des Releases.
+
+Branches candidates à supprimer après cette validation :
 
 - `docs/confort-risque-methodology` (PR #117)
 - `docs/define-risk-floor-meteofrance` (PR #116)
@@ -80,11 +84,13 @@ Le nettoyage sera effectué après la validation de la Release v0.18.8. Les bran
 - `docs/temperature-rain-methodology` (PR #119)
 - `docs/thermal-precipitation-interval-clarifications` (PR #121)
 - `docs/wind-comfort-risk-thresholds` (PR #118)
-- `feat/arome-15min-summary-layout` (PR #113, évolution ensuite abandonnée)
+- `feat/arome-15min-summary-layout` (PR #113, évolution abandonnée)
 - `feat/official-meteo-france-vigilance` (PR #115)
 - `feature/avis-sortie-explications` (PR #125)
 - `feature/confort-risk-ui` (PR #122)
-- `feature/synthese-avis-sortie-simplification` (aucune PR ; branche identique à `main`)
+- `feature/synthese-avis-sortie-simplification` (sans PR, branche annoncée identique à `main`)
 - `fix/v0.18.5-summary-detail-arome` (PR #114)
+- `feature/sorties-simplification` (PR #126)
+- `fix/v0.18.9-update-timezone-hardening` (PR corrective à venir)
 
-Après fusion de la PR #126 et validation de la Release v0.18.8, ajouter aussi `feature/sorties-simplification` à la suppression. La branche `main`, les tags et l'historique des Releases seront conservés.
+La liste sera revérifiée sur GitHub juste avant suppression.
