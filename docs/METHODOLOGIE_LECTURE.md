@@ -33,7 +33,7 @@ L'Avis de sortie est associé à chaque période continue d'au moins deux heures
 
 ### Conditions examinées
 
-- **Pluie :** au moins trois modèles horaires doivent fournir un signal exploitable. Une période favorable exige qu'au moins 75 % des modèles disponibles ne prévoient pas de pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie).
+- **Pluie :** au moins trois modèles horaires doivent fournir un signal exploitable. Une période favorable ou possible exige qu'au moins 75 % des modèles disponibles ne prévoient pas de pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie). Pour être favorable, aucun des modèles horaires disponibles ne doit signaler de pluie ; une minorité de signaux de pluie conduit à « Possible avec précautions ».
 - **Vent :** au moins trois valeurs horaires doivent être disponibles ; le vent maximal retenu parmi elles ne doit pas dépasser 30 km/h pour qu'un avis puisse être favorable ou possible.
 - **Température :** les niveaux de chaleur et de froid ressentis du moteur Confort/Risque sont réutilisés. Une chaleur ou un froid marqué dégrade l'avis ; un extrême défavorable peut rendre la sortie déconseillée.
 - **Confort et risque :** les deux niveaux restent indépendants. Un risque élevé ou très élevé ne peut pas être compensé par un bon confort.
@@ -41,9 +41,9 @@ L'Avis de sortie est associé à chaque période continue d'au moins deux heures
 
 ### Les quatre niveaux
 
-1. **Favorable :** confort favorable, risque très faible, majorité unanime des modèles horaires sans pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique détecté.
-2. **Possible avec précautions :** conditions globalement envisageables, mais risque modéré ou signal de pluie minoritaire parmi les modèles.
-3. **Peu favorable :** pluie insuffisamment écartée, vent supérieur à 30 km/h, confort dégradé ou risque élevé.
+1. **Favorable :** confort favorable, risque très faible, aucun modèle horaire disponible ne signale de pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique détecté.
+2. **Possible avec précautions :** au moins 75 % des modèles ne prévoient pas de pluie et le risque reste au plus modéré, mais un facteur appelle à la prudence (par exemple vigilance jaune ou signal de pluie minoritaire).
+3. **Peu favorable :** moins de 75 % des modèles écartent la pluie, vent supérieur à 30 km/h, confort dégradé ou risque élevé.
 4. **Déconseillée :** confort ou risque très défavorable, risque très élevé ou phénomène dangereux identifié.
 
 Si les données essentielles ou la vigilance officielle manquent, l'application affiche qu'aucun avis fiable ne peut être établi plutôt que de produire une appréciation rassurante.
