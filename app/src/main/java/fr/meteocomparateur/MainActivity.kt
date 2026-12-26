@@ -591,16 +591,17 @@ class MainActivity : Activity() {
                 return
             }
             val widgetUrl = "https://vigilance.meteofrance.fr/fr/widget-vigilance/$widgetPath"
+            val widgetFrame = android.widget.FrameLayout(this)
             val widgetLoading = label(
                 "Chargement de la vigilance officielle Météo-France…",
                 12f, muted
             ).apply {
                 gravity = Gravity.CENTER
+                background = rounded(surface, 12)
                 setPadding(dp(8), dp(18), dp(8), dp(18))
             }
-            panel.addView(widgetLoading, LinearLayout.LayoutParams(-1, dp(142)))
             val webView = WebView(this).apply {
-                visibility = View.GONE
+                visibility = View.VISIBLE
                 setBackgroundColor(Color.TRANSPARENT)
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
@@ -663,7 +664,12 @@ class MainActivity : Activity() {
                 loadUrl(widgetUrl)
             }
             vigilanceWebView = webView
-            panel.addView(webView, LinearLayout.LayoutParams(-1, dp(142)))
+            widgetFrame.addView(webView, android.widget.FrameLayout.LayoutParams(-1, -1))
+            widgetFrame.addView(
+                widgetLoading,
+                android.widget.FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)
+            )
+            panel.addView(widgetFrame, LinearLayout.LayoutParams(-1, dp(142)))
 
             val vigilanceButton = Button(this).apply {
                 text = "Ouvrir la vigilance officielle du département $departmentCode"
