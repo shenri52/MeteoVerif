@@ -285,4 +285,4 @@ Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusio
 - Tests de pluie sur une heure, trois heures, six heures et douze heures ; aucune ventilation artificielle d'un cumul de période.
 - Tests de probabilité indépendante du cumul, et de pluie intense brève.
 - Vérifier que le confort et le risque restent indépendants.
-- Conserver l'algorithme actuel jusqu'à réussite de l'ensemble des tests et revue du code.
+- Conserver les évaluations Confort et Risque indépendantes ; l'Avis de sortie ne doit jamais les moyenner ni abaisser le plancher officiel.
