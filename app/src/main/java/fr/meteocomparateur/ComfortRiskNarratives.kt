@@ -13,6 +13,8 @@ internal object ComfortRiskNarratives {
             } else positive
         }
         val models = hours.flatMap { it.models }
+        val temperatureNotes = models.filter { it.temperature.comfort?.rank == level.rank }
+            .flatMap { it.temperature.notes }
         val drivers = listOf(
             "wind" to models.any { it.wind.comfort?.rank == level.rank },
             "temperature" to models.any { model -> model.temperature.comfort?.rank == level.rank && model.temperature.notes.none { it.contains("Zone thermique neutre") } },
@@ -23,10 +25,9 @@ internal object ComfortRiskNarratives {
             when (it) {
                 "wind" -> "le vent peut rendre les déplacements ou les activités extérieures moins agréables"
                 "temperature" -> {
-                    val notes = models.flatMap { model -> model.temperature.notes }
                     when {
-                        notes.any { it.contains("Humidex") } -> "la chaleur et l'humidité augmentent la gêne ressentie"
-                        notes.any { it.contains("Windchill") } -> "le froid ressenti et l'exposition au vent réduisent le confort"
+                        temperatureNotes.any { it.contains("Humidex") } -> "la chaleur et l'humidité augmentent la gêne ressentie"
+                        temperatureNotes.any { it.contains("Windchill") } -> "le froid ressenti et l'exposition au vent réduisent le confort"
                         else -> "les températures prévues sont moins adaptées à une sortie"
                     }
                 }
@@ -63,7 +64,8 @@ internal object ComfortRiskNarratives {
             DepartmentVigilance.ORANGE -> 3
             DepartmentVigilance.RED -> 4
         }
-        val thermalNotes = models.flatMap { it.temperature.notes }
+        val thermalNotes = models.filter { it.temperature.risk?.rank == modelRisk }
+            .flatMap { it.temperature.notes }
         val drivers = buildList {
             if (models.any { it.wind.risk?.rank == modelRisk && modelRisk > 1 }) add("le vent")
             if (models.any { it.temperature.risk?.rank == modelRisk && modelRisk > 1 }) {
