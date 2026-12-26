@@ -18,16 +18,17 @@ class OutingAssessmentTest {
         windCount: Int = 5,
         maxWind: Double? = 20.0,
         temperatureCount: Int = 5,
+        thermalCount: Int = 5,
         thermalComfort: ComfortLevel? = ComfortLevel.FAVORABLE,
         thermalRisk: RiskLevel? = RiskLevel.VERY_LOW,
         phenomenonRisk: RiskLevel? = null
     ) = OutingHourInput(
         at, comfort, risk, official, rainCount, dryCount, windCount, maxWind,
-        temperatureCount, thermalComfort, thermalRisk, phenomenonRisk
+        temperatureCount, thermalCount, thermalComfort, thermalRisk, phenomenonRisk
     )
 
     @Test fun favourableRequiresDryCalmMildConditionsAndVeryLowRisk() {
-        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.VERY_FAVORABLE)))
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.FAVORABLE)))
     }
 
     @Test fun moderateRiskOrYellowVigilanceMeansPrecautions() {
@@ -68,6 +69,7 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(official = null)))
         assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(rainCount = 2)))
         assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(temperatureCount = 2)))
+        assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(thermalCount = 2)))
     }
 
     @Test fun windowsCanCrossMidnightAndRequireTwoConsecutiveHours() {
