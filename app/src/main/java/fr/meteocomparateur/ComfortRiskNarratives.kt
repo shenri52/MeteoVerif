@@ -79,7 +79,7 @@ internal object ComfortRiskNarratives {
             if (models.any { it.phenomena.risk?.rank == modelRisk && modelRisk > 1 }) add("un phénomène météo signalé")
         }.distinct()
         val modelReason = if (drivers.isEmpty()) "les signaux météorologiques exploitables" else drivers.joinToString(", ")
-        val modelVerb = if (drivers.size == 1) "contribue" else "contribuent"
+        val modelVerb = if (drivers.size == 1 && !drivers.single().contains(" et ")) "contribue" else "contribuent"
         val officialAgreementDetail = if (drivers.isEmpty()) {
             "les autres signaux disponibles sont cohérents avec ce classement"
         } else {
