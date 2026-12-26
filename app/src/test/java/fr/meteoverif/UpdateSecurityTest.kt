@@ -22,7 +22,7 @@ class UpdateSecurityTest {
 
     @Test fun releaseAssetUrlAcceptsOnlyTheCurrentRepositoryAndRejectsOtherLocations() {
         assertFalse(UpdateSecurity.isAllowedReleaseAssetUrl(
-            "https://github.com/shenri52/MeteoVerif/releases/download/v0.17.5/MeteoVerif.apk"
+            "https://github.com/shenri52/MeteoComparateur/releases/download/v0.17.5/MeteoVerif.apk"
         ))
         assertTrue(UpdateSecurity.isAllowedReleaseAssetUrl(
             "https://github.com/shenri52/MeteoVerif/releases/download/v0.18.0/MeteoVerif.apk"
