@@ -244,6 +244,23 @@ Les descriptions météo issues des codes WMO Open-Meteo et des symboles MET Nor
 
 Ces données doivent être vérifiées à chaque échéance et par variable. L'absence d'une donnée chez un fournisseur ne doit pas être compensée par une valeur inventée.
 
+## Explications automatiques et Avis de sortie
+
+Les explications affichées sous les cartes Confort et Risque sont générées à partir des facteurs qui atteignent effectivement le niveau retenu sur la période. Les catégories examinées séparément sont le vent, la température ressentie, les précipitations et les phénomènes explicitement signalés. Une explication ne doit pas attribuer un niveau à un facteur qui n'a pas contribué au calcul. Lorsque des données sont incomplètes, le texte doit le signaler.
+
+Pour le risque, l'explication distingue explicitement trois cas :
+- la vigilance officielle fixe un plancher supérieur au risque calculé à partir des modèles ;
+- les modèles conduisent à un risque supérieur à la vigilance officielle, y compris lorsque celle-ci est verte ;
+- la vigilance et les modèles conduisent au même niveau.
+
+L'Avis de sortie est associé à des périodes continues d'au moins deux heures. Il réutilise les évaluations Confort/Risque et ajoute les critères de pluie horaire, de vent maximal et de température ressentie. Le vent maximal doit être inférieur ou égal à 30 km/h pour un avis favorable ou possible ; au moins trois modèles horaires doivent être disponibles pour la pluie, le vent et la température. Au moins 75 % des modèles de pluie doivent ne pas prévoir de pluie pour qu'un créneau puisse être favorable ou possible. Un avis rassurant exige aussi au moins trois évaluations thermiques compatibles ; un signal thermique sévère valide provenant d'un seul modèle reste toutefois conservé par prudence.
+
+Les températures trop chaudes ou trop froides sont traitées à partir des niveaux thermiques déjà calculés par le moteur (Humidex et Windchill lorsque leurs données et définitions sont compatibles). Un niveau thermique défavorable dégrade l'avis ; un niveau extrême peut rendre la sortie déconseillée. Aucun seuil thermique supplémentaire ne doit être ajouté sans justification et tests.
+
+Les quatre niveaux sont : Favorable, Possible avec précautions, Peu favorable et Déconseillée. « Favorable » exige que tous les modèles horaires disponibles écartent la pluie et que le risque reste très faible ; « Possible avec précautions » accepte une minorité de signaux de pluie ou un risque modéré, si au moins 75 % des modèles restent sans pluie. Un risque élevé ou très élevé ne peut jamais être compensé par un bon confort. Si la vigilance officielle applicable à une heure est absente, l'avis n'est pas calculé comme rassurant.
+
+Les périodes sont regroupées par heures consécutives de même avis, sans coupure artificielle à minuit. Chaque heure utilise toutefois le bulletin Météo-France correspondant à sa propre date. Seules les périodes d'au moins deux heures sont conservées ; jusqu'à trois périodes sont affichées selon le niveau d'avis, la durée et la proximité.
+
 ## Points à vérifier avant activation en Release
 
 Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusionnée. L'intégration à l'application, le mapping des sources, les bulletins officiels d'aujourd'hui et de demain et les cartes de créneaux sont intégrés par la PR #122, également fusionnée. Les tests, la CI, l'audit des dépendances et le scan de secrets de la PR #122 ont réussi. Avant la Release, il reste à vérifier le comportement sur des situations météo représentatives et l'affichage final sur le téléphone HONOR.
@@ -268,4 +285,4 @@ Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusio
 - Tests de pluie sur une heure, trois heures, six heures et douze heures ; aucune ventilation artificielle d'un cumul de période.
 - Tests de probabilité indépendante du cumul, et de pluie intense brève.
 - Vérifier que le confort et le risque restent indépendants.
-- Conserver l'algorithme actuel jusqu'à réussite de l'ensemble des tests et revue du code.
+- Conserver les évaluations Confort et Risque indépendantes ; l'Avis de sortie ne doit jamais les moyenner ni abaisser le plancher officiel.
