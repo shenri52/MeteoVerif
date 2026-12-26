@@ -80,6 +80,7 @@ class MainActivity : Activity() {
     private var departmentLookupInProgress = false
     private var vigilanceWebView: WebView? = null
     private var comfortRiskPanel: LinearLayout? = null
+    private var outingAdvicePanel: LinearLayout? = null
     private var vigilanceReloadOnResume = false
     private var firstResume = true
     private var searchVisible = false
@@ -430,6 +431,7 @@ class MainActivity : Activity() {
             if (cachedLevel != null) applyOfficialVigilanceButton(button, departmentCode, cachedLevel)
             else applyOfficialVigilanceUnavailableButton(button, departmentCode)
             comfortRiskPanel?.let { renderComfortRiskSection(it) }
+            outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
         }
 
@@ -461,6 +463,7 @@ class MainActivity : Activity() {
                 if (levels?.today != null) applyOfficialVigilanceButton(button, departmentCode, levels.today)
                 else applyOfficialVigilanceUnavailableButton(button, departmentCode)
                 comfortRiskPanel?.let { renderComfortRiskSection(it) }
+                outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
     }
@@ -878,6 +881,7 @@ class MainActivity : Activity() {
         disposeVigilanceWebView()
         bestSlotsContainer.removeAllViews()
         comfortRiskPanel = null
+        outingAdvicePanel = null
         addOfficialVigilanceCard()
 
         val riskPanel = card().apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
@@ -886,23 +890,26 @@ class MainActivity : Activity() {
             bottomMargin = dp(10)
         })
         renderComfortRiskSection(riskPanel)
-        renderOutingAdviceSection()
+        outingAdvicePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bestSlotsContainer.addView(outingAdvicePanel)
+        renderOutingAdviceSection(outingAdvicePanel!!)
     }
 
     /**
      * The outing periods are derived from the same hourly Comfort/Risk assessments.
      * They may cross midnight; official vigilance is looked up separately for each date.
      */
-    private fun renderOutingAdviceSection() {
-        bestSlotsContainer.addView(sectionTitle("Avis de sortie · créneaux sur 24 h"))
-        bestSlotsContainer.addView(justifiedLabel(
+    private fun renderOutingAdviceSection(container: LinearLayout) {
+        container.removeAllViews()
+        container.addView(sectionTitle("Avis de sortie · créneaux sur 24 h"))
+        container.addView(justifiedLabel(
             "Périodes continues d'au moins deux heures. L'avis combine le confort, le risque, la vigilance officielle, la pluie prévue, le vent maximal et les températures ressenties. Un créneau peut traverser minuit : la vigilance est alors vérifiée séparément pour chaque date.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
         if (hourlySources.size < 3) {
-            bestSlotsContainer.addView(label(
+            container.addView(label(
                 "Les prévisions horaires ne sont pas encore assez nombreuses pour établir un avis de sortie.",
                 12f, muted
             ))
@@ -986,7 +993,7 @@ class MainActivity : Activity() {
                 "Aucun créneau continu d'au moins deux heures ne peut actuellement recevoir un avis fiable. Cela peut venir de conditions défavorables ou de données météo/vigilance insuffisantes ; l'absence de créneau ne signifie pas qu'il est impossible de sortir.",
                 11f, muted
             ))
-            bestSlotsContainer.addView(empty)
+            container.addView(empty)
         } else {
             windows.forEach { window ->
                 val relatedHours = window.hours.mapNotNull { modelHoursByInstant[it.validAt] }
@@ -1037,7 +1044,7 @@ class MainActivity : Activity() {
                     OutingAssessment.explanation(window.hours, window.advice),
                     10f, muted
                 ).apply { setPadding(0, dp(4), 0, 0) })
-                bestSlotsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
+                container.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
                 })
             }
@@ -1049,7 +1056,7 @@ class MainActivity : Activity() {
             "Favorable : conditions confortables, risque très faible, pluie peu probable et vent au plus égal à 30 km/h. Possible avec précautions : les conditions restent envisageables, mais un facteur appelle à la prudence. Peu favorable : pluie, vent, température ressentie ou risque rendent la sortie moins adaptée. Déconseillée : confort ou risque très défavorable. Si la vigilance officielle ou les données essentielles manquent, aucun avis rassurant n'est calculé.",
             10f, muted
         ).apply { setPadding(0, dp(4), 0, 0) })
-        bestSlotsContainer.addView(criteria, LinearLayout.LayoutParams(-1, -2).apply {
+        container.addView(criteria, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(8)
             bottomMargin = dp(12)
         })
