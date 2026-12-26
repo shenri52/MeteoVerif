@@ -44,6 +44,15 @@ internal object OutingAssessment {
             hour.dryModelCount !in 0..hour.rainModelCount
         ) return OutingAdvice.NOT_EVALUABLE
 
+        val officialRiskFloor = when (hour.officialVigilance) {
+            DepartmentVigilance.GREEN -> 1
+            DepartmentVigilance.YELLOW -> 2
+            DepartmentVigilance.ORANGE -> 3
+            DepartmentVigilance.RED -> 4
+            null -> return OutingAdvice.NOT_EVALUABLE
+        }
+        if (hour.risk.rank < officialRiskFloor) return OutingAdvice.NOT_EVALUABLE
+
         val thermalComfortRank = hour.thermalComfort?.rank ?: return OutingAdvice.NOT_EVALUABLE
         val thermalRiskRank = hour.thermalRisk?.rank ?: return OutingAdvice.NOT_EVALUABLE
         val phenomenonRiskRank = hour.phenomenonRisk?.rank ?: 0
