@@ -23,7 +23,7 @@ L'application personnelle est gratuite et sans publicité. Open-Meteo (AROME, AR
 
 Le workflow `.github/workflows/build-apk.yml` compile les variantes Debug et Release personnelles et vérifie leur identifiant de paquet et leur certificat de signature. Le nom du fichier APK reste identique entre les versions : `MeteoVerif.apk`. Le numéro de version est porté par l'application et le tag de Release.
 
-La Release personnelle utilise l'identifiant Android `fr.meteocomparateur.debug` et la clé persistante de CI (empreinte SHA-256 : `9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757`). Ne jamais supprimer ou remplacer cette clé : Android refuserait les mises à jour des APK déjà installées.
+L'application conserve volontairement l'identifiant technique Android historique `fr.meteocomparateur.debug` afin de permettre les mises à jour de l'installation existante. Cet identifiant interne n'est pas le nom affiché de l'application. La clé persistante de CI (empreinte SHA-256 : `9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757`). Ne jamais supprimer ou remplacer cette clé : Android refuserait les mises à jour des APK déjà installées.
 
 Les publications sont préparées directement par GitHub Actions : vérification de la version, compilation Release, contrôle du certificat, SHA-256 et création de la Release avec le nom fixe `MeteoVerif.apk`. Les mises à jour intégrées utilisent la dernière Release GitHub et nécessitent l'autorisation Android d'installer des applications provenant de cette source.
 
