@@ -63,9 +63,16 @@ internal object ComfortRiskNarratives {
             DepartmentVigilance.ORANGE -> 3
             DepartmentVigilance.RED -> 4
         }
+        val thermalNotes = models.flatMap { it.temperature.notes }
         val drivers = buildList {
             if (models.any { it.wind.risk?.rank == modelRisk && modelRisk > 1 }) add("le vent")
-            if (models.any { it.temperature.risk?.rank == modelRisk && modelRisk > 1 }) add("la chaleur ou le froid ressenti")
+            if (models.any { it.temperature.risk?.rank == modelRisk && modelRisk > 1 }) {
+                add(when {
+                    thermalNotes.any { it.contains("Humidex") } -> "la chaleur et l'humidité"
+                    thermalNotes.any { it.contains("Windchill") } -> "le froid ressenti"
+                    else -> "les températures"
+                })
+            }
             if (models.any { it.rain.risk?.rank == modelRisk && modelRisk > 1 }) add("les précipitations")
             if (models.any { it.phenomena.risk?.rank == modelRisk && modelRisk > 1 }) add("un phénomène météo signalé")
         }.distinct()
