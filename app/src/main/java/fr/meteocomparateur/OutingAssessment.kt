@@ -100,6 +100,7 @@ internal object OutingAssessment {
         val riskWorst = hours.mapNotNull { it.risk }.maxByOrNull { it.rank }
         val reasons = mutableListOf<String>()
         if (minimumDryRatio < 0.75) reasons += "une majorité suffisante de modèles ne confirme pas l'absence de pluie"
+        else if (minimumDryRatio < 1.0) reasons += "un ou plusieurs modèles prévoient de la pluie"
         if ((maxWind ?: 0.0) > 30.0) reasons += "le vent dépasse 30 km/h"
         if ((thermalWorst?.rank ?: 0) >= 3) reasons += "la chaleur ou le froid rend la sortie peu confortable"
         if ((riskWorst?.rank ?: 0) >= 3) reasons += "le niveau de risque météo est élevé"
