@@ -661,7 +661,6 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                loadUrl(widgetUrl)
             }
             vigilanceWebView = webView
             widgetFrame.addView(webView, android.widget.FrameLayout.LayoutParams(-1, -1))
@@ -670,6 +669,7 @@ class MainActivity : Activity() {
                 android.widget.FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)
             )
             panel.addView(widgetFrame, LinearLayout.LayoutParams(-1, dp(142)))
+            webView.loadUrl(widgetUrl)
 
             val vigilanceButton = Button(this).apply {
                 text = "Ouvrir la vigilance officielle du département $departmentCode"
