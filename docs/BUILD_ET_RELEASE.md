@@ -4,14 +4,14 @@ Dernière révision : 26 décembre 2026.
 
 ## Identité de l'application
 
-- Identifiant technique Android conservé pour la continuité des installations : `fr.meteocomparateur.debug`. Il ne correspond pas au nom affiché, qui est **MeteoVerif**.
+- Nouvel identifiant technique Android distribué : `fr.meteoverif`.
 - Dernière version publiée : `0.18.7` (versionCode 46).
 - Dernier tag publié : `v0.18.7`.
 - Version en préparation : `0.18.9` (versionCode 48), tag prévu `v0.18.9`.
 - Nom de l'APK de Release : `MeteoVerif.apk`.
 - Certificat de signature attendu : SHA-256 `9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757`.
 
-La clé de signature dédiée est conservée dans les Secrets GitHub et sauvegardée hors ligne par le propriétaire. Ne jamais supprimer, régénérer ou remplacer cette clé : Android refuserait les mises à jour des installations existantes.
+La clé de signature dédiée est conservée dans les Secrets GitHub et sauvegardée hors ligne par le propriétaire. Elle reste identique après le changement d'identifiant Android. L'installation de la nouvelle identité nécessite toutefois une désinstallation de l'ancienne application puis une nouvelle sélection de la ville.
 
 ## Workflows
 

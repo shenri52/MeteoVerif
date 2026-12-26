@@ -1,0 +1,47 @@
+package fr.meteoverif
+
+import java.time.Instant
+import kotlin.math.roundToInt
+
+/**
+ * Forecast data prepared once when provider data enters the comparison layer.
+ *
+ * This model deliberately contains no Android or UI dependency so its normalization
+ * rules can be tested independently from rendering.
+ */
+internal data class ForecastCardData(
+    val time: String,
+    val temperature: Double?,
+    val humidityPercent: Int?,
+    val windKmh: Double?,
+    val precipitationMm: Double?,
+    val precipitationProbability: Int?,
+    val feelsLike: Double?,
+    val description: String?,
+    val slotKey: String = time,
+    val gustKmh: Double? = null,
+    val precipitationEndAt: String? = null,
+    val precipitationStartAt: String? = null,
+    val precipitationDisplayAtStart: Boolean = false
+) {
+    // Normalize once; views and best-slot selection reuse these prepared values.
+    val precipitationMmValidated: Double? = WeatherValueValidation.nonNegative(precipitationMm)
+    val precipitationMmForDisplay: Double? =
+        precipitationMmValidated?.let { (it * 10.0).roundToInt() / 10.0 }
+    val precipitationStartInstant: Instant? =
+        runCatching { Instant.parse(precipitationStartAt ?: slotKey) }.getOrNull()
+    val precipitationEndInstant: Instant? =
+        runCatching { Instant.parse(precipitationEndAt ?: slotKey) }.getOrNull()
+    val precipitationIntervalSeconds: Long? =
+        if (precipitationStartInstant != null && precipitationEndInstant != null)
+            precipitationEndInstant.epochSecond - precipitationStartInstant.epochSecond else null
+    val precipitationProbabilityForDisplay: Int? = WeatherValueValidation.percentageInt(precipitationProbability)
+
+    // Business threshold uses the validated raw amount; rounding is presentation-only.
+    val rainExpected: Boolean =
+        (precipitationMmValidated?.let { it >= 0.1 } == true) ||
+            (precipitationProbabilityForDisplay?.let { it >= 40 } == true)
+
+    fun precipitationDisplayInstant(): Instant? =
+        if (precipitationDisplayAtStart) precipitationStartInstant else precipitationEndInstant
+}

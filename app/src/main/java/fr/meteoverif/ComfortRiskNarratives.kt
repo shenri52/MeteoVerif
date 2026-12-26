@@ -1,0 +1,112 @@
+package fr.meteoverif
+
+/** Builds short, evidence-based French explanations from the same assessments shown in the UI. */
+internal object ComfortRiskNarratives {
+    fun comfort(hours: List<HourComfortRisk>, level: ComfortLevel?): String {
+        if (level == null) {
+            return "Confort non évaluable : les données disponibles ne permettent pas de comparer suffisamment les conditions ressenties."
+        }
+        if (level.rank == 1) {
+            val positive = "Les facteurs évalués ne signalent pas de gêne marquée ; les conditions les plus favorables sont retenues."
+            return if (hours.any { it.incomplete }) {
+                "$positive Certaines données restent toutefois incomplètes ; l'évaluation est à lire avec prudence."
+            } else positive
+        }
+        val models = hours.flatMap { it.models }
+        val temperatureNotes = models.filter { it.temperature.comfort?.rank == level.rank }
+            .flatMap { it.temperature.notes }
+        val drivers = listOf(
+            "wind" to models.any { it.wind.comfort?.rank == level.rank },
+            "temperature" to models.any { model -> model.temperature.comfort?.rank == level.rank && model.temperature.notes.none { it.contains("Zone thermique neutre") } },
+            "rain" to models.any { it.rain.comfort?.rank == level.rank },
+            "phenomena" to models.any { it.phenomena.comfort?.rank == level.rank }
+        ).filter { it.second }.map { it.first }
+        val reasons = drivers.mapNotNull {
+            when (it) {
+                "wind" -> "le vent peut rendre les déplacements ou les activités extérieures moins agréables"
+                "temperature" -> {
+                    when {
+                        temperatureNotes.any { it.contains("Humidex") } -> "la chaleur et l'humidité augmentent la gêne ressentie"
+                        temperatureNotes.any { it.contains("Windchill") } -> "le froid ressenti et l'exposition au vent réduisent le confort"
+                        else -> "les températures prévues sont moins adaptées à une sortie"
+                    }
+                }
+                "rain" -> "les précipitations prévues diminuent le confort"
+                "phenomena" -> "un phénomène météorologique signalé peut gêner les activités extérieures"
+                else -> null
+            }
+        }.distinct()
+        val explanation = when {
+            reasons.isEmpty() -> "Les paramètres exploitables conduisent à ce niveau de confort sur la période."
+            reasons.size == 1 -> "Ce classement s'explique principalement parce que ${reasons.single()}."
+            else -> "Ce classement s'explique notamment parce que ${reasons.dropLast(1).joinToString(", ")}, et que ${reasons.last()}."
+        }
+        return if (hours.any { it.incomplete }) {
+            "$explanation Certaines données sont incomplètes ou incompatibles ; l'évaluation reste prudente."
+        } else explanation
+    }
+
+    fun risk(hours: List<HourComfortRisk>, level: RiskLevel?): String {
+        if (hours.isEmpty() || hours.any { it.officialVigilance == null } || level == null) {
+            return "Risque non évaluable : la vigilance officielle applicable à toute la période n'a pas pu être vérifiée. Aucun niveau rassurant n'est supposé."
+        }
+        val models = hours.flatMap { it.models }
+        val modelRisk = listOf(
+            models.maxOfOrNull { it.wind.risk?.rank ?: 0 } ?: 0,
+            models.maxOfOrNull { it.temperature.risk?.rank ?: 0 } ?: 0,
+            models.maxOfOrNull { it.rain.risk?.rank ?: 0 } ?: 0,
+            models.maxOfOrNull { it.phenomena.risk?.rank ?: 0 } ?: 0
+        ).maxOrNull() ?: 0
+        val official = hours.mapNotNull { it.officialVigilance }.maxByOrNull { it.ordinal }!!
+        val officialLabel = when (official) {
+            DepartmentVigilance.GREEN -> "verte"
+            DepartmentVigilance.YELLOW -> "jaune"
+            DepartmentVigilance.ORANGE -> "orange"
+            DepartmentVigilance.RED -> "rouge"
+        }
+        val officialRank = when (official) {
+            DepartmentVigilance.GREEN -> 1
+            DepartmentVigilance.YELLOW -> 2
+            DepartmentVigilance.ORANGE -> 3
+            DepartmentVigilance.RED -> 4
+        }
+        val thermalNotes = models.filter { it.temperature.risk?.rank == modelRisk }
+            .flatMap { it.temperature.notes }
+        val drivers = buildList {
+            if (models.any { it.wind.risk?.rank == modelRisk && modelRisk > 1 }) add("le vent")
+            if (models.any { it.temperature.risk?.rank == modelRisk && modelRisk > 1 }) {
+                add(when {
+                    thermalNotes.any { it.contains("Humidex") } -> "la chaleur et l'humidité"
+                    thermalNotes.any { it.contains("Windchill") } -> "le froid ressenti"
+                    else -> "les températures"
+                })
+            }
+            if (models.any { it.rain.risk?.rank == modelRisk && modelRisk > 1 }) add("les précipitations")
+            if (models.any { it.phenomena.risk?.rank == modelRisk && modelRisk > 1 }) add("un phénomène météo signalé")
+        }.distinct()
+        val modelReason = if (drivers.isEmpty()) "les signaux météorologiques exploitables" else drivers.joinToString(", ")
+        val modelVerb = if (drivers.size == 1 && !drivers.single().contains(" et ")) "contribue" else "contribuent"
+        val officialAgreementDetail = if (drivers.isEmpty()) {
+            "les autres signaux disponibles sont cohérents avec ce classement"
+        } else {
+            "les modèles signalent aussi $modelReason"
+        }
+        val explanation = when {
+            officialRank > modelRisk ->
+                "Le niveau est fixé par la vigilance officielle ${officialLabel} de Météo-France, qui constitue un plancher de sécurité pour cette date."
+            modelRisk > officialRank ->
+                "La vigilance officielle est ${officialLabel}, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
+            officialRank > 1 && modelRisk == officialRank ->
+                "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau ; $officialAgreementDetail."
+            officialRank > 1 ->
+                "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau de risque."
+            modelRisk > 1 ->
+                "La vigilance officielle est verte, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
+            else ->
+                "Les signaux météo exploitables indiquent un risque très faible ; la vigilance officielle est verte."
+        }
+        return if (hours.any { it.incomplete }) {
+            "$explanation Certaines données restent incomplètes ; le niveau est retenu avec prudence."
+        } else explanation
+    }
+}

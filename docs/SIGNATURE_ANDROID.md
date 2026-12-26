@@ -7,9 +7,9 @@ Dernière révision : 23 décembre 2026.
 - Alias conservé : `meteocomparateur-release` (nom historique volontairement inchangé pour préserver la clé existante).
 - Type de clé : JKS, RSA 4096 bits.
 - Empreinte SHA-256 du certificat : `9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757`.
-- Identifiant de paquet distribué : `fr.meteocomparateur.debug`.
+- Nouvel identifiant de paquet distribué : `fr.meteoverif`.
 
-Cette clé est la signature stable des installations actuelles. Toutes les prochaines versions doivent conserver exactement ce certificat.
+Cette clé reste le certificat de signature de MeteoVerif après le changement d'identifiant Android. Toutes les prochaines versions doivent conserver exactement ce certificat. Le changement d'identifiant impose une désinstallation de l'ancienne application et une nouvelle sélection de la ville.
 
 L'ancienne empreinte `6a115c2303c8b9996babf3025e1075cb24c9d294fe67fd2f34945e8f91072d38` est historique et ne doit plus être utilisée pour les nouvelles publications.
 
