@@ -2,7 +2,7 @@ package fr.meteoverif
 
 /** Builds short, evidence-based French explanations from the same assessments shown in the UI. */
 internal object ComfortRiskNarratives {
-    private fun evidenceFor(models: List<ModelComfortRisk>, category: String, rank: Int): List<String> {
+    private fun evidenceFor(models: List<ModelComfortRisk>, category: String, rank: Int, forRisk: Boolean = false): List<String> {
         val notes = models.filter { model ->
             val assessment = when (category) {
                 "wind" -> model.wind
@@ -10,7 +10,7 @@ internal object ComfortRiskNarratives {
                 "rain" -> model.rain
                 else -> model.phenomena
             }
-            assessment.comfort?.rank == rank || assessment.risk?.rank == rank
+            if (forRisk) assessment.risk?.rank == rank else assessment.comfort?.rank == rank
         }.flatMap { model ->
             when (category) {
                 "wind" -> model.wind.notes
@@ -172,7 +172,7 @@ internal object ComfortRiskNarratives {
                 "Les signaux météo exploitables indiquent un risque très faible ; la vigilance officielle est verte."
         }
         val evidence = if (modelRisk >= officialRank) {
-            drivers.flatMap { evidenceFor(models, it, modelRisk) }.distinct().take(3)
+            drivers.flatMap { evidenceFor(models, it, modelRisk, forRisk = true) }.distinct().take(3)
         } else emptyList()
         val withEvidence = if (evidence.isEmpty()) explanation
         else "$explanation Éléments disponibles : ${evidence.joinToString(" ")}"
