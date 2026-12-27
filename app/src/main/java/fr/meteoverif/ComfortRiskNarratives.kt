@@ -151,7 +151,7 @@ internal object ComfortRiskNarratives {
             }
         }
         val modelReason = if (driverLabels.isEmpty()) "les signaux météorologiques exploitables" else driverLabels.joinToString(", ")
-        val modelVerb = if (driverLabels.size == 1 && !driverLabels.single().contains(" et ")) "contribue" else "contribuent"
+        val modelVerb = "sont associés"
         val officialAgreementDetail = if (driverLabels.isEmpty()) {
             "les autres signaux disponibles sont cohérents avec ce classement"
         } else {
@@ -161,13 +161,13 @@ internal object ComfortRiskNarratives {
             officialRank > modelRisk ->
                 "Le niveau est fixé par la vigilance officielle ${officialLabel} de Météo-France, qui constitue un plancher de sécurité pour cette date."
             modelRisk > officialRank ->
-                "La vigilance officielle est ${officialLabel}, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
+                "La vigilance officielle est ${officialLabel}, mais le risque est relevé en raison de : $modelReason."
             officialRank > 1 && modelRisk == officialRank ->
                 "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau ; $officialAgreementDetail."
             officialRank > 1 ->
                 "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau de risque."
             modelRisk > 1 ->
-                "La vigilance officielle est verte, mais $modelReason $modelVerb à relever le risque estimé par MeteoVerif."
+                "La vigilance officielle est verte, mais le risque est relevé en raison de : $modelReason."
             else ->
                 "Les signaux météo exploitables indiquent un risque très faible ; la vigilance officielle est verte."
         }
