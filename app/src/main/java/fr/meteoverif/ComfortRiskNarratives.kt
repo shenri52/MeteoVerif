@@ -151,7 +151,6 @@ internal object ComfortRiskNarratives {
             }
         }
         val modelReason = if (driverLabels.isEmpty()) "les signaux météorologiques exploitables" else driverLabels.joinToString(", ")
-        val modelVerb = "sont associés"
         val officialAgreementDetail = if (driverLabels.isEmpty()) {
             "les autres signaux disponibles sont cohérents avec ce classement"
         } else {
