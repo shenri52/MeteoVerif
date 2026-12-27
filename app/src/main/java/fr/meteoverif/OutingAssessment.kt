@@ -184,6 +184,12 @@ internal object OutingAssessment {
             group = mutableListOf()
         }
 
+        fun adviceClass(advice: OutingAdvice): Int = when {
+            advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.POSSIBLE_WITH_PRECAUTIONS.rank -> 1
+            advice.rank >= OutingAdvice.UNFAVORABLE.rank -> 2
+            else -> 0
+        }
+
         sorted.forEach { hour ->
             val advice = evaluate(hour)
             if (advice == OutingAdvice.NOT_EVALUABLE) {
@@ -191,7 +197,11 @@ internal object OutingAssessment {
                 return@forEach
             }
             val previous = group.lastOrNull()
-            if (previous != null && previous.validAt.plusSeconds(HOUR_SECONDS) != hour.validAt) {
+            val previousClass = previous?.let { adviceClass(evaluate(it)) }
+            val currentClass = adviceClass(advice)
+            if (previous != null &&
+                (previous.validAt.plusSeconds(HOUR_SECONDS) != hour.validAt || previousClass != currentClass)
+            ) {
                 flushGroup()
             }
             group += hour
