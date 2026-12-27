@@ -263,6 +263,25 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun greenVigilanceDoesNotHideMissingCompatibleWindCoverage() {
+        val instantaneousOnly = input(
+            provider = "DWD / ICON EU",
+            windDefinition = WindMeanDefinition.INSTANTANEOUS_AT_10M,
+            gustDefinition = GustDefinition.PREVIOUS_HOUR_MAX_UNKNOWN_DURATION
+        )
+        val green = ComfortRiskAssessment.assessHour(
+            t0, listOf(instantaneousOnly), DepartmentVigilance.GREEN
+        )
+        assertNull(green.risk)
+        assertTrue(green.incomplete)
+
+        val yellow = ComfortRiskAssessment.assessHour(
+            t0, listOf(instantaneousOnly), DepartmentVigilance.YELLOW
+        )
+        assertEquals(RiskLevel.MODERATE, yellow.risk)
+    }
+
+    @Test
     fun summarizesOnlyTwoOrMoreConsecutiveHoursAndKeepsTheWorstRisk() {
         val first = ComfortRiskAssessment.assessHour(t0, listOf(input()), DepartmentVigilance.GREEN)
         val second = ComfortRiskAssessment.assessHour(
