@@ -1791,7 +1791,7 @@ class MainActivity : Activity() {
             val rainCountText = if (rainSourceCount > 0) {
                 "Sources annonçant de la pluie : $rainySources/$rainSourceCount"
             } else {
-                "Cumuls complets : aucune source exploitable. Comparaison de pluie indisponible."
+                "Sources annonçant de la pluie : indisponible"
             }
             panel.addView(label(rainCountText, 10f, ink, true).apply { setPadding(0, dp(6), 0, 0) })
             val rainSpreadDetail = rainComparison?.let { comparison ->
