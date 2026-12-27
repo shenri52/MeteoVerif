@@ -105,6 +105,38 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun explainsWhichWindDefinitionsAreCompatibleWithMeanWindThresholds() {
+        val incompatible = ComfortRiskAssessment.assessModel(
+            input(
+                provider = "AROME",
+                windKmh = 40.0,
+                windDefinition = WindMeanDefinition.INSTANTANEOUS_AT_10M
+            )
+        )
+        assertTrue(incompatible.wind.notes.any { it.contains("Vent instantané de AROME") })
+        assertNull(incompatible.wind.comfort)
+
+        val compatible = ComfortRiskAssessment.assessModel(
+            input(provider = "MET Norway", windKmh = 20.0)
+        )
+        assertTrue(compatible.wind.notes.any { it.contains("moyenne sur 10 minutes") })
+    }
+
+    @Test
+    fun gustEvidenceKeepsItsProviderSpecificTimeDefinition() {
+        val openMeteo = ComfortRiskAssessment.assessModel(
+            input(
+                provider = "AROME",
+                windDefinition = WindMeanDefinition.INSTANTANEOUS_AT_10M,
+                gustKmh = 95.0,
+                gustDefinition = GustDefinition.PREVIOUS_HOUR_MAX_UNKNOWN_DURATION
+            )
+        )
+        assertTrue(openMeteo.wind.notes.any { it.contains("heure précédente") && it.contains("95.0 km/h") })
+        assertTrue(openMeteo.wind.notes.any { it.contains("durée de pointe non précisée") })
+    }
+
+    @Test
     fun classifiesHeatUsingHumidexAndNotAnAverageAcrossProviders() {
         val assessment = ComfortRiskAssessment.assessModel(
             input(temperatureC = 30.0, humidityPercent = 70.0)
