@@ -107,22 +107,22 @@ class OutingAssessmentTest {
 
     @Test fun independentFamiliesPreventMeteoFranceDoubleVote() {
         val signals = listOf(
-            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true),
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 12.0, true, true),
             OutingModelSignal(WeatherModelFamily.ECMWF, false, 15.0, true, true),
             OutingModelSignal(WeatherModelFamily.DWD, false, 14.0, true, true),
             OutingModelSignal(WeatherModelFamily.UKMO, false, 16.0, true, true)
         )
         val assessment = hour(rainCount = 5, dryCount = 4, signals = signals)
-        // Météo-France votes wet because one of its two products forecasts rain:
-        // three of four independent families are dry, so the advice remains possible.
+        // Both Météo-France products count as one wet family, not two separate votes.
+        // The other three independent families are dry, so 75% remains possible.
         assertEquals(OutingAdvice.POSSIBLE_WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
     }
 
-    @Test fun aSingleFamilyRainSignalCannotBeHiddenByTwoProductsFromAnotherFamily() {
+    @Test fun aWetSignalInTwoIndependentFamiliesCannotBeHiddenByProviderCounts() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
-            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 12.0, true, true),
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 12.0, true, true),
             OutingModelSignal(WeatherModelFamily.ECMWF, true, 15.0, true, true),
             OutingModelSignal(WeatherModelFamily.DWD, false, 14.0, true, true),
             OutingModelSignal(WeatherModelFamily.UKMO, false, 16.0, true, true)
