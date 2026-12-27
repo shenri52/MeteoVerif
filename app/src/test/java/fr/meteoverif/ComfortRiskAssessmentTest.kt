@@ -154,9 +154,9 @@ class ComfortRiskAssessmentTest {
         assertEquals(ComfortLevel.VERY_FAVORABLE, veryFavourable.temperature.comfort)
         assertEquals(RiskLevel.VERY_LOW, veryFavourable.temperature.risk)
 
-        val humidityForModerateHumidex = humidityForHumidex(18.0, 25.0)
+        val humidityForModerateHumidex = humidityForHumidex(20.0, 25.0)
         val favourable = ComfortRiskAssessment.assessModel(
-            input(temperatureC = 18.0, humidityPercent = humidityForModerateHumidex)
+            input(temperatureC = 20.0, humidityPercent = humidityForModerateHumidex)
         )
         assertEquals(ComfortLevel.FAVORABLE, favourable.temperature.comfort)
         assertEquals(RiskLevel.VERY_LOW, favourable.temperature.risk)
