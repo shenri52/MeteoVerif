@@ -100,7 +100,7 @@ Les six évolutions ci-dessous constituent **un seul chantier cohérent**. Elles
 ### 4. Confort thermique — température réelle, ressentie et durée
 - Rendre le niveau « Très favorable » accessible lorsque les conditions le permettent, sans dégrader artificiellement le risque.
 - Réexaminer l'intervalle actuel 0–20 °C classé uniformément « Favorable ».
-- Utiliser l'Humidex à partir de 15 °C lorsque température et humidité sont valides, conformément à l'indication de Météo-France sur le domaine d'affichage de cet indice.
+- Utiliser l'Humidex strictement au-dessus de 15 °C lorsque température et humidité sont valides, conformément à l'indication de Météo-France sur le domaine d'affichage de cet indice.
 - Distinguer les niveaux de confort des niveaux de risque Humidex : inconfort et danger ne sont pas la même évaluation.
 - Conserver le Windchill uniquement dans le domaine documenté de la formule et avec un vent moyen compatible.
 - Distinguer température réelle, température ressentie fournie par le modèle, Humidex et Windchill ; ne pas additionner des indices qui comptent déjà le vent ou l'humidité.
