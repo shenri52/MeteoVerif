@@ -731,7 +731,7 @@ class MainActivity : Activity() {
         container.removeAllViews()
         container.addView(sectionTitle("Avis de sortie · créneaux sur 24 h"))
         container.addView(justifiedLabel(
-            "Les heures consécutives sont regroupées en plages, même si leur avis horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Une heure isolée défavorable ou déconseillée reste affichée comme alerte « Heure à éviter ». Les votes de pluie sont comptés par familles indépendantes de modèles, pas par fournisseur. Un créneau peut traverser minuit : la vigilance officielle est vérifiée séparément pour chaque date.",
+            "Les heures consécutives sont regroupées en plages d'au moins deux heures, même si leur avis horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Une heure isolée défavorable ou déconseillée reste affichée comme alerte « Heure à éviter ». Les votes de pluie sont comptés par familles indépendantes de modèles, pas par fournisseur. Un créneau peut traverser minuit : la vigilance officielle est vérifiée séparément pour chaque date.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
