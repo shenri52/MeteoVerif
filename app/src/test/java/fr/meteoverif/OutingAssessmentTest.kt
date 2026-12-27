@@ -29,6 +29,16 @@ class OutingAssessmentTest {
         temperatureCount, thermalCount, thermalComfort, thermalRisk, phenomenonRisk, signals
     )
 
+    @Test fun mapsProvidersToIndependentMeteorologicalFamilies() {
+        assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("Météo-France"))
+        assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("ARPEGE"))
+        assertEquals(WeatherModelFamily.ECMWF, OutingAssessment.familyForProvider("MET Norway"))
+        assertEquals(WeatherModelFamily.DWD, OutingAssessment.familyForProvider("DWD / ICON EU"))
+        assertEquals(WeatherModelFamily.UKMO, OutingAssessment.familyForProvider("UKMO Global"))
+        assertEquals(WeatherModelFamily.NOAA, OutingAssessment.familyForProvider("Infoclimat"))
+        assertEquals(null, OutingAssessment.familyForProvider("Source inconnue"))
+    }
+
     @Test fun favourableRequiresDryCalmMildConditionsAndVeryLowRisk() {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.FAVORABLE)))
     }
