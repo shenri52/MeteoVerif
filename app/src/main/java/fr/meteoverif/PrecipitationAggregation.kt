@@ -15,7 +15,60 @@ internal data class PrecipitationWindowComparison(
     val spread: Double get() = maximumMm - minimumMm
 }
 
+
+
+internal data class PrecipitationIntervalComparison(
+    val intervalStart: Instant,
+    val minimumSource: String,
+    val maximumSource: String,
+    val spread: Double
+)
+
 internal object PrecipitationAggregation {
+    fun compareMaxIntervalSpread(
+        sources: List<Pair<String, List<ForecastCardData>>>,
+        start: Instant,
+        end: Instant
+    ): PrecipitationIntervalComparison? {
+        if (!start.isBefore(end)) return null
+
+        data class IntervalValue(
+            val intervalStart: Instant,
+            val intervalEnd: Instant,
+            val source: String,
+            val amountMm: Double
+        )
+
+        val values = sources.flatMap { (source, forecasts) ->
+            forecasts.mapNotNull { forecast ->
+                val intervalStart = forecast.precipitationStartInstant ?: return@mapNotNull null
+                val intervalEnd = forecast.precipitationEndInstant ?: return@mapNotNull null
+                val amount = forecast.precipitationMmValidated ?: return@mapNotNull null
+                if (intervalStart.isBefore(start) || intervalEnd.isAfter(end) ||
+                    !intervalStart.isBefore(intervalEnd) || !amount.isFinite() || amount < 0.0
+                ) return@mapNotNull null
+                IntervalValue(intervalStart, intervalEnd, source, amount)
+            }
+        }
+
+        return values.groupBy { it.intervalStart to it.intervalEnd }
+            .values.mapNotNull { matchingInterval ->
+                if (matchingInterval.map { it.source }.distinct().size < 2) return@mapNotNull null
+                val minimum = matchingInterval.minWithOrNull(
+                    compareBy<IntervalValue> { it.amountMm }.thenBy { it.source }
+                ) ?: return@mapNotNull null
+                val maximum = matchingInterval.maxWithOrNull(
+                    compareBy<IntervalValue> { it.amountMm }.thenBy { it.source }
+                ) ?: return@mapNotNull null
+                PrecipitationIntervalComparison(
+                    intervalStart = minimum.intervalStart,
+                    minimumSource = minimum.source,
+                    maximumSource = maximum.source,
+                    spread = maximum.amountMm - minimum.amountMm
+                )
+            }.maxByOrNull { it.spread }
+    }
+
     fun compareCompleteWindowTotals(totals: List<Pair<String, Double>>): PrecipitationWindowComparison? {
         val valid = totals.filter { it.second.isFinite() && it.second >= 0.0 }
         if (valid.size < 2) return null
