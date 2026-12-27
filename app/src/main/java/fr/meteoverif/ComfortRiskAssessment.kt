@@ -213,20 +213,21 @@ internal object ComfortRiskAssessment {
         val comfort = models.mapNotNull { it.comfort }.maxByOrNull { it.rank }
         val modelRisk = models.mapNotNull { it.risk }.maxByOrNull { it.rank }
         val officialRisk = officialVigilance?.toRiskLevel()
+        val hasWindCoverage = models.any { it.wind.comfort != null || it.wind.risk != null }
+        val hasTemperatureCoverage = models.any { it.temperature.comfort != null || it.temperature.risk != null }
+        val hasRainCoverage = models.any { it.rain.comfort != null || it.rain.risk != null }
 
-        // A green official bulletin alone is not evidence that missing model data are safe.
-        // Yellow/orange/red can still provide a numeric official floor on their own.
+        // A green official bulletin is not evidence that an entirely unevaluated
+        // essential phenomenon is safe. Yellow/orange/red remain an absolute floor.
+        val hasEssentialModelCoverage = hasWindCoverage && hasTemperatureCoverage && hasRainCoverage
         val finalRisk = when {
             officialVigilance == null -> null
-            modelRisk == null && officialVigilance == DepartmentVigilance.GREEN -> null
+            officialVigilance == DepartmentVigilance.GREEN &&
+                (modelRisk == null || !hasEssentialModelCoverage) -> null
             modelRisk == null -> officialRisk
             officialRisk == null -> null
             else -> maxRisk(modelRisk, officialRisk)
         }
-
-        val hasWindCoverage = models.any { it.wind.comfort != null || it.wind.risk != null }
-        val hasTemperatureCoverage = models.any { it.temperature.comfort != null || it.temperature.risk != null }
-        val hasRainCoverage = models.any { it.rain.comfort != null || it.rain.risk != null }
 
         return HourComfortRisk(
             validAt = validAt,
