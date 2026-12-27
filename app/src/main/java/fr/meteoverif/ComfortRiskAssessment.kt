@@ -488,7 +488,7 @@ internal object ComfortRiskAssessment {
         // Persistence adds one comfort step at most; it does not turn a trace drizzle
         // automatically into the most severe comfort category.
         val baseComfort = if (input.rainPersistent) {
-            maxComfort(intensityComfort, ComfortLevel.UNFAVORABLE)
+            ComfortLevel.entries.first { it.rank == (intensityComfort.rank + 1).coerceAtMost(ComfortLevel.DISCOURAGED.rank) }
         } else intensityComfort
         val comfort = if (precipitationKind == PrecipitationKind.UNKNOWN && amount > 0.0) {
             maxComfort(baseComfort, ComfortLevel.UNFAVORABLE)
