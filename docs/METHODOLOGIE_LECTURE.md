@@ -9,14 +9,19 @@ Les horizons sont calculés à partir de l'heure de référence de l'application
 - **Température :** les valeurs valides disponibles sont regroupées sur toute la période, tous modèles confondus. Min et Max sont les extrêmes de ces valeurs.
 - **Écart de température :** pour chaque heure où au moins deux modèles ont une valeur, calcul de la différence entre le maximum et le minimum des modèles ; l'écran affiche la plus grande différence horaire de la période.
 - **Vent :** Min et Max sont les extrêmes des valeurs valides disponibles sur la période. L'écart est la plus grande différence entre modèles à une même heure.
-- **Pluie :** chaque source n'est retenue que si ses intervalles de précipitations valides couvrent toute la période, sans trou ni chevauchement, exactement du début à la fin de l'horizon. Les cumuls complets disponibles sont ensuite comparés ; Min et Max indiquent leurs extrêmes et Écart leur différence.
-- **Données incomplètes :** un cumul de pluie partiel, un intervalle qui déborde de l'horizon ou une comparaison impossible est écarté. L'écran affiche « — » lorsqu'aucune comparaison exploitable n'est disponible.
+- **Pluie :** une source est comparable seulement si ses intervalles valides couvrent exactement toute la période, sans trou ni chevauchement. Les cumuls complets des sources comparables sont ensuite additionnés puis comparés.
+- **Sources avec cumul complet :** le nombre affiché indique combien de sources sur les six disposent d'un cumul exploitable pour tout l'horizon.
+- **Pluie prévue :** le rapport « x/y sources comparables » compte les cumuls complets supérieurs ou égaux à 0,1 mm. Il ne mesure pas un accord entre tous les modèles et ne signifie pas que les sources sont indépendantes.
+- **Écart des cumuls de pluie :** différence entre le cumul complet le plus élevé et le plus faible. L'écran indique les deux montants et les sources correspondantes. Il faut au moins deux sources avec un cumul complet ; sinon l'écart est indisponible.
+- **Données incomplètes :** un cumul partiel, un intervalle qui déborde de l'horizon ou une comparaison impossible est écarté. L'écran l'indique au lieu de présenter une valeur calculée à tort.
 
-Les valeurs Min/Max mélangent les heures et les modèles : elles donnent une enveloppe des prévisions disponibles, pas une prévision unique ni une moyenne. L'écart compare les modèles à heure identique ; il ne correspond pas à l'amplitude min/max de toute la période.
+**Cas particulier d'Infoclimat :** GFS fournit ici des cumuls sur trois heures, pas trois quantités horaires distinctes. Le point de pluie de la matrice représente le cumul de cette fenêtre de trois heures ; il n'est pas répété sur les trois heures comme s'il s'agissait de trois prévisions horaires. Dans le détail fournisseur, la valeur reste explicitement identifiée comme un cumul sur trois heures.
+
+Les valeurs Min/Max mélangent les sources sur toute la période : elles donnent une enveloppe des cumuls disponibles, pas une prévision unique ni une moyenne.
 
 ## Confort et Risque
 
-Les deux évaluations sont indépendantes et sont calculées à partir des variables réellement disponibles pour chaque modèle et chaque heure. Elles ne sont plus présentées dans une rubrique séparée de l’application : elles apparaissent dans chaque Avis de sortie, sous les libellés « Confort » et « Risques », avec leur explication respective.
+Les deux évaluations sont indépendantes et sont calculées à partir des variables réellement disponibles pour chaque modèle et chaque heure. Elles apparaissent dans chaque Avis de sortie, sous les libellés « Confort » et « Risques », avec leur explication respective.
 
 - **Confort :** retient le niveau le moins favorable rencontré dans la période, en tenant compte du vent, de la chaleur ou du froid ressentis, de la pluie et des phénomènes signalés.
 - **Risque :** retient le signal de risque le plus élevé crédible. Un signal défavorable d'un modèle n'est pas effacé par la moyenne ou l'accord des autres.
@@ -29,28 +34,15 @@ Un bon confort ne compense jamais un risque. En cas de doute, le confort le moin
 
 ## Avis de sortie et créneaux
 
-L'Avis de sortie est associé à chaque période continue d'au moins deux heures. Il ne remplace pas les cartes Confort et Risque : il les utilise, avec les signaux horaires de pluie, le vent maximal, les températures ressenties et la vigilance officielle.
+L'Avis de sortie est associé à chaque période continue d'au moins deux heures. Il combine les niveaux Confort et Risque calculés séparément, la vigilance officielle, les signaux horaires de pluie, le vent maximal et les températures ressenties.
 
-### Conditions examinées
-
-- **Pluie :** au moins trois modèles horaires doivent fournir un signal exploitable. Une période favorable ou possible exige qu'au moins 75 % des modèles disponibles ne prévoient pas de pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie). Pour être favorable, aucun des modèles horaires disponibles ne doit signaler de pluie ; une minorité de signaux de pluie conduit à « Possible avec précautions ».
+- **Pluie :** au moins trois modèles horaires doivent fournir un signal exploitable. Une période favorable ou possible exige qu'au moins 75 % des modèles disponibles ne prévoient pas de pluie (seuil de 0,1 mm et probabilité inférieure à 40 % lorsqu'elle est fournie).
 - **Vent :** au moins trois valeurs horaires doivent être disponibles ; le vent maximal retenu parmi elles ne doit pas dépasser 30 km/h pour qu'un avis puisse être favorable ou possible.
-- **Température :** les niveaux de chaleur et de froid ressentis du moteur Confort/Risque sont réutilisés. Une chaleur ou un froid marqué dégrade l'avis ; un extrême défavorable peut rendre la sortie déconseillée.
+- **Température :** les niveaux de chaleur et de froid ressentis du moteur Confort/Risque sont réutilisés.
 - **Confort et risque :** les deux niveaux restent indépendants. Un risque élevé ou très élevé ne peut pas être compensé par un bon confort.
 - **Vigilance :** chaque heure doit disposer de la vigilance officielle de sa date. Une vigilance jaune impose au minimum le niveau de risque correspondant ; orange et rouge relèvent davantage le risque.
 
-### Les quatre niveaux
-
-1. **Favorable :** confort favorable, risque très faible, aucun modèle horaire disponible ne signale de pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique détecté.
-2. **Possible avec précautions :** au moins 75 % des modèles ne prévoient pas de pluie et le risque reste au plus modéré, mais un facteur appelle à la prudence (par exemple vigilance jaune ou signal de pluie minoritaire).
-3. **Peu favorable :** moins de 75 % des modèles écartent la pluie, vent supérieur à 30 km/h, confort dégradé ou risque élevé.
-4. **Déconseillée :** confort ou risque très défavorable, risque très élevé ou phénomène dangereux identifié.
-
-Si les données essentielles ou la vigilance officielle manquent, l'application affiche qu'aucun avis fiable ne peut être établi plutôt que de produire une appréciation rassurante.
-
-### Regroupement des périodes
-
-Les heures consécutives ayant le même avis sont regroupées. Les créneaux peuvent traverser minuit : la vigilance officielle est vérifiée séparément pour chaque date. Seules les périodes d'au moins deux heures sont conservées. Jusqu'à trois périodes sont affichées, en privilégiant le meilleur niveau d'avis, puis la durée et la proximité.
+Les heures consécutives ayant le même avis sont regroupées. Les créneaux peuvent traverser minuit : la vigilance officielle est vérifiée séparément pour chaque date. Seules les périodes d'au moins deux heures sont conservées.
 
 Les seuils sont des repères prudents de l'application, pas des seuils officiels ni une garantie de sécurité.
 
@@ -60,6 +52,4 @@ Les seuils sont des repères prudents de l'application, pas des seuils officiels
 - La couverture et la fraîcheur des données varient selon les modèles et les fournisseurs.
 - Les phénomènes localisés ou dangereux ne sont pas tous capturés par ces critères simples.
 - La vigilance officielle Météo-France reste prioritaire et n'est jamais remplacée par l'Avis de sortie.
-- L'Avis de sortie réutilise les évaluations Confort et Risque ; il ne les moyenne pas et ne peut pas abaisser le plancher officiel.
 - Les modèles automatiques ne sont pas validés par un prévisionniste humain dans l'application.
-
