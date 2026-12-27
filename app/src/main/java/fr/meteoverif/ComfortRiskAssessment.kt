@@ -211,7 +211,11 @@ internal object ComfortRiskAssessment {
             combineModel(provider, validAt, wind, temperature, rain, phenomena)
         }
         val comfort = models.mapNotNull { it.comfort }.maxByOrNull { it.rank }
-        val modelRisk = models.mapNotNull { it.risk }.maxByOrNull { it.rank }
+        // Aggregate every valid phenomenon signal directly so a hazard detected
+        // by a precipitation interval remains visible even if another input is absent.
+        val modelRisk = models.flatMap { model ->
+            listOfNotNull(model.wind.risk, model.temperature.risk, model.rain.risk, model.phenomena.risk)
+        }.maxByOrNull { it.rank }
         val officialRisk = officialVigilance?.toRiskLevel()
         val hasWindCoverage = models.any { it.wind.comfort != null || it.wind.risk != null }
         val hasTemperatureCoverage = models.any { it.temperature.comfort != null || it.temperature.risk != null }
