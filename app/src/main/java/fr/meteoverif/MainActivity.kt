@@ -2029,7 +2029,7 @@ class MainActivity : Activity() {
                         canvas.drawText("—", (left + right) / 2f, cellTop + dp(17), paint)
                     }
                     val amount = rainAmounts[modelIndex][hourIndex]
-                    val amountText = amount?.let { formatPrecipitationMm(it) }
+                    val amountText = amount?.takeIf { it > 0.0 }?.let { formatPrecipitationMm(it) }
                     val rainExpected = rainValues[modelIndex][hourIndex] == true
                     // Le cumul en mm est une donnée distincte du signal de pluie :
                     // ne pas le masquer lorsque rainExpected est faux.
