@@ -1146,7 +1146,7 @@ class MainActivity : Activity() {
         val summaryMethod = card()
         summaryMethod.addView(title("En Bref · prochaines 6 h et 12 h", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Température : les valeurs minimales et maximales disponibles sont regroupées sur toute la période, tous modèles confondus. L'écart correspond à la plus grande différence entre modèles à une même heure ; il ne s'agit pas de l'écart entre le minimum et le maximum de toute la période.\n\nPluie : les valeurs minimales et maximales sont calculées à partir des cumuls complets de chaque modèle sur toute la période. L'écart compare les montants de pluie de modèles différents uniquement lorsqu'ils concernent exactement le même intervalle valide. Un cumul partiel ou un intervalle qui déborde de la période est écarté ; les cumuls sur plusieurs heures ne sont jamais répartis artificiellement.\n\nVent : les valeurs disponibles sont regroupées pour afficher le minimum et le maximum. L'écart est la plus grande différence entre modèles à une même heure. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
+            "Min période / Max période : plus petite et plus grande valeurs disponibles parmi tous les modèles et toutes les heures de la période. Écart modèles : plus grande différence entre modèles comparables au même instant pour la température et le vent, ou sur exactement le même intervalle valide pour la pluie. L'écart n'est donc pas nécessairement égal à Max période moins Min période.\\n\\nPluie : les minima et maxima utilisent les cumuls complets de chaque modèle sur toute la période. L'écart compare uniquement les montants de modèles différents portant sur le même intervalle valide. Un cumul partiel ou un intervalle débordant de la période est écarté ; aucun cumul sur plusieurs heures n'est réparti artificiellement. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1790,7 +1790,7 @@ class MainActivity : Activity() {
                 }
                 table.addView(line, LinearLayout.LayoutParams(-1, -2))
             }
-            addRow(listOf("Prévisions", "Min", "Max", "Écart"), header = true)
+            addRow(listOf("Prévisions", "Min période", "Max période", "Écart modèles"), header = true)
             addRow(listOf("Température", temp.first, temp.second, temperatureSpread?.let { String.format(Locale.FRANCE, "%.1f °C", it) } ?: "—"), shaded = true)
             addRow(listOf("Pluie", rain.first, rain.second, rainSpread?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"))
             addRow(listOf("Vent", wind.first, wind.second, windSpread?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"), shaded = true)
