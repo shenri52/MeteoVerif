@@ -218,12 +218,14 @@ internal object ComfortRiskAssessment {
         val hasRainCoverage = models.any { it.rain.comfort != null || it.rain.risk != null }
 
         // A green official bulletin is not evidence that an entirely unevaluated
-        // essential phenomenon is safe. Yellow/orange/red remain an absolute floor.
+        // essential phenomenon is safe. Keep any detected moderate-or-higher hazard,
+        // even when another phenomenon is missing; never replace that signal by null.
+        // Yellow/orange/red remain an absolute floor on their own.
         val hasEssentialModelCoverage = hasWindCoverage && hasTemperatureCoverage && hasRainCoverage
         val finalRisk = when {
             officialVigilance == null -> null
             officialVigilance == DepartmentVigilance.GREEN &&
-                (modelRisk == null || !hasEssentialModelCoverage) -> null
+                (modelRisk == null || (!hasEssentialModelCoverage && modelRisk.rank < RiskLevel.MODERATE.rank)) -> null
             modelRisk == null -> officialRisk
             officialRisk == null -> null
             else -> maxRisk(modelRisk, officialRisk)
