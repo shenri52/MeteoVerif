@@ -187,10 +187,10 @@ class MainActivity : Activity() {
         header.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_brand_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Icône MeteoVerif"
+            contentDescription = "Icône Météo 24h"
         }, LinearLayout.LayoutParams(dp(56), dp(48)))
         val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, 0, 0) }
-        brandText.addView(title("MeteoVerif", 15f).apply {
+        brandText.addView(title("Météo 24h", 15f).apply {
             setTextColor(blue); includeFontPadding = false; maxLines = 1; isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -1120,14 +1120,14 @@ class MainActivity : Activity() {
         rootLayout.removeAllViews()
         rootLayout.addView(aboutScroll)
         val header = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(10), dp(10)) }
-        header.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Icône MeteoVerif" }, LinearLayout.LayoutParams(dp(48), dp(44)))
-        header.addView(title("MeteoVerif", 15f).apply { setTextColor(blue); maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        header.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Icône Météo 24h" }, LinearLayout.LayoutParams(dp(48), dp(44)))
+        header.addView(title("Météo 24h", 15f).apply { setTextColor(blue); maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
         header.addView(TextView(this).apply { text = "‹"; textSize = 30f; setTextColor(blue); gravity = Gravity.CENTER; contentDescription = "Retour"; setOnClickListener { rootLayout.removeAllViews(); rootLayout.addView(mainScrollView) } }, LinearLayout.LayoutParams(dp(42), dp(44)))
         pageContent.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
         pageContent.addView(label("À propos", 22f, ink, true).apply { setPadding(0, 0, 0, dp(12)) })
         val identity = card().apply { gravity = Gravity.CENTER_HORIZONTAL }
-        identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Logo MeteoVerif" }, LinearLayout.LayoutParams(dp(92), dp(78)).apply { bottomMargin = dp(6) })
-        identity.addView(label("MeteoVerif", 18f, blue, true).apply { gravity = Gravity.CENTER })
+        identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Logo Météo 24h" }, LinearLayout.LayoutParams(dp(92), dp(78)).apply { bottomMargin = dp(6) })
+        identity.addView(label("Météo 24h", 18f, blue, true).apply { gravity = Gravity.CENTER })
         identity.addView(label("Compare les prévisions de six familles de modèles météo sur 24 heures. Les horaires sont affichés en heure locale.", 13f, ink).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) })
         pageContent.addView(identity, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val privacy = card()
@@ -1556,34 +1556,68 @@ class MainActivity : Activity() {
 
     private fun providerCard(item: ProviderSection): LinearLayout {
         val section = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
+        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val preferenceKey = "details_expanded_" +
+            item.name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")
+        var expanded = prefs.getBoolean(preferenceKey, true)
+
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
         }
         heading.addView(title(item.name, 13f), LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(label(
             item.lastUpdatedAt?.let { "Actualisé le ${formatSourceUpdate(it)}" } ?: "Actualisation inconnue",
             9f, muted
         ).apply { gravity = Gravity.END; maxLines = 1 })
+        val chevron = label(if (expanded) "▾" else "▸", 20f, blue, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(2), 0)
+        }
+        heading.addView(chevron, LinearLayout.LayoutParams(dp(30), dp(34)))
         section.addView(heading, LinearLayout.LayoutParams(-1, -2))
-        if (item.subtitle.isNotBlank()) section.addView(label(item.subtitle, 10f, muted).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-        if (item.status.isNotBlank()) section.addView(label(item.status, 10f, muted))
+
+        val detailsContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (expanded) View.VISIBLE else View.GONE
+        }
+        if (item.subtitle.isNotBlank()) detailsContent.addView(label(item.subtitle, 10f, muted).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        if (item.status.isNotBlank()) detailsContent.addView(label(item.status, 10f, muted))
         if (item.forecasts.isEmpty()) {
-            section.addView(label("Aucune donnée horaire.", 11f, muted))
+            detailsContent.addView(label("Aucune donnée horaire.", 11f, muted))
         } else {
             val horizontal = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
                 clipToPadding = false
                 setOnScrollChangeListener { view: View, scrollX: Int, _: Int, _: Int, _: Int ->
-                    providerHourScrolls.forEach { other -> if (other !== view && other.scrollX != scrollX) other.scrollTo(scrollX, 0) }
+                    providerHourScrolls.forEach { other ->
+                        if (other !== view && other.scrollX != scrollX) other.scrollTo(scrollX, 0)
+                    }
                 }
             }
             providerHourScrolls.add(horizontal)
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            item.forecasts.forEach { forecast -> row.addView(hourCard(forecast, compact = true), LinearLayout.LayoutParams(dp(116), dp(140)).apply { rightMargin = dp(5) }) }
+            item.forecasts.forEach { forecast ->
+                row.addView(hourCard(forecast, compact = true),
+                    LinearLayout.LayoutParams(dp(116), dp(140)).apply { rightMargin = dp(5) })
+            }
             horizontal.addView(row)
-            section.addView(horizontal)
+            detailsContent.addView(horizontal)
         }
+        section.addView(detailsContent, LinearLayout.LayoutParams(-1, -2))
+        heading.setOnClickListener {
+            expanded = !expanded
+            detailsContent.visibility = if (expanded) View.VISIBLE else View.GONE
+            chevron.text = if (expanded) "▾" else "▸"
+            heading.contentDescription = "${item.name}, ${if (expanded) "section ouverte" else "section repliée"}"
+            prefs.edit().putBoolean(preferenceKey, expanded).apply()
+        }
+        heading.contentDescription = "${item.name}, ${if (expanded) "section ouverte" else "section repliée"}"
         return section
     }
     private fun hourCard(data: ForecastCardData, compact: Boolean = false): LinearLayout {
@@ -1666,9 +1700,10 @@ class MainActivity : Activity() {
             val temperatureSpread = temperaturesByHour.values.filter { it.size >= 2 }
                 .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
 
-            val rainTotals = inWindow.mapNotNull { (_, forecasts) ->
-                PrecipitationAggregation.completeWindowTotal(forecasts, start, end)
+            val rainTotalsBySource = inWindow.mapNotNull { (name, forecasts) ->
+                PrecipitationAggregation.completeWindowTotal(forecasts, start, end)?.let { name to it }
             }
+            val rainTotals = rainTotalsBySource.map { it.second }
             val windsByHour = inWindow.flatMap { (_, forecasts) ->
                 forecasts.mapNotNull { forecast ->
                     val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
@@ -1678,6 +1713,40 @@ class MainActivity : Activity() {
             val winds = windsByHour.values.flatten()
             val windSpread = windsByHour.values.filter { it.size >= 2 }
                 .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
+            val gusts = inWindow.flatMap { (_, forecasts) ->
+                forecasts.mapNotNull { forecast ->
+                    forecast.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
+                }
+            }
+
+            fun describeMaxSpread(
+                selector: (ForecastCardData) -> Double?,
+                metric: String,
+                suffix: String,
+                decimals: Int
+            ): String? {
+                val values = inWindow.flatMap { (name, forecasts) ->
+                    forecasts.mapNotNull { forecast ->
+                        val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull()
+                            ?: return@mapNotNull null
+                        val value = selector(forecast)?.takeIf { it.isFinite() && it >= 0.0 }
+                            ?: return@mapNotNull null
+                        Triple(name, instant, value)
+                    }
+                }
+                val largest = values.groupBy { it.second }.mapNotNull { (instant, entries) ->
+                    if (entries.size < 2) return@mapNotNull null
+                    val lowest = entries.minByOrNull { it.third } ?: return@mapNotNull null
+                    val highest = entries.maxByOrNull { it.third } ?: return@mapNotNull null
+                    Triple(highest.third - lowest.third, instant, lowest.first to highest.first)
+                }.maxByOrNull { it.first } ?: return null
+                val amount = String.format(Locale.FRANCE, "%.${decimals}f", largest.first)
+                val timezone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+                    .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
+                return "Écart ${metric} max : $amount$suffix à ${formatHour(largest.second, timezone)} (${displayModelName(largest.third.first)} / ${displayModelName(largest.third.second)})."
+            }
+            val temperatureSpreadDetail = describeMaxSpread({ it.temperature }, "température", " °C", 1)
+            val windSpreadDetail = describeMaxSpread({ it.windKmh }, "vent", " km/h", 0)
 
             fun formatRange(min: Double?, max: Double?, suffix: String, decimals: Int = 1): Pair<String, String> {
                 if (min == null || max == null) return "—" to "—"
@@ -1688,7 +1757,10 @@ class MainActivity : Activity() {
             val temp = formatRange(temperatures.minOrNull(), temperatures.maxOrNull(), " °C")
             val rain = formatRange(rainTotals.minOrNull(), rainTotals.maxOrNull(), " mm")
             val wind = formatRange(winds.minOrNull(), winds.maxOrNull(), " km/h", 0)
+            val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
             val rainSpread = if (rainTotals.size >= 2) (rainTotals.maxOrNull() ?: 0.0) - (rainTotals.minOrNull() ?: 0.0) else null
+            val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
+            val rainSourceCount = rainTotalsBySource.size
 
             val panel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
             panel.addView(title(titleText, 15f).apply { setTextColor(blue) })
@@ -1713,8 +1785,20 @@ class MainActivity : Activity() {
             addRow(listOf("Température", temp.first, temp.second, temperatureSpread?.let { String.format(Locale.FRANCE, "%.1f °C", it) } ?: "—"), shaded = true)
             addRow(listOf("Pluie", rain.first, rain.second, rainSpread?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"))
             addRow(listOf("Vent", wind.first, wind.second, windSpread?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"), shaded = true)
+            addRow(listOf("Rafales max", "—", gustMax, "—"))
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
-            panel.addView(label("Écart : différence maximale entre modèles à une même heure.\nPour la pluie : différence entre les cumuls.", 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
+            val rainCountText = if (rainSourceCount > 0) {
+                "Sources annonçant de la pluie : $rainySources/$rainSourceCount (couverture complète)"
+            } else {
+                "Sources annonçant de la pluie : comparaison complète indisponible"
+            }
+            panel.addView(label(rainCountText, 10f, ink, true).apply { setPadding(0, dp(6), 0, 0) })
+            val spreadDetails = listOfNotNull(temperatureSpreadDetail, windSpreadDetail)
+            val explanation = buildList {
+                if (spreadDetails.isNotEmpty()) addAll(spreadDetails)
+                add("Écart pluie : différence entre les cumuls complets disponibles.")
+            }.joinToString("\n")
+            panel.addView(label(explanation, 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
 
@@ -1784,17 +1868,59 @@ class MainActivity : Activity() {
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
         val zone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
             .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
+        val matrixRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        matrixRow.addView(TemperatureMatrixLabelsView(sources),
+            LinearLayout.LayoutParams(dp(100), -2))
         val matrixScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = true
             clipToPadding = false
         }
         matrixScroll.addView(TemperatureMatrixView(sources, start, zone))
-        matrixCard.addView(matrixScroll, LinearLayout.LayoutParams(-1, -2))
+        matrixRow.addView(matrixScroll, LinearLayout.LayoutParams(0, -2, 1f))
+        matrixCard.addView(matrixRow, LinearLayout.LayoutParams(-1, -2))
         matrixCard.addView(justifiedLabel(
             "Couleur de fond : température.\nGoutte bleue : pluie prévue ; quantité en mm lorsqu'elle est disponible.\nPour Infoclimat, les gouttes couvrent les 3 heures concernées par le cumul ; elles ne représentent pas trois cumuls horaires distincts.",
             10f, muted
         ).apply { setPadding(dp(2), dp(8), dp(2), 0) })
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+    }
+
+    private inner class TemperatureMatrixLabelsView(
+        private val sources: List<Pair<String, List<ForecastCardData>>>
+    ) : View(this@MainActivity) {
+        private val modelColors = listOf(
+            Color.rgb(38, 112, 220), Color.rgb(225, 126, 40), Color.rgb(35, 150, 100),
+            Color.rgb(145, 90, 190), Color.rgb(40, 150, 190), Color.rgb(190, 105, 150)
+        )
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val headerHeight = dp(30).toFloat()
+        private val rowHeight = dp(42).toFloat()
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val desiredHeight = (headerHeight + rowHeight * sources.size + dp(4)).toInt()
+            setMeasuredDimension(dp(100), resolveSize(desiredHeight, heightMeasureSpec))
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            paint.style = Paint.Style.FILL
+            paint.color = surface
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+            paint.color = muted
+            paint.textSize = dp(9).toFloat()
+            paint.textAlign = Paint.Align.LEFT
+            canvas.drawText("Modèle", dp(2).toFloat(), headerHeight - dp(9), paint)
+            sources.forEachIndexed { index, source ->
+                val top = headerHeight + rowHeight * index
+                paint.color = modelColors[index % modelColors.size]
+                paint.textSize = dp(10).toFloat()
+                canvas.drawText(displayModelName(source.first), dp(2).toFloat(),
+                    top + rowHeight * 0.58f, paint)
+            }
+        }
     }
 
     private inner class TemperatureMatrixView(
@@ -1807,12 +1933,10 @@ class MainActivity : Activity() {
             Color.rgb(145, 90, 190), Color.rgb(40, 150, 190), Color.rgb(190, 105, 150)
         )
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val labelWidth = dp(100).toFloat()
         private val cellWidth = dp(46).toFloat()
         private val headerHeight = dp(30).toFloat()
         private val rowHeight = dp(42).toFloat()
         private val hours = (0 until 24).map { start.plusSeconds(it * 3600L) }
-        private val names = sources.map { (name, _) -> displayModelName(name) }
         private val temperatureValues = sources.map { (_, forecasts) ->
             forecasts.mapNotNull { forecast ->
                 val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
@@ -1854,7 +1978,7 @@ class MainActivity : Activity() {
         private val maxTemperature = allTemperatures.maxOrNull() ?: 1.0
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val desiredWidth = (labelWidth + cellWidth * 24).toInt()
+            val desiredWidth = (cellWidth * 24).toInt()
             val desiredHeight = (headerHeight + rowHeight * sources.size + dp(4)).toInt()
             setMeasuredDimension(
                 resolveSize(desiredWidth, widthMeasureSpec).coerceAtLeast(desiredWidth),
@@ -1869,18 +1993,14 @@ class MainActivity : Activity() {
             paint.color = muted
             paint.textAlign = Paint.Align.CENTER
             hours.forEachIndexed { index, instant ->
-                val x = labelWidth + cellWidth * (index + 0.5f)
+                val x = cellWidth * (index + 0.5f)
                 canvas.drawText(formatHour(instant, timezone), x, headerHeight - dp(9), paint)
             }
             sources.forEachIndexed { modelIndex, source ->
                 val top = headerHeight + rowHeight * modelIndex
-                paint.color = modelColors[modelIndex % modelColors.size]
-                paint.textSize = dp(10).toFloat()
-                paint.textAlign = Paint.Align.LEFT
-                canvas.drawText(names[modelIndex], dp(2).toFloat(), top + rowHeight * 0.58f, paint)
                 hours.forEachIndexed { hourIndex, _ ->
-                    val left = labelWidth + cellWidth * hourIndex + dp(2)
-                    val right = labelWidth + cellWidth * (hourIndex + 1) - dp(2)
+                    val left = cellWidth * hourIndex + dp(2)
+                    val right = cellWidth * (hourIndex + 1) - dp(2)
                     val cellTop = top + dp(3)
                     val cellBottom = top + rowHeight - dp(3)
                     val temperature = temperatureValues[modelIndex][hourIndex]
