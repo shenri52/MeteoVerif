@@ -852,10 +852,17 @@ class MainActivity : Activity() {
                     }
                 }
                 panel.addView(title(
-                    (if (window.isIsolatedHazard) "Heure à éviter · " else "Plage continue · ") +
-                        "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
+                    (when {
+                        window.isIsolatedHazard -> "Heure à éviter · "
+                        window.advice.rank >= OutingAdvice.UNFAVORABLE.rank -> "Période à éviter · "
+                        else -> "Plage de sortie · "
+                    }) + "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
-                ).apply { setTextColor(if (window.isIsolatedHazard) Color.rgb(166, 58, 70) else blue) })
+                ).apply {
+                    setTextColor(
+                        if (window.advice.rank >= OutingAdvice.UNFAVORABLE.rank) Color.rgb(166, 58, 70) else blue
+                    )
+                })
                 val adviceColor = when (window.advice) {
                     OutingAdvice.FAVORABLE -> Color.rgb(24, 138, 111)
                     OutingAdvice.POSSIBLE_WITH_PRECAUTIONS -> Color.rgb(180, 130, 35)
