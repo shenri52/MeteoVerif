@@ -329,7 +329,7 @@ internal object ComfortRiskAssessment {
             comfort = null
             meanRisk = null
             notes += if (wind == null) "Vent moyen absent ou invalide."
-            else "Vent instantané de $\{input.provider} : valeur conservée comme signal, mais non comparée aux seuils de vent moyen sur 10 minutes."
+            else "Vent instantané de ${input.provider} : valeur conservée comme signal, mais non comparée aux seuils de vent moyen sur 10 minutes."
         }
 
         val gust = input.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
