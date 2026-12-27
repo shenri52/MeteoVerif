@@ -190,7 +190,7 @@ class MainActivity : Activity() {
             contentDescription = "Icône Météo 24h"
         }, LinearLayout.LayoutParams(dp(56), dp(48)))
         val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, 0, 0) }
-        brandText.addView(title("Météo 24h", 15f).apply {
+        brandText.addView(title("Météo 24h", 19f).apply {
             setTextColor(blue); includeFontPadding = false; maxLines = 1; isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -200,8 +200,7 @@ class MainActivity : Activity() {
             contentDescription = "Ouvrir le menu"
             setOnClickListener { showMainMenu(this) }
         }, LinearLayout.LayoutParams(dp(42), dp(46)))
-        content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
-        content.addView(label("Météo sur 24 h", 22f, ink, true).apply { setPadding(0, 0, 0, dp(10)) })
+        content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
         val cityLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1790,7 +1789,7 @@ class MainActivity : Activity() {
             addRow(listOf("Rafales max", "—", gustMax, "—"))
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
-                "Cumuls complets : $rainSourceCount/${sources.size} sources. Pluie prévue : $rainySources/$rainSourceCount sources comparables (cumul ≥ 0,1 mm)."
+                "Sources annonçant de la pluie : $rainySources/$rainSourceCount"
             } else {
                 "Cumuls complets : aucune source exploitable. Comparaison de pluie indisponible."
             }
@@ -1963,10 +1962,7 @@ class MainActivity : Activity() {
                     return@mapNotNull null
                 }
                 val firstHour = ((displayInstant.epochSecond - start.epochSecond) / 3600L).toInt()
-                // Un cumul Infoclimat porte sur une fenêtre de 3 h : il ne doit
-                // pas être répété comme trois signaux horaires indépendants.
-                // Le point est placé au début de la fenêtre et identifié comme cumul 3 h.
-                val coveredHours = 1
+                val coveredHours = if (isInfoclimat) 3 else 1
                 (firstHour until firstHour + coveredHours)
                     .filter { it in 0..23 }
                     .map { it to forecast.rainExpected }
