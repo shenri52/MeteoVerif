@@ -3,7 +3,7 @@
 Mise à jour : 27 décembre 2026.
 
 ## Reste à faire
-- Finaliser les trois corrections signalées sur la version 0.19.0 : affichage des cumuls Infoclimat, libellé de couverture de pluie et explication chiffrée de l'écart de pluie.
+- Finaliser les deux corrections demandées : libellé du compteur de pluie et explication chiffrée de l'écart de pluie. L'affichage Infoclimat est conservé comme en 0.19.0.
 - Contrôler la PR corrective, les tests Kotlin/Python, les compilations Debug/Release, les dépendances, les secrets et la signature officielle.
 - Préparer la Release corrective MeteoVerif v0.19.1.
 - Après publication, effectuer un seul contrôle final sur le téléphone HONOR.
@@ -59,7 +59,8 @@ Les éléments ci-dessous ont été discutés et acceptés pour étude/améliora
 - Nombre de sources annonçant de la pluie ajouté.
 - Heure et sources responsables des écarts maximum de température et de vent ajoutées.
 - Colonne des modèles figée dans le tableau horaire ; sections du Détail repliables avec mémorisation de leur état.
-- Ces éléments sont terminés ; seuls les défauts de pluie signalés sur 0.19.0 restent à corriger.
+- En-tête : titre redondant « Météo sur 24 h » retiré ; nom « Météo 24h » agrandi en face du logo sans agrandir la ligne de recherche.
+- Ces éléments sont terminés ; les deux corrections de pluie et l'ajustement de l'en-tête sont les seuls changements encore à finaliser dans cette PR.
 
 Aucune fiabilité statistique, archive météo, station d'observation, marée, sélection automatique du meilleur modèle ou fonctionnalité AROME 15 minutes n'est prévue : ces pistes ont été abandonnées.
 
@@ -75,8 +76,8 @@ Aucune fiabilité statistique, archive météo, station d'observation, marée, s
 - Vérification de l'APK de Release et de son SHA-256.
 
 ### Contrôles à faire sur le téléphone HONOR, une seule fois après publication
-- Dans Résumé, vérifier qu'Infoclimat n'affiche plus de gouttes répétées dans des heures vides ; un point représente le cumul de trois heures, pas trois valeurs horaires.
-- Vérifier que le texte distingue les sources avec cumul complet de celles annonçant effectivement de la pluie.
+- Vérifier que l'affichage Infoclimat est identique à la version 0.19.0 ; aucun changement de cette présentation ne doit subsister.
+- Vérifier que le compteur affiche simplement « Sources annonçant de la pluie : x/y », sans l'ajout ambigu « couverture complète ».
 - Vérifier que l'écart de pluie affiche le chiffre et les deux sources comparées ; si la comparaison est impossible, vérifier le message explicite.
 - Vérifier que les cumuls 6 h et 12 h restent cohérents.
 - Vérifier rapidement que Résumé, Détail et Sorties restent fonctionnels et que l'actualisation se termine normalement.
