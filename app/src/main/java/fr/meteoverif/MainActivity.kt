@@ -1758,8 +1758,8 @@ class MainActivity : Activity() {
             val rain = formatRange(rainTotals.minOrNull(), rainTotals.maxOrNull(), " mm")
             val wind = formatRange(winds.minOrNull(), winds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
-            val rainComparison = PrecipitationAggregation.compareCompleteWindowTotals(rainTotalsBySource)
-            val rainSpread = rainComparison?.spread
+            val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(inWindow, start, end)
+            val rainSpread = rainSpreadComparison?.spread
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
             val rainSourceCount = rainTotalsBySource.size
 
@@ -1794,16 +1794,14 @@ class MainActivity : Activity() {
                 "Sources annonçant de la pluie : indisponible"
             }
             panel.addView(label(rainCountText, 10f, ink, true).apply { setPadding(0, dp(6), 0, 0) })
-            val rainSpreadDetail = rainComparison?.let { comparison ->
-                val minimum = String.format(Locale.FRANCE, "%.1f", comparison.minimumMm)
-                val maximum = String.format(Locale.FRANCE, "%.1f", comparison.maximumMm)
-                "Écart des cumuls de pluie : ${String.format(Locale.FRANCE, "%.1f", comparison.spread)} mm (min $minimum mm ${displayModelName(comparison.minimumSource)} ; max $maximum mm ${displayModelName(comparison.maximumSource)})."
-            } ?: "Écart des cumuls de pluie : non calculable (moins de deux sources avec un cumul complet)."
-            val spreadDetails = listOfNotNull(temperatureSpreadDetail, windSpreadDetail)
-            val explanation = buildList {
-                if (spreadDetails.isNotEmpty()) addAll(spreadDetails)
-                add(rainSpreadDetail)
-            }.joinToString("\n")
+            val rainSpreadDetail = rainSpreadComparison?.let { comparison ->
+                val timezone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+                    .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
+                val amount = String.format(Locale.FRANCE, "%.1f", comparison.spread)
+                "Écart de pluie max à ${formatHour(comparison.intervalStart, timezone)} : $amount mm entre ${displayModelName(comparison.minimumSource)} et ${displayModelName(comparison.maximumSource)}."
+            } ?: "Écart de pluie max : non calculable (moins de deux modèles avec un même intervalle de pluie valide)."
+            val spreadDetails = listOfNotNull(temperatureSpreadDetail, windSpreadDetail, rainSpreadDetail)
+            val explanation = spreadDetails.joinToString("\n")
             panel.addView(label(explanation, 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }

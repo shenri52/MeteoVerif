@@ -28,20 +28,33 @@ class PrecipitationAggregationTest {
         )
     }
 
-    @Test fun comparesCompleteTotalsWithSourceAttribution() {
-        val comparison = PrecipitationAggregation.compareCompleteWindowTotals(
-            listOf("Météo-France" to 0.0, "Infoclimat" to 0.2, "ICON" to 0.1)
+    @Test fun comparesMaximumRainSpreadForTheSameValidatedIntervalAndReportsItsStart() {
+        val comparison = PrecipitationAggregation.compareMaxIntervalSpread(
+            listOf(
+                "Météo-France" to listOf(block(0, 0.2)),
+                "Infoclimat" to listOf(block(0, 0.6)),
+                "ICON EU" to listOf(block(0, 1.1))
+            ),
+            start,
+            end
         )!!
+
+        assertEquals(start, comparison.intervalStart)
         assertEquals("Météo-France", comparison.minimumSource)
-        assertEquals(0.0, comparison.minimumMm, 0.000001)
-        assertEquals("Infoclimat", comparison.maximumSource)
-        assertEquals(0.2, comparison.maximumMm, 0.000001)
-        assertEquals(0.2, comparison.spread, 0.000001)
+        assertEquals("ICON EU", comparison.maximumSource)
+        assertEquals(0.9, comparison.spread, 0.000001)
     }
 
-    @Test fun rainSpreadIsUnavailableWithFewerThanTwoValidCompleteTotals() {
-        assertNull(PrecipitationAggregation.compareCompleteWindowTotals(listOf("Météo-France" to 0.2)))
-        assertNull(PrecipitationAggregation.compareCompleteWindowTotals(listOf("Météo-France" to Double.NaN, "ICON" to 0.2)))
+    @Test fun doesNotCompareRainAmountsFromDifferentIntervals() {
+        val comparison = PrecipitationAggregation.compareMaxIntervalSpread(
+            listOf(
+                "Météo-France" to listOf(block(0, 0.2)),
+                "ICON EU" to listOf(block(1, 1.1))
+            ),
+            start,
+            end
+        )
+        assertNull(comparison)
     }
 
     @Test fun sumsEightContiguousThreeHourBlocksOnceForTwentyFourHours() {
