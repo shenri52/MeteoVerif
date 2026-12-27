@@ -27,7 +27,7 @@ Le calcul doit sélectionner le bulletin du bon jour et vérifier la date inscri
 
 Si le niveau officiel applicable n'est pas disponible ou ne peut pas être interprété sans ambiguïté, ne pas supposer le vert et ne pas afficher de niveau de risque numérique : afficher « Risque non évaluable — vigilance officielle indisponible ». Les données de prévision peuvent rester consultables, mais aucune carte ne doit laisser croire que le plancher a été vérifié.
 
-Avec une vigilance verte, si aucune donnée compatible ne permet d'évaluer au moins un phénomène essentiel (vent, température ou pluie), le risque reste non évaluable. Une vigilance jaune, orange ou rouge conserve son niveau officiel comme plancher, même si les modèles sont incomplets.
+Avec une vigilance verte, si aucune donnée compatible ne permet d'évaluer au moins un phénomène essentiel (vent, température ou pluie) et qu'aucun signal de risque modéré ou supérieur n'a été détecté, le risque reste non évaluable. Un signal de risque modéré ou supérieur déjà détecté reste affiché même si une autre couverture manque. Une vigilance jaune, orange ou rouge conserve son niveau officiel comme plancher, même si les modèles sont incomplets.
 
 ## Agrégation prudente des modèles
 
