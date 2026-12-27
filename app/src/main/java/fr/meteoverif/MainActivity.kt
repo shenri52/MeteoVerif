@@ -731,14 +731,15 @@ class MainActivity : Activity() {
         container.removeAllViews()
         container.addView(sectionTitle("Avis de sortie · créneaux sur 24 h"))
         container.addView(justifiedLabel(
-            "Périodes continues d'au moins deux heures. L'avis combine le confort, le risque, la vigilance officielle, la pluie prévue, le vent maximal et les températures ressenties. Un créneau peut traverser minuit : la vigilance est alors vérifiée séparément pour chaque date.",
+            "Les heures consécutives sont regroupées en plages, même si leur avis horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Une heure isolée défavorable ou déconseillée reste affichée comme alerte « Heure à éviter ». Les votes de pluie sont comptés par familles indépendantes de modèles, pas par fournisseur. Un créneau peut traverser minuit : la vigilance officielle est vérifiée séparément pour chaque date.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
-        if (hourlySources.size < 3) {
+        val availableFamilies = hourlySources.mapNotNull { OutingAssessment.familyForProvider(it.first) }.distinct()
+        if (availableFamilies.size < 3) {
             container.addView(label(
-                "Les prévisions horaires ne sont pas encore assez nombreuses pour établir un avis de sortie.",
+                "Moins de trois familles de modèles fournissent des prévisions horaires compatibles : l'avis de sortie n'est pas calculable.",
                 12f, muted
             ))
             return
@@ -774,17 +775,32 @@ class MainActivity : Activity() {
         val assessedHours = (0 until 24).map { index ->
             val instant = periodStart.plusSeconds(index * 3600L)
             val modelHour = modelHoursByInstant.getValue(instant)
-            val rainSignals = hourlySources.mapNotNull { source ->
-                rainByProvider[source.first]?.get(instant)
+            val modelSignals = hourlySources.mapNotNull { source ->
+                val family = OutingAssessment.familyForProvider(source.first) ?: return@mapNotNull null
+                val forecast = forecastsByProvider[source.first]?.get(instant.toString())
+                val modelAssessment = modelHour.models.firstOrNull { it.provider == source.first }
+                val rainExpected = rainByProvider[source.first]?.get(instant)
+                val wind = forecast?.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
+                val temperatureAvailable = forecast?.temperature?.isFinite() == true
+                val thermalAvailable = modelAssessment?.temperature?.let {
+                    it.comfort != null && it.risk != null
+                } == true
+                if (rainExpected == null && wind == null && !temperatureAvailable && !thermalAvailable) {
+                    null
+                } else {
+                    OutingModelSignal(
+                        family = family,
+                        rainExpected = rainExpected,
+                        windKmh = wind,
+                        temperatureAvailable = temperatureAvailable,
+                        thermalAvailable = thermalAvailable
+                    )
+                }
             }
-            val winds = hourlySources.mapNotNull { source ->
-                forecastsByProvider[source.first]?.get(instant.toString())?.windKmh
-                    ?.takeIf { it.isFinite() && it >= 0.0 }
-            }
-            val temperatures = hourlySources.mapNotNull { source ->
-                forecastsByProvider[source.first]?.get(instant.toString())?.temperature
-                    ?.takeIf { it.isFinite() }
-            }
+            val rainSignals = modelSignals.mapNotNull { it.rainExpected }
+            val winds = modelSignals.mapNotNull { it.windKmh }
+            val temperatures = modelSignals.filter { it.temperatureAvailable }
+            val thermalModels = modelSignals.filter { it.thermalAvailable }
             OutingHourInput(
                 validAt = instant,
                 comfort = modelHour.comfort,
@@ -795,15 +811,14 @@ class MainActivity : Activity() {
                 windModelCount = winds.size,
                 maxWindKmh = winds.maxOrNull(),
                 temperatureModelCount = temperatures.size,
-                thermalModelCount = modelHour.models.count {
-                    it.temperature.comfort != null && it.temperature.risk != null
-                },
+                thermalModelCount = thermalModels.size,
                 thermalComfort = modelHour.models.mapNotNull { it.temperature.comfort }
                     .maxByOrNull { it.rank },
                 thermalRisk = modelHour.models.mapNotNull { it.temperature.risk }
                     .maxByOrNull { it.rank },
                 phenomenonRisk = modelHour.models.mapNotNull { it.phenomena.risk }
-                    .maxByOrNull { it.rank }
+                    .maxByOrNull { it.rank },
+                modelSignals = modelSignals
             )
         }
 
@@ -813,7 +828,7 @@ class MainActivity : Activity() {
                     .thenByDescending { it.endExclusive.epochSecond - it.start.epochSecond }
                     .thenBy { it.start }
             )
-            .take(3)
+            .take(5)
 
         if (windows.isEmpty()) {
             val empty = card()
@@ -837,9 +852,10 @@ class MainActivity : Activity() {
                     }
                 }
                 panel.addView(title(
-                    "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
+                    (if (window.isIsolatedHazard) "Heure à éviter · " else "Plage continue · ") +
+                        "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
-                ).apply { setTextColor(blue) })
+                ).apply { setTextColor(if (window.isIsolatedHazard) Color.rgb(166, 58, 70) else blue) })
                 val adviceColor = when (window.advice) {
                     OutingAdvice.FAVORABLE -> Color.rgb(24, 138, 111)
                     OutingAdvice.POSSIBLE_WITH_PRECAUTIONS -> Color.rgb(180, 130, 35)
@@ -881,10 +897,11 @@ class MainActivity : Activity() {
         val criteria = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
         criteria.addView(label("Comment lire l'avis :", 11f, ink, true))
         val adviceGuidance = listOf(
-            "Favorable : confort favorable, risque très faible, aucun modèle horaire disponible ne prévoit de pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique.",
-            "Possible avec précautions : les conditions restent globalement acceptables, mais un signal appelle à la prudence (risque modéré, pluie signalée par une minorité de modèles ou vigilance jaune).",
-            "Peu favorable : pluie insuffisamment écartée par les modèles, vent supérieur à 30 km/h, confort dégradé ou risque élevé.",
+            "Favorable : confort favorable, risque très faible, aucune famille de modèles disponible ne prévoit de pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique.",
+            "Possible avec précautions : les conditions restent globalement acceptables, mais un signal appelle à la prudence (risque modéré, pluie signalée par une ou plusieurs familles, ou vigilance jaune).",
+            "Peu favorable : moins de 75 % des familles disponibles écartent la pluie, vent supérieur à 30 km/h, confort dégradé ou risque élevé.",
             "Déconseillée : confort ou risque très défavorable, ou phénomène météo particulièrement préoccupant.",
+            "Heure à éviter : alerte horaire défavorable isolée conservée même si elle ne forme pas une plage de deux heures.",
             "Avis non évaluable : vigilance officielle ou données météo essentielles indisponibles ; aucun avis rassurant n'est alors calculé."
         )
         adviceGuidance.forEach { item ->
