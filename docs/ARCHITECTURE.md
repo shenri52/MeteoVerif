@@ -24,7 +24,7 @@ L'écran Sorties affiche la vignette officielle départementale Météo-France d
 
 ## Résumé « En Bref »
 
-Pour les horizons de 6 h et 12 h, les températures et les vents affichent les minima et maxima parmi les valeurs disponibles de tous les modèles et de toutes les heures de la période. L'écart est la différence maximale entre modèles à une même heure. Pour la pluie, un modèle n'est retenu que si ses intervalles valides couvrent exactement toute la période, de façon continue ; les cumuls complets disponibles sont ensuite comparés. Les intervalles incomplets ou débordant de l'horizon sont ignorés. Les cumuls ne sont jamais ventilés artificiellement.
+Pour les horizons de 6 h et 12 h, les températures et les vents affichent les minima et maxima parmi les valeurs disponibles de tous les modèles et de toutes les heures de la période. L'écart est la différence maximale entre modèles à une même heure. Pour la pluie, une source n'est retenue que si ses intervalles valides couvrent exactement toute la période, de façon continue ; les cumuls complets disponibles sont ensuite comparés avec attribution des sources min/max. Les intervalles incomplets ou débordant de l'horizon sont ignorés. Le compteur distingue le nombre de sources avec cumul complet du nombre de ces sources dont le cumul atteint 0,1 mm. Les cumuls Infoclimat sur trois heures conservent l'affichage historique de la version 0.19.0 : le signal couvre les trois heures de la fenêtre. Les cumuls ne sont jamais ventilés artificiellement.
 
 ## Avis de sortie et créneaux
 
