@@ -117,7 +117,8 @@ internal object OutingAssessment {
         val thermalFamilies = familyCount(hour, { it.thermalAvailable }, hour.thermalModelCount)
         val windMaximum = maxWind(hour)
 
-        if (rainVotes.available < 3 || windFamilies < 3 || temperatureFamilies < 3 ||
+        if (rainVotes.available < 3 || rainVotes.dry !in 0..rainVotes.available ||
+            windFamilies < 3 || temperatureFamilies < 3 ||
             windMaximum == null || !windMaximum.isFinite() || windMaximum < 0.0
         ) return OutingAdvice.NOT_EVALUABLE
 
