@@ -43,6 +43,17 @@ internal object ComfortRiskNarratives {
         }
     }
 
+    private fun windRiskDescription(models: List<ModelComfortRisk>): String {
+        val compatible = models.filter { model ->
+            model.wind.notes.any { it.contains("Vent moyen compatible") }
+        }.map { it.provider }.distinct()
+        return if (compatible.size == 1 && compatible.single() == "MET Norway") {
+            "les signaux de vent et de rafales, avec un vent moyen comparable aux seuils uniquement sur MET Norway"
+        } else {
+            "les signaux de vent et de rafales, en tenant compte des définitions propres à chaque source"
+        }
+    }
+
     fun comfort(hours: List<HourComfortRisk>, level: ComfortLevel?): String {
         if (level == null) {
             return "Confort non évaluable : les données disponibles ne permettent pas de comparer suffisamment les conditions ressenties."
@@ -128,7 +139,7 @@ internal object ComfortRiskNarratives {
         }.distinct()
         val driverLabels = drivers.mapNotNull { driver ->
             when (driver) {
-                "wind" -> windSourceDescription(models)
+                "wind" -> windRiskDescription(models)
                 "temperature" -> when {
                     thermalNotes.any { it.contains("Humidex") } -> "la chaleur et l'humidité"
                     thermalNotes.any { it.contains("Windchill") } -> "le froid ressenti"
