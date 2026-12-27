@@ -1146,7 +1146,7 @@ class MainActivity : Activity() {
         val summaryMethod = card()
         summaryMethod.addView(title("En Bref · prochaines 6 h et 12 h", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Température : les valeurs minimales et maximales disponibles sont regroupées sur toute la période, tous modèles confondus. L'écart correspond à la plus grande différence entre modèles à une même heure ; il ne s'agit pas de l'écart entre le minimum et le maximum de toute la période.\n\nPluie : chaque modèle n'est retenu que si ses intervalles valides couvrent toute la période sans trou ni chevauchement. L'application compare ensuite les cumuls complets disponibles. Un cumul partiel ou un intervalle qui déborde de la période est écarté ; les cumuls sur plusieurs heures ne sont jamais répartis artificiellement.\n\nVent : les valeurs disponibles sont regroupées pour afficher le minimum et le maximum. L'écart est la plus grande différence entre modèles à une même heure. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
+            "Température : les valeurs minimales et maximales disponibles sont regroupées sur toute la période, tous modèles confondus. L'écart correspond à la plus grande différence entre modèles à une même heure ; il ne s'agit pas de l'écart entre le minimum et le maximum de toute la période.\n\nPluie : les valeurs minimales et maximales sont calculées à partir des cumuls complets de chaque modèle sur toute la période. L'écart compare les montants de pluie de modèles différents uniquement lorsqu'ils concernent exactement le même intervalle valide. Un cumul partiel ou un intervalle qui déborde de la période est écarté ; les cumuls sur plusieurs heures ne sont jamais répartis artificiellement.\n\nVent : les valeurs disponibles sont regroupées pour afficher le minimum et le maximum. L'écart est la plus grande différence entre modèles à une même heure. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1740,10 +1740,18 @@ class MainActivity : Activity() {
                     val highest = entries.maxByOrNull { it.third } ?: return@mapNotNull null
                     Triple(highest.third - lowest.third, instant, lowest.first to highest.first)
                 }.maxByOrNull { it.first } ?: return null
-                val amount = String.format(Locale.FRANCE, "%.${decimals}f", largest.first)
+                val amount = largest.first
                 val timezone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
                     .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
-                return "Écart ${metric} max : $amount$suffix à ${formatHour(largest.second, timezone)} (${displayModelName(largest.third.first)} / ${displayModelName(largest.third.second)})."
+                return formatSpreadDescription(
+                    metric = metric,
+                    amount = amount,
+                    unit = suffix,
+                    decimals = decimals,
+                    hour = formatHour(largest.second, timezone),
+                    firstSource = displayModelName(largest.third.first),
+                    secondSource = displayModelName(largest.third.second)
+                )
             }
             val temperatureSpreadDetail = describeMaxSpread({ it.temperature }, "température", " °C", 1, allowNegative = true)
             val windSpreadDetail = describeMaxSpread({ it.windKmh }, "vent", " km/h", 0)
@@ -1797,10 +1805,17 @@ class MainActivity : Activity() {
             val rainSpreadDetail = rainSpreadComparison?.let { comparison ->
                 val timezone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
                     .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
-                val amount = String.format(Locale.FRANCE, "%.1f", comparison.spread)
-                "Écart de pluie max à ${formatHour(comparison.intervalStart, timezone)} : $amount mm entre ${displayModelName(comparison.minimumSource)} et ${displayModelName(comparison.maximumSource)}."
-            } ?: "Écart de pluie max : non calculable (moins de deux modèles avec un même intervalle de pluie valide)."
-            val spreadDetails = listOfNotNull(temperatureSpreadDetail, windSpreadDetail, rainSpreadDetail)
+                formatSpreadDescription(
+                    metric = "pluie",
+                    amount = comparison.spread,
+                    unit = " mm",
+                    decimals = 1,
+                    hour = formatHour(comparison.intervalStart, timezone),
+                    firstSource = displayModelName(comparison.minimumSource),
+                    secondSource = displayModelName(comparison.maximumSource)
+                )
+            } ?: "Écart pluie max : non calculable (moins de deux modèles avec un même intervalle de pluie valide)."
+            val spreadDetails = listOfNotNull(temperatureSpreadDetail, rainSpreadDetail, windSpreadDetail)
             val explanation = spreadDetails.joinToString("\n")
             panel.addView(label(explanation, 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
