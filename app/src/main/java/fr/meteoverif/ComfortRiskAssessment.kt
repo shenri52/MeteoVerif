@@ -96,7 +96,7 @@ internal object ComfortRiskAssessment {
     private const val WIND_GUST_DANGER_KMH = 100.0
 
     fun humidexC(temperatureC: Double, humidityPercent: Double): Double? {
-        if (!temperatureC.isFinite() || temperatureC < 15.0) return null
+        if (!temperatureC.isFinite() || temperatureC <= 15.0) return null
         if (!humidityPercent.isFinite() || humidityPercent !in 1.0..100.0) return null
         val denominator = 243.12 + temperatureC
         if (denominator == 0.0) return null
@@ -370,7 +370,7 @@ internal object ComfortRiskAssessment {
         val temperature = input.temperatureC?.takeIf { it.isFinite() }
             ?: return PhenomenonAssessment(null, null, true, listOf("Température absente ou invalide."))
 
-        if (temperature > 0.0 && temperature < 15.0) {
+        if (temperature > 0.0 && temperature <= 15.0) {
             val notes = mutableListOf(
                 "Température réelle : %.1f °C. Aucun indice de chaleur n'est déclenché sous 15 °C.".format(
                     java.util.Locale.ROOT, temperature
@@ -389,10 +389,10 @@ internal object ComfortRiskAssessment {
             )
         }
 
-        if (temperature >= 15.0) {
+        if (temperature > 15.0) {
             val humidity = input.humidityPercent?.takeIf { it.isFinite() && it in 1.0..100.0 }
                 ?: return PhenomenonAssessment(null, null, true, listOf(
-                    "Humidité absente ou invalide : l'indice de chaleur ne peut pas être évalué à partir de 15 °C."
+                    "Humidité absente ou invalide : l'indice de chaleur ne peut pas être évalué au-dessus de 15 °C."
                 ))
             val humidex = humidexC(temperature, humidity)
                 ?: return PhenomenonAssessment(null, null, true, listOf("Humidex non calculable avec les données disponibles."))
