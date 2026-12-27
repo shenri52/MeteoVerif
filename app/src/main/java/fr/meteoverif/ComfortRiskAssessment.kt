@@ -372,7 +372,7 @@ internal object ComfortRiskAssessment {
 
         if (temperature > 0.0 && temperature <= 15.0) {
             val notes = mutableListOf(
-                "Température réelle : %.1f °C. Aucun indice de chaleur n'est déclenché à 15 °C ou moins.".format(
+                "Température réelle : %.1f °C. L'Humidex n'est pas appliqué à 15 °C ou moins ; le Windchill de référence de l'application n'est calculé qu'à 0 °C ou moins avec un vent moyen compatible.".format(
                     java.util.Locale.ROOT, temperature
                 )
             )
