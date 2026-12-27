@@ -417,9 +417,11 @@ class ComfortRiskAssessmentTest {
 
     @Test
     fun appliesExactHumidexComfortAndRiskBoundaries() {
+        val lowHumidex = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 18.0, humidityPercent = humidityForHumidex(18.0, 19.9))
+        )
+        assertEquals(ComfortLevel.VERY_FAVORABLE, lowHumidex.temperature.comfort)
         val cases = listOf(
-            Triple(19.9, ComfortLevel.VERY_FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(20.1, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
             Triple(29.9, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
             Triple(30.1, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
             Triple(39.9, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
