@@ -1759,7 +1759,8 @@ class MainActivity : Activity() {
             val rain = formatRange(rainTotals.minOrNull(), rainTotals.maxOrNull(), " mm")
             val wind = formatRange(winds.minOrNull(), winds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
-            val rainSpread = if (rainTotals.size >= 2) (rainTotals.maxOrNull() ?: 0.0) - (rainTotals.minOrNull() ?: 0.0) else null
+            val rainComparison = PrecipitationAggregation.compareCompleteWindowTotals(rainTotalsBySource)
+            val rainSpread = rainComparison?.spread
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
             val rainSourceCount = rainTotalsBySource.size
 
@@ -1789,15 +1790,20 @@ class MainActivity : Activity() {
             addRow(listOf("Rafales max", "—", gustMax, "—"))
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
-                "Sources annonçant de la pluie : $rainySources/$rainSourceCount (couverture complète)"
+                "Cumuls complets : $rainSourceCount/${sources.size} sources. Pluie prévue : $rainySources/$rainSourceCount sources comparables (cumul ≥ 0,1 mm)."
             } else {
-                "Sources annonçant de la pluie : comparaison complète indisponible"
+                "Cumuls complets : aucune source exploitable. Comparaison de pluie indisponible."
             }
             panel.addView(label(rainCountText, 10f, ink, true).apply { setPadding(0, dp(6), 0, 0) })
+            val rainSpreadDetail = rainComparison?.let { comparison ->
+                val minimum = String.format(Locale.FRANCE, "%.1f", comparison.minimumMm)
+                val maximum = String.format(Locale.FRANCE, "%.1f", comparison.maximumMm)
+                "Écart des cumuls de pluie : ${String.format(Locale.FRANCE, "%.1f", comparison.spread)} mm (min $minimum mm ${displayModelName(comparison.minimumSource)} ; max $maximum mm ${displayModelName(comparison.maximumSource)})."
+            } ?: "Écart des cumuls de pluie : non calculable (moins de deux sources avec un cumul complet)."
             val spreadDetails = listOfNotNull(temperatureSpreadDetail, windSpreadDetail)
             val explanation = buildList {
                 if (spreadDetails.isNotEmpty()) addAll(spreadDetails)
-                add("Écart pluie : différence entre les cumuls complets disponibles.")
+                add(rainSpreadDetail)
             }.joinToString("\n")
             panel.addView(label(explanation, 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
@@ -1957,7 +1963,10 @@ class MainActivity : Activity() {
                     return@mapNotNull null
                 }
                 val firstHour = ((displayInstant.epochSecond - start.epochSecond) / 3600L).toInt()
-                val coveredHours = if (isInfoclimat) 3 else 1
+                // Un cumul Infoclimat porte sur une fenêtre de 3 h : il ne doit
+                // pas être répété comme trois signaux horaires indépendants.
+                // Le point est placé au début de la fenêtre et identifié comme cumul 3 h.
+                val coveredHours = 1
                 (firstHour until firstHour + coveredHours)
                     .filter { it in 0..23 }
                     .map { it to forecast.rainExpected }
