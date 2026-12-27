@@ -1,96 +1,114 @@
 # Feuille de route — MeteoVerif
 
-Mise à jour : 26 décembre 2026.
+Mise à jour : 27 décembre 2026.
 
 ## Reste à faire
-
-- Terminer la revue corrective de la mise à jour intégrée, des fuseaux horaires et du WebView.
-- Vérifier les tests Kotlin/Python, les compilations Debug/Release, les dépendances et la sécurité sur la PR puis sur `main`.
-- Préparer la Release **MeteoVerif v0.18.9**.
-- Effectuer le contrôle final sur le téléphone HONOR.
-- Après validation du téléphone, supprimer les branches de travail devenues inutiles (liste ci-dessous).
+- Finaliser les trois corrections signalées sur la version 0.19.0 : affichage des cumuls Infoclimat, libellé de couverture de pluie et explication chiffrée de l'écart de pluie.
+- Contrôler la PR corrective, les tests Kotlin/Python, les compilations Debug/Release, les dépendances, les secrets et la signature officielle.
+- Préparer la Release corrective MeteoVerif v0.19.1.
+- Après publication, effectuer un seul contrôle final sur le téléphone HONOR.
+- Ne pas commencer d'autres évolutions avant ce retour, sauf demande explicite.
 
 ## Evolution à terminer
 
-Aucune nouvelle fonctionnalité. Corrections uniquement :
+Les éléments ci-dessous ont été discutés et acceptés pour étude/amélioration. Ils ne sont pas inclus dans la correction 0.19.1.
 
-- Vérifier l'empreinte SHA-256 et le certificat Android avant de supprimer le téléchargement d'une mise à jour installée.
-- Utiliser un fuseau horaire sûr avec repli sur `Europe/Paris` dans l'actualisation et le formatage des dates/heures.
-- Interdire explicitement les fenêtres secondaires et l'ouverture automatique de fenêtres JavaScript dans le WebView de vigilance.
-- Tester l'addition exacte de huit cumuls Infoclimat consécutifs de trois heures sur 24 h, et rejeter les périodes incomplètes ou chevauchantes.
-- Limiter le mécanisme de mise à jour au dépôt actuel et retirer toute compatibilité vers l'ancienne adresse. Conserver uniquement l'identifiant technique Android historique nécessaire à la continuité d'installation, ainsi que le certificat de signature.
+### 1. Pluie persistante dans les Avis de sortie
+- Revoir la règle qui peut classer « Déconseillé » dès deux heures consécutives à 0,1 mm/h.
+- Étudier un seuil d'intensité ou de cumul minimal avant de qualifier la pluie de persistante (pistes évoquées : 0,5 mm/h par heure ou 2 mm cumulés).
+- Éviter qu'un signal très faible isolé d'un seul modèle suffise à dégrader excessivement le créneau.
+- Tester les faux positifs sans masquer une pluie réellement gênante.
+- Documenter les seuils et leurs effets avant activation.
+
+### 2. Regroupement et présentation des créneaux
+- Regrouper les heures Favorables et Possibles en plages cohérentes, avec un libellé déterminé par l'heure la moins favorable.
+- Ne pas supprimer les heures isolées présentant un danger : elles doivent rester visibles.
+- Exclure les créneaux nocturnes des propositions de sortie ou les identifier clairement comme Nuit (repère sombre ou lune).
+- Ajouter un choix de durée minimale : 1 h, 2 h ou 3 h.
+- Signaler explicitement les heures à éviter, par exemple « Heure à éviter : 15 h–16 h ».
+- Vérifier les périodes traversant minuit et la vigilance officielle propre à chaque date.
+
+### 3. Vent : cohérence des évaluations et des explications
+- Clarifier que l'évaluation actuelle du vent repose sur MET Norway lorsque c'est le seul jeu de données compatible ; ne pas laisser croire que plusieurs modèles ont été comparés.
+- Étudier des seuils intermédiaires pour les rafales, au lieu de ne réagir qu'aux rafales très fortes.
+- Réexaminer l'intitulé « Très faible » jusqu'à 49 km/h de vent moyen, jugé trop rassurant ; piste évoquée : « Faible ».
+- Harmoniser le seuil de 30 km/h de l'Avis de sortie avec le changement de confort autour de 29 km/h ; piste évoquée : 28 km/h.
+- Revoir ensemble les seuils, les textes et toutes les vues concernées. Aucun nouveau seuil n'est validé à ce stade.
+
+### 4. Confort thermique
+- Revoir la plage 0–20 °C actuellement classée « Favorable ».
+- Rendre réellement accessible le niveau « Très favorable » lorsque les conditions le justifient.
+- Vérifier séparément température réelle, température ressentie, humidité et durée d'exposition.
+- Documenter les seuils avant modification.
+
+### 5. Explications plus claires et vérifiables
+- Remplacer « les conditions les plus favorables sont retenues », contradictoire avec la règle qui retient le signal le moins favorable.
+- Remplacer la double négation sur l'absence de pluie par une phrase directe, par exemple « Moins de 75 % des modèles prévoient un temps sec ».
+- Ajouter des valeurs vérifiables lorsque disponibles : vitesse du vent et heure, température ressentie, phénomène et source.
+- Vérifier que les explications correspondent exactement aux facteurs qui ont réellement déclenché le niveau.
+
+### 6. Majorité de modèles et dépendance des sources
+- Réexaminer la règle des 75 % qui compte actuellement les sources comme des votes séparés.
+- AROME et ARPEGE relèvent de Météo-France ; MET Norway s'appuie sur ECMWF : les sources ne sont donc pas toutes indépendantes.
+- Étudier un comptage par familles de modèles (Météo-France, ECMWF, DWD, UKMO, NOAA) plutôt qu'un vote par fournisseur.
+- Définir comment traiter une famille représentée par plusieurs produits et les données manquantes.
+- Ne pas modifier le calcul avant validation d'une méthode documentée.
+
+### 7. Améliorations En Bref déjà réalisées en 0.19.0
+- Rafales maximales ajoutées aux synthèses 6 h et 12 h.
+- Nombre de sources annonçant de la pluie ajouté.
+- Heure et sources responsables des écarts maximum de température et de vent ajoutées.
+- Colonne des modèles figée dans le tableau horaire ; sections du Détail repliables avec mémorisation de leur état.
+- Ces éléments sont terminés ; seuls les défauts de pluie signalés sur 0.19.0 restent à corriger.
+
+Aucune fiabilité statistique, archive météo, station d'observation, marée, sélection automatique du meilleur modèle ou fonctionnalité AROME 15 minutes n'est prévue : ces pistes ont été abandonnées.
 
 ## Modification à contrôler lors du test final
 
-### Contrôles à effectuer par l'assistant avant la Release
+### Contrôles de l'assistant avant la Release
+- Revue complète du diff.
+- Tests unitaires Kotlin et tests Python.
+- Compilation Debug et Release.
+- Contrôle des dépendances et scan des secrets.
+- Vérification de l'identifiant Android fr.meteoverif.
+- Vérification du certificat officiel (SHA-256 attendu : 9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757).
+- Vérification de l'APK de Release et de son SHA-256.
 
-- Exécuter les tests Kotlin/Python et les compilations Debug/Release.
-- Exécuter l'audit des dépendances et le scan complet des secrets.
-- Vérifier le certificat de signature et l'identifiant Android.
-- Vérifier que le mécanisme de mise à jour n'accepte que le dépôt actuel.
-- Contrôler le workflow de nettoyage : conservation de 3 jours, avec au moins un run par workflow.
+### Contrôles à faire sur le téléphone HONOR, une seule fois après publication
+- Dans Résumé, vérifier qu'Infoclimat n'affiche plus de gouttes répétées dans des heures vides ; un point représente le cumul de trois heures, pas trois valeurs horaires.
+- Vérifier que le texte distingue les sources avec cumul complet de celles annonçant effectivement de la pluie.
+- Vérifier que l'écart de pluie affiche le chiffre et les deux sources comparées ; si la comparaison est impossible, vérifier le message explicite.
+- Vérifier que les cumuls 6 h et 12 h restent cohérents.
+- Vérifier rapidement que Résumé, Détail et Sorties restent fonctionnels et que l'actualisation se termine normalement.
+- Vérifier que l'installation et le mécanisme de mise à jour restent fonctionnels.
 
-### Contrôles à effectuer sur le téléphone HONOR, une seule fois après publication
-
-- Mise à jour intégrée : détection, téléchargement, vérification et installation.
-- Après installation, suppression du téléchargement et des fichiers temporaires vérifiés.
-- L'application s'actualise normalement et ne reste pas bloquée sur « Actualisation… ».
-- Les écrans Résumé, Détail et Sorties s'affichent correctement.
-- Le widget de vigilance Météo-France s'affiche après son chargement et reste utilisable.
-- Les cumuls de pluie affichés sur 24 h restent cohérents.
-
-## Dernière Release publiée
-
-- Titre : `MeteoVerif v0.18.7`
-- Tag : `v0.18.7`
-- Version Android : `0.18.7` — `versionCode 46`
-- Installation sur le téléphone HONOR confirmée OK.
-
-## Prochaine Release en préparation
-
-- Titre prévu : `MeteoVerif v0.18.9`
-- Tag prévu : `v0.18.9`
-- Version Android : `0.18.9` — `versionCode 48`
-- La version intermédiaire `0.18.8` ne doit pas être publiée : les corrections sont regroupées dans `0.18.9`.
+## Version en cours
+- Version corrigée : 0.19.0 — versionCode 49.
+- Version corrective préparée : 0.19.1 — versionCode 50.
+- Titre prévu : MeteoVerif v0.19.1.
+- Tag prévu : v0.19.1.
+- Cible : main.
 
 ## Étapes à suivre à chaque nouvelle Release
 
 **A — Assistant**
-1. Terminer les modifications convenues et revoir le diff complet.
+1. Terminer les corrections convenues et revoir le diff complet.
 2. Exécuter les tests Kotlin/Python, les compilations Debug/Release, l'audit des dépendances et le scan complet des secrets.
-3. Vérifier la clé et le certificat de signature sur `main`.
-4. Donner le **titre exact** et le **tag exact**, puis indiquer clairement quand publier.
+3. Vérifier l'identifiant Android, le certificat officiel et les artefacts.
+4. Donner le titre exact, le tag exact et le lien de création de Release.
 
 **B — Utilisateur**
 1. Créer et publier la Release GitHub avec le titre et le tag fournis.
-2. Laisser GitHub Actions joindre automatiquement `MeteoVerif.apk` et `SHA256SUMS.txt`.
+2. Laisser GitHub Actions joindre automatiquement l'APK et les sommes SHA-256.
 
 **C — Assistant puis utilisateur**
-1. Vérifier l'APK publié, son certificat, son identifiant Android et son SHA-256.
-2. Confirmer que l'APK est prêt pour le test final.
-3. Effectuer une seule installation et validation finale sur HONOR, puis actualiser cette feuille de route.
+1. Vérifier la Release publiée, l'APK, son certificat, son identifiant Android et son SHA-256.
+2. Confirmer que l'APK est prêt pour le test.
+3. L'utilisateur installe et effectue le contrôle final sur HONOR.
+4. L'assistant consigne le résultat, retire les tâches terminées du reste à faire et prépare uniquement la suite autorisée.
 
-## Nettoyage des branches
-
-Le nettoyage aura lieu **après la publication et la validation de la Release v0.18.9 sur le téléphone HONOR**. Ne pas supprimer `main`, les tags ni l'historique des Releases.
-
-Branches candidates à supprimer après cette validation :
-
-- `docs/confort-risque-methodology` (PR #117)
-- `docs/define-risk-floor-meteofrance` (PR #116)
-- `docs/final-scoring-and-source-compatibility` (PR #120)
-- `docs/in-app-methodology-explanation` (PR #124)
-- `docs/roadmap-confort-risk-merged` (PR #123)
-- `docs/temperature-rain-methodology` (PR #119)
-- `docs/thermal-precipitation-interval-clarifications` (PR #121)
-- `docs/wind-comfort-risk-thresholds` (PR #118)
-- `feat/arome-15min-summary-layout` (PR #113, évolution abandonnée)
-- `feat/official-meteo-france-vigilance` (PR #115)
-- `feature/avis-sortie-explications` (PR #125)
-- `feature/confort-risk-ui` (PR #122)
-- `feature/synthese-avis-sortie-simplification` (sans PR, branche annoncée identique à `main`)
-- `fix/v0.18.5-summary-detail-arome` (PR #114)
-- `feature/sorties-simplification` (PR #126)
-- `fix/v0.18.9-update-timezone-hardening` (PR corrective à venir)
-
-La liste sera revérifiée sur GitHub juste avant suppression.
+## Règles de conservation
+- Ne pas supprimer main, les tags ni l'historique des Releases.
+- Ne supprimer aucune branche sans présenter la liste et obtenir l'autorisation.
+- Conserver la clé de signature officielle.
+- Ne pas ajouter de nouvelles fonctionnalités sans demande explicite.
