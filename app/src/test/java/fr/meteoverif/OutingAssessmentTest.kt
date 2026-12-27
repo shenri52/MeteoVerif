@@ -160,6 +160,19 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun missingRainFamilyDataDoesNotCountAsDryAndCanInvalidateCoverage() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 15.0, true, true),
+            OutingModelSignal(WeatherModelFamily.DWD, null, 14.0, true, true),
+            OutingModelSignal(WeatherModelFamily.UKMO, null, 16.0, true, true)
+        )
+        assertEquals(
+            OutingAdvice.NOT_EVALUABLE,
+            OutingAssessment.evaluate(hour(signals = signals))
+        )
+    }
+
     @Test fun oneSevereThermalSignalCannotBeAveragedAway() {
         assertEquals(
             OutingAdvice.DISCOURAGED,
@@ -209,6 +222,25 @@ class OutingAssessmentTest {
         val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
         assertTrue(text.contains("vigilance officielle jaune"))
         assertTrue(text.contains("plancher") || text.contains("minimum"))
+    }
+
+    @Test fun comfortExplanationNamesTheThermalDriverAndItsEvidence() {
+        val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
+        val heat = PhenomenonAssessment(
+            ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE, false,
+            listOf("Température réelle : 32.0 °C ; humidité : 70 % ; Humidex calculé : 39.0.")
+        )
+        val model = ModelComfortRisk(
+            "AROME", start, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE,
+            neutral, heat, neutral, PhenomenonAssessment(null, null, false), false
+        )
+        val assessment = HourComfortRisk(
+            start, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE,
+            DepartmentVigilance.GREEN, false, listOf(model)
+        )
+        val text = ComfortRiskNarratives.comfort(listOf(assessment), ComfortLevel.UNFAVORABLE)
+        assertTrue(text.contains("chaleur et l'humidité"))
+        assertTrue(text.contains("Humidex calculé : 39.0"))
     }
 
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
