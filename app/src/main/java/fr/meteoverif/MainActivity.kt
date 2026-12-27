@@ -1723,13 +1723,14 @@ class MainActivity : Activity() {
                 selector: (ForecastCardData) -> Double?,
                 metric: String,
                 suffix: String,
-                decimals: Int
+                decimals: Int,
+                allowNegative: Boolean = false
             ): String? {
                 val values = inWindow.flatMap { (name, forecasts) ->
                     forecasts.mapNotNull { forecast ->
                         val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull()
                             ?: return@mapNotNull null
-                        val value = selector(forecast)?.takeIf { it.isFinite() && it >= 0.0 }
+                        val value = selector(forecast)?.takeIf { it.isFinite() && (allowNegative || it >= 0.0) }
                             ?: return@mapNotNull null
                         Triple(name, instant, value)
                     }
@@ -1745,7 +1746,7 @@ class MainActivity : Activity() {
                     .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
                 return "Écart ${metric} max : $amount$suffix à ${formatHour(largest.second, timezone)} (${displayModelName(largest.third.first)} / ${displayModelName(largest.third.second)})."
             }
-            val temperatureSpreadDetail = describeMaxSpread({ it.temperature }, "température", " °C", 1)
+            val temperatureSpreadDetail = describeMaxSpread({ it.temperature }, "température", " °C", 1, allowNegative = true)
             val windSpreadDetail = describeMaxSpread({ it.windKmh }, "vent", " km/h", 0)
 
             fun formatRange(min: Double?, max: Double?, suffix: String, decimals: Int = 1): Pair<String, String> {
