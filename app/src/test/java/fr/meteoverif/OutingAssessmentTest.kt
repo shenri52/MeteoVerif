@@ -101,6 +101,23 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.UNFAVORABLE, windows.single().advice)
     }
 
+    @Test fun isolatedHazardSplitsOtherwiseFavourableRangesAndRemainsVisible() {
+        val first = hour(at = start)
+        val hazard = hour(
+            at = start.plusSeconds(2 * 3600L),
+            comfort = ComfortLevel.UNFAVORABLE
+        )
+        val last = hour(at = start.plusSeconds(3 * 3600L))
+        val windows = OutingAssessment.windows(
+            listOf(first, hour(at = start.plusSeconds(3600L)), hazard, last, hour(at = start.plusSeconds(4 * 3600L)))
+        )
+        assertEquals(3, windows.size)
+        assertFalse(windows[0].isIsolatedHazard)
+        assertTrue(windows[1].isIsolatedHazard)
+        assertFalse(windows[2].isIsolatedHazard)
+        assertEquals(OutingAdvice.UNFAVORABLE, windows[1].advice)
+    }
+
     @Test fun isolatedFavourableHourIsNotPresentedAsAValidOutingWindow() {
         assertTrue(OutingAssessment.windows(listOf(hour())).isEmpty())
     }
