@@ -222,6 +222,8 @@ Une seule session de test sur le téléphone HONOR, après vérification de la R
 - [ ] Le risque retient le niveau le plus élevé.
 - [ ] La vigilance officielle Météo-France reste un plancher absolu, par heure et par date.
 - [ ] Une vigilance officielle indisponible ne produit aucun risque numérique rassurant.
+- [ ] Avec une vigilance verte, si aucune donnée compatible ne couvre le vent, la température ou la pluie, le risque reste non évaluable ; une vigilance jaune/orange/rouge conserve son plancher officiel.
+- [ ] Un vent instantané sans moyenne compatible ne reçoit pas artificiellement un seuil de vent moyen ; si aucun autre signal de vent exploitable ne permet l'évaluation, le risque n'est pas présenté comme rassurant.
 - [ ] Un bon confort ne compense jamais un risque élevé.
 - [ ] En cas de doute, le confort est moins favorable et le risque plus élevé, séparément.
 
