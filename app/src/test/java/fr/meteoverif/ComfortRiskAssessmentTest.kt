@@ -52,7 +52,8 @@ class ComfortRiskAssessmentTest {
     @Test
     fun rejectsHumidexOutsideItsHeatDomainOrWithoutHumidity() {
         assertNull(ComfortRiskAssessment.humidexC(14.9, 70.0))
-        assertTrue(ComfortRiskAssessment.humidexC(15.0, 70.0) != null)
+        assertNull(ComfortRiskAssessment.humidexC(15.0, 70.0))
+        assertTrue(ComfortRiskAssessment.humidexC(15.1, 70.0) != null)
         assertNull(ComfortRiskAssessment.humidexC(30.0, 0.0))
         assertNull(ComfortRiskAssessment.humidexC(30.0, 101.0))
     }
