@@ -1,6 +1,7 @@
 package fr.meteoverif
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -21,11 +22,22 @@ class OutingAssessmentTest {
         thermalCount: Int = 5,
         thermalComfort: ComfortLevel? = ComfortLevel.FAVORABLE,
         thermalRisk: RiskLevel? = RiskLevel.VERY_LOW,
-        phenomenonRisk: RiskLevel? = null
+        phenomenonRisk: RiskLevel? = null,
+        signals: List<OutingModelSignal> = emptyList()
     ) = OutingHourInput(
         at, comfort, risk, official, rainCount, dryCount, windCount, maxWind,
-        temperatureCount, thermalCount, thermalComfort, thermalRisk, phenomenonRisk
+        temperatureCount, thermalCount, thermalComfort, thermalRisk, phenomenonRisk, signals
     )
+
+    @Test fun mapsProvidersToIndependentMeteorologicalFamilies() {
+        assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("Météo-France"))
+        assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("ARPEGE"))
+        assertEquals(WeatherModelFamily.ECMWF, OutingAssessment.familyForProvider("MET Norway"))
+        assertEquals(WeatherModelFamily.DWD, OutingAssessment.familyForProvider("DWD / ICON EU"))
+        assertEquals(WeatherModelFamily.UKMO, OutingAssessment.familyForProvider("UKMO Global"))
+        assertEquals(WeatherModelFamily.NOAA, OutingAssessment.familyForProvider("Infoclimat"))
+        assertEquals(null, OutingAssessment.familyForProvider("Source inconnue"))
+    }
 
     @Test fun favourableRequiresDryCalmMildConditionsAndVeryLowRisk() {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.FAVORABLE)))
@@ -38,7 +50,7 @@ class OutingAssessmentTest {
         )
     }
 
-    @Test fun windAboveThirtyOrRainConsensusFailureMeansUnfavourable() {
+    @Test fun windAboveThirtyOrFamilyRainConsensusFailureMeansUnfavourable() {
         assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(maxWind = 31.0)))
         assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(dryCount = 3)))
     }
@@ -83,26 +95,81 @@ class OutingAssessmentTest {
         assertEquals(start.plusSeconds(7200), crossing.single().endExclusive)
     }
 
-    @Test fun greenOfficialVigilanceDoesNotHideHigherModelRiskInExplanation() {
-        val wind = PhenomenonAssessment(null, RiskLevel.MODERATE, false)
-        val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
-        val model = ModelComfortRisk(
-            "AROME", start, ComfortLevel.FAVORABLE, RiskLevel.MODERATE,
-            wind, neutral, neutral, PhenomenonAssessment(null, null, false), false
-        )
-        val assessment = HourComfortRisk(
-            start, ComfortLevel.FAVORABLE, RiskLevel.MODERATE,
-            DepartmentVigilance.GREEN, false, listOf(model)
-        )
-        val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
-        assertTrue(text.contains("vigilance officielle est verte"))
-        assertTrue(text.contains("vent"))
+    @Test fun adjacentFavourableAndPossibleHoursAreGroupedAndLabelledByWorstHour() {
+        val favourable = hour(at = start)
+        val possible = hour(at = start.plusSeconds(3600), risk = RiskLevel.MODERATE)
+        val window = OutingAssessment.windows(listOf(favourable, possible)).single()
+        assertEquals(OutingAdvice.POSSIBLE_WITH_PRECAUTIONS, window.advice)
+        assertEquals(2, window.hours.size)
     }
 
-    @Test fun minorityRainSignalKeepsThePeriodPossibleWithPrecautions() {
+    @Test fun isolatedUnfavourableHourIsPreservedAsHazardAlert() {
+        val hazard = hour(comfort = ComfortLevel.UNFAVORABLE)
+        val windows = OutingAssessment.windows(listOf(hazard))
+        assertEquals(1, windows.size)
+        assertTrue(windows.single().isIsolatedHazard)
+        assertEquals(OutingAdvice.UNFAVORABLE, windows.single().advice)
+    }
+
+    @Test fun isolatedHazardSplitsOtherwiseFavourableRangesAndRemainsVisible() {
+        val first = hour(at = start)
+        val hazard = hour(
+            at = start.plusSeconds(2 * 3600L),
+            comfort = ComfortLevel.UNFAVORABLE
+        )
+        val last = hour(at = start.plusSeconds(3 * 3600L))
+        val windows = OutingAssessment.windows(
+            listOf(first, hour(at = start.plusSeconds(3600L)), hazard, last, hour(at = start.plusSeconds(4 * 3600L)))
+        )
+        assertEquals(3, windows.size)
+        assertFalse(windows[0].isIsolatedHazard)
+        assertTrue(windows[1].isIsolatedHazard)
+        assertFalse(windows[2].isIsolatedHazard)
+        assertEquals(OutingAdvice.UNFAVORABLE, windows[1].advice)
+    }
+
+    @Test fun isolatedFavourableHourIsNotPresentedAsAValidOutingWindow() {
+        assertTrue(OutingAssessment.windows(listOf(hour())).isEmpty())
+    }
+
+    @Test fun independentFamiliesPreventMeteoFranceDoubleVote() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 12.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 15.0, true, true),
+            OutingModelSignal(WeatherModelFamily.DWD, false, 14.0, true, true),
+            OutingModelSignal(WeatherModelFamily.UKMO, false, 16.0, true, true)
+        )
+        val assessment = hour(rainCount = 5, dryCount = 4, signals = signals)
+        // Both Météo-France products count as one wet family, not two separate votes.
+        // The other three independent families are dry, so 75% remains possible.
+        assertEquals(OutingAdvice.POSSIBLE_WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+    }
+
+    @Test fun aWetSignalInTwoIndependentFamiliesCannotBeHiddenByProviderCounts() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 12.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, true, 15.0, true, true),
+            OutingModelSignal(WeatherModelFamily.DWD, false, 14.0, true, true),
+            OutingModelSignal(WeatherModelFamily.UKMO, false, 16.0, true, true)
+        )
         assertEquals(
-            OutingAdvice.POSSIBLE_WITH_PRECAUTIONS,
-            OutingAssessment.evaluate(hour(dryCount = 4))
+            OutingAdvice.UNFAVORABLE,
+            OutingAssessment.evaluate(hour(signals = signals))
+        )
+    }
+
+    @Test fun missingRainFamilyDataDoesNotCountAsDryAndCanInvalidateCoverage() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 15.0, true, true),
+            OutingModelSignal(WeatherModelFamily.DWD, null, 14.0, true, true),
+            OutingModelSignal(WeatherModelFamily.UKMO, null, 16.0, true, true)
+        )
+        assertEquals(
+            OutingAdvice.NOT_EVALUABLE,
+            OutingAssessment.evaluate(hour(signals = signals))
         )
     }
 
@@ -126,6 +193,22 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun greenOfficialVigilanceDoesNotHideHigherModelRiskInExplanation() {
+        val wind = PhenomenonAssessment(null, RiskLevel.MODERATE, false)
+        val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
+        val model = ModelComfortRisk(
+            "AROME", start, ComfortLevel.FAVORABLE, RiskLevel.MODERATE,
+            wind, neutral, neutral, PhenomenonAssessment(null, null, false), false
+        )
+        val assessment = HourComfortRisk(
+            start, ComfortLevel.FAVORABLE, RiskLevel.MODERATE,
+            DepartmentVigilance.GREEN, false, listOf(model)
+        )
+        val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
+        assertTrue(text.contains("vigilance officielle est verte"))
+        assertTrue(text.contains("vent"))
+    }
+
     @Test fun yellowOfficialVigilanceIsExplainedAsTheMinimumRiskLevel() {
         val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
         val model = ModelComfortRisk(
@@ -141,21 +224,23 @@ class OutingAssessmentTest {
         assertTrue(text.contains("plancher") || text.contains("minimum"))
     }
 
-    @Test fun comfortExplanationNamesTheThermalDriverWhenItDeterminesTheLevel() {
+    @Test fun comfortExplanationNamesTheThermalDriverAndItsEvidence() {
         val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
         val heat = PhenomenonAssessment(
-            ComfortLevel.UNFAVORABLE, RiskLevel.HIGH, false, listOf("Humidex calculé : 42.0.")
+            ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE, false,
+            listOf("Température réelle : 32.0 °C ; humidité : 70 % ; Humidex calculé : 39.0.")
         )
         val model = ModelComfortRisk(
-            "AROME", start, ComfortLevel.UNFAVORABLE, RiskLevel.HIGH,
+            "AROME", start, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE,
             neutral, heat, neutral, PhenomenonAssessment(null, null, false), false
         )
         val assessment = HourComfortRisk(
-            start, ComfortLevel.UNFAVORABLE, RiskLevel.HIGH,
+            start, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE,
             DepartmentVigilance.GREEN, false, listOf(model)
         )
         val text = ComfortRiskNarratives.comfort(listOf(assessment), ComfortLevel.UNFAVORABLE)
         assertTrue(text.contains("chaleur et l'humidité"))
+        assertTrue(text.contains("Humidex calculé : 39.0"))
     }
 
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {

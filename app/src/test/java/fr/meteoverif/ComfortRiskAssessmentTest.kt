@@ -51,7 +51,9 @@ class ComfortRiskAssessmentTest {
 
     @Test
     fun rejectsHumidexOutsideItsHeatDomainOrWithoutHumidity() {
-        assertNull(ComfortRiskAssessment.humidexC(19.9, 70.0))
+        assertNull(ComfortRiskAssessment.humidexC(14.9, 70.0))
+        assertNull(ComfortRiskAssessment.humidexC(15.0, 70.0))
+        assertTrue(ComfortRiskAssessment.humidexC(15.1, 70.0) != null)
         assertNull(ComfortRiskAssessment.humidexC(30.0, 0.0))
         assertNull(ComfortRiskAssessment.humidexC(30.0, 101.0))
     }
@@ -103,12 +105,61 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun explainsWhichWindDefinitionsAreCompatibleWithMeanWindThresholds() {
+        val incompatible = ComfortRiskAssessment.assessModel(
+            input(
+                provider = "AROME",
+                windKmh = 40.0,
+                windDefinition = WindMeanDefinition.INSTANTANEOUS_AT_10M
+            )
+        )
+        assertTrue(incompatible.wind.notes.any { it.contains("Vent instantané de AROME") })
+        assertNull(incompatible.wind.comfort)
+
+        val compatible = ComfortRiskAssessment.assessModel(
+            input(provider = "MET Norway", windKmh = 20.0)
+        )
+        assertTrue(compatible.wind.notes.any { it.contains("moyenne sur 10 minutes") })
+    }
+
+    @Test
+    fun gustEvidenceKeepsItsProviderSpecificTimeDefinition() {
+        val openMeteo = ComfortRiskAssessment.assessModel(
+            input(
+                provider = "AROME",
+                windDefinition = WindMeanDefinition.INSTANTANEOUS_AT_10M,
+                gustKmh = 95.0,
+                gustDefinition = GustDefinition.PREVIOUS_HOUR_MAX_UNKNOWN_DURATION
+            )
+        )
+        assertTrue(openMeteo.wind.notes.any { it.contains("heure précédente") && it.contains("95.0 km/h") })
+        assertTrue(openMeteo.wind.notes.any { it.contains("durée de pointe non précisée") })
+    }
+
+    @Test
     fun classifiesHeatUsingHumidexAndNotAnAverageAcrossProviders() {
         val assessment = ComfortRiskAssessment.assessModel(
             input(temperatureC = 30.0, humidityPercent = 70.0)
         )
-        assertEquals(ComfortLevel.UNFAVORABLE, assessment.temperature.comfort)
+        assertEquals(ComfortLevel.DISCOURAGED, assessment.temperature.comfort)
         assertEquals(RiskLevel.HIGH, assessment.temperature.risk)
+    }
+
+    @Test
+    fun humidexStartsInTheMeteoFranceIndicatedRangeAndSeparatesComfortFromRisk() {
+        val humidityForLowHumidex = humidityForHumidex(18.0, 19.0)
+        val veryFavourable = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 18.0, humidityPercent = humidityForLowHumidex)
+        )
+        assertEquals(ComfortLevel.VERY_FAVORABLE, veryFavourable.temperature.comfort)
+        assertEquals(RiskLevel.VERY_LOW, veryFavourable.temperature.risk)
+
+        val humidityForModerateHumidex = humidityForHumidex(20.0, 25.0)
+        val favourable = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 20.0, humidityPercent = humidityForModerateHumidex)
+        )
+        assertEquals(ComfortLevel.FAVORABLE, favourable.temperature.comfort)
+        assertEquals(RiskLevel.VERY_LOW, favourable.temperature.risk)
     }
 
     @Test
@@ -212,6 +263,25 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun greenVigilanceDoesNotHideMissingCompatibleWindCoverage() {
+        val instantaneousOnly = input(
+            provider = "DWD / ICON EU",
+            windDefinition = WindMeanDefinition.INSTANTANEOUS_AT_10M,
+            gustDefinition = GustDefinition.PREVIOUS_HOUR_MAX_UNKNOWN_DURATION
+        )
+        val green = ComfortRiskAssessment.assessHour(
+            t0, listOf(instantaneousOnly), DepartmentVigilance.GREEN
+        )
+        assertNull(green.risk)
+        assertTrue(green.incomplete)
+
+        val yellow = ComfortRiskAssessment.assessHour(
+            t0, listOf(instantaneousOnly), DepartmentVigilance.YELLOW
+        )
+        assertEquals(RiskLevel.MODERATE, yellow.risk)
+    }
+
+    @Test
     fun summarizesOnlyTwoOrMoreConsecutiveHoursAndKeepsTheWorstRisk() {
         val first = ComfortRiskAssessment.assessHour(t0, listOf(input()), DepartmentVigilance.GREEN)
         val second = ComfortRiskAssessment.assessHour(
@@ -310,7 +380,7 @@ class ComfortRiskAssessmentTest {
         val marked = ComfortRiskAssessment.markPersistentRain(listOf(first, second))
         val firstHour = ComfortRiskAssessment.assessHour(t0, marked, DepartmentVigilance.GREEN)
         assertEquals(RiskLevel.MODERATE, firstHour.models.single().rain.risk)
-        assertEquals(ComfortLevel.DISCOURAGED, firstHour.models.single().rain.comfort)
+        assertEquals(ComfortLevel.UNFAVORABLE, firstHour.models.single().rain.comfort)
     }
 
     @Test
@@ -399,12 +469,16 @@ class ComfortRiskAssessmentTest {
 
     @Test
     fun appliesExactHumidexComfortAndRiskBoundaries() {
+        val lowHumidex = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 18.0, humidityPercent = humidityForHumidex(18.0, 19.9))
+        )
+        assertEquals(ComfortLevel.VERY_FAVORABLE, lowHumidex.temperature.comfort)
         val cases = listOf(
-            Triple(29.9, ComfortLevel.VERY_FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(30.1, ComfortLevel.FAVORABLE, RiskLevel.MODERATE),
-            Triple(39.9, ComfortLevel.FAVORABLE, RiskLevel.MODERATE),
-            Triple(40.1, ComfortLevel.UNFAVORABLE, RiskLevel.HIGH),
-            Triple(45.9, ComfortLevel.UNFAVORABLE, RiskLevel.HIGH),
+            Triple(29.9, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
+            Triple(30.1, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
+            Triple(39.9, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
+            Triple(40.1, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
+            Triple(45.9, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
             Triple(46.1, ComfortLevel.DISCOURAGED, RiskLevel.VERY_HIGH)
         )
         cases.forEach { (targetHumidex, expectedComfort, expectedRisk) ->
