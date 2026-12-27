@@ -735,6 +735,8 @@ class MainActivity : Activity() {
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
+        // Infoclimat/GFS exposes 3-hour precipitation accumulations, not an
+        // hourly rain vote; its real interval remains assessed by the shared engine.
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
         val availableFamilies = hourlySources.mapNotNull { OutingAssessment.familyForProvider(it.first) }.distinct()
         if (availableFamilies.size < 3) {
