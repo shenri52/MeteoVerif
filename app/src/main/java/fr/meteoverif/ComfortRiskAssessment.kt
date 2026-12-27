@@ -372,7 +372,7 @@ internal object ComfortRiskAssessment {
 
         if (temperature > 0.0 && temperature <= 15.0) {
             val notes = mutableListOf(
-                "Température réelle : %.1f °C. Aucun indice de chaleur n'est déclenché sous 15 °C.".format(
+                "Température réelle : %.1f °C. Aucun indice de chaleur n'est déclenché à 15 °C ou moins.".format(
                     java.util.Locale.ROOT, temperature
                 )
             )
