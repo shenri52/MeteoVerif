@@ -342,9 +342,21 @@ internal object ComfortRiskAssessment {
             null
         }
 
-        if (gust == null) notes += "Rafales indisponibles."
-        else if (input.gustDefinition == GustDefinition.UNKNOWN) notes += "Définition des rafales inconnue."
-        else if (gust < WIND_GUST_DANGER_KMH) notes += "Seuils intermédiaires de rafales non définis."
+        if (gust == null) {
+            notes += "Rafales indisponibles."
+        } else {
+            notes += when (input.gustDefinition) {
+                GustDefinition.THREE_SECOND_MAX_AT_10M ->
+                    "Rafale maximale sur 3 secondes : %.1f km/h.".format(java.util.Locale.ROOT, gust)
+                GustDefinition.PREVIOUS_HOUR_MAX_UNKNOWN_DURATION ->
+                    "Rafale maximale sur l'heure précédente : %.1f km/h ; durée de pointe non précisée.".format(
+                        java.util.Locale.ROOT, gust
+                    )
+                GustDefinition.UNKNOWN ->
+                    "Rafale signalée : %.1f km/h ; définition inconnue.".format(java.util.Locale.ROOT, gust)
+            }
+            if (gust < WIND_GUST_DANGER_KMH) notes += " Seuils intermédiaires de rafales non définis."
+        }
 
         return PhenomenonAssessment(
             comfort = comfort,
