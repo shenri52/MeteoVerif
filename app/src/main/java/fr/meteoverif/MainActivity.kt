@@ -2034,7 +2034,9 @@ class MainActivity : Activity() {
                     // Le cumul en mm est une donnée distincte du signal de pluie :
                     // ne pas le masquer lorsque rainExpected est faux.
                     val centerX = (left + right) / 2f
-                    if (rainExpected) {
+                    // Une case sans température est affichée avec un tiret :
+                    // elle ne doit jamais recevoir de goutte ni de quantité.
+                    if (temperature != null && rainExpected) {
                         paint.color = Color.rgb(15, 105, 220)
                         val radius = dp(4).toFloat()
                         paint.textSize = dp(7).toFloat()
@@ -2050,7 +2052,7 @@ class MainActivity : Activity() {
                         }
                         canvas.drawPath(drop, paint)
                     }
-                    amountText?.let { text ->
+                    if (temperature != null) amountText?.let { text ->
                         paint.color = ink
                         paint.textAlign = Paint.Align.CENTER
                         paint.textSize = dp(7).toFloat()
