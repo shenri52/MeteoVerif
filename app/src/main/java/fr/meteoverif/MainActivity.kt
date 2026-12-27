@@ -828,7 +828,7 @@ class MainActivity : Activity() {
                     .thenByDescending { it.endExclusive.epochSecond - it.start.epochSecond }
                     .thenBy { it.start }
             )
-            .take(5)
+            
 
         if (windows.isEmpty()) {
             val empty = card()
