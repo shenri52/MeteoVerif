@@ -284,8 +284,10 @@ Les règles ci-dessous sont traitées comme un ensemble : une modification de co
 - Le seuil de 30 km/h de l'Avis de sortie reste un repère de confort opérationnel, pas un seuil de danger officiel. Le maximum brut n'est pas moyenné pour masquer un modèle défavorable.
 
 ### Confort thermique
-- L'Humidex est calculé au-dessus de 15 °C si température et humidité sont valides ; cette borne suit l'information Météo-France sur l'affichage de l'indice. Les catégories de risque Humidex restent distinctes des niveaux de confort.
-- Entre 0 et 15 °C, la contribution thermique reste Favorable en l'absence d'indice adapté ; sous ou à 0 °C, le Windchill est calculé uniquement avec un vent moyen compatible et dans le domaine de validité de la formule.
+- L'Humidex est calculé strictement au-dessus de 15 °C si température et humidité sont valides ; cette borne suit l'indication de Météo-France. Les niveaux de risque Humidex suivent les plages documentées par Environnement et Changement climatique Canada : moins de 30, 30–39, 40–45 et 46 et plus.
+- Pour le confort MeteoVerif, un Humidex inférieur à 20 permet le niveau Très favorable ; 20–29 correspond à Favorable, 30–39 à Peu favorable et 40 et plus à Déconseillé. La catégorie Très favorable sous 20 est une graduation interne de confort, et non une catégorie officielle canadienne.
+- Météo-France indique que son Windchill est affiché sous 10 °C. La formule canadienne utilisée par MeteoVerif pour calculer le Windchill et ses catégories de risque est toutefois documentée pour une température de l'air inférieure ou égale à 0 °C ; l'application ne l'extrapole donc pas au-dessus de 0 °C. Sous ou à 0 °C, le calcul exige un vent moyen compatible.
+- Entre 0 et 15 °C, la contribution thermique reste Favorable en l'absence d'un indice calculable. La température ressentie fournie par chaque modèle est affichée comme information complémentaire, mais n'est pas reclassée automatiquement : les fournisseurs n'exposent pas tous une définition identique de cet indice et il peut déjà intégrer le vent ou l'humidité.
 - La température réelle, l'Humidex/Windchill calculé et la température ressentie fournie par le modèle restent distingués dans les explications. Les indices ne sont pas additionnés, afin d'éviter le double comptage du vent et de l'humidité.
 - La durée d'exposition est prise en compte dans les plages par conservation de l'heure la moins favorable ; aucun seuil médical individuel n'est prétendu.
 
