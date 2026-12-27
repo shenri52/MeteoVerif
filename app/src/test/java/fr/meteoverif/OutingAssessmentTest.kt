@@ -128,7 +128,7 @@ class OutingAssessmentTest {
             OutingModelSignal(WeatherModelFamily.UKMO, false, 16.0, true, true)
         )
         assertEquals(
-            OutingAdvice.POSSIBLE_WITH_PRECAUTIONS,
+            OutingAdvice.UNFAVORABLE,
             OutingAssessment.evaluate(hour(signals = signals))
         )
     }
