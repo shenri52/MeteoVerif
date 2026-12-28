@@ -79,7 +79,7 @@ Ces limites reprennent des plages de la force Beaufort à titre de repères de g
 | 3 | 62 à 88 km/h |
 | 4 | 89 km/h et plus |
 
-Une rafale prévue d'environ 100 km/h ou plus dans l'intérieur des terres constitue un signal de danger fort et peut relever le risque au niveau 4. Ce repère doit être contextualisé selon la région. Les rafales inférieures restent conservées comme signal séparé ; aucune moyenne horaire ne doit effacer leur maximum. Les seuils intermédiaires propres aux rafales ne sont pas fixés tant que leur définition n'est pas homogène entre fournisseurs.
+Une rafale prévue d'environ 100 km/h ou plus dans l'intérieur des terres constitue un signal de danger fort pour l'Avis de sortie. Ce repère doit être contextualisé selon la région. Les rafales inférieures restent conservées comme signal séparé ; aucune moyenne horaire ne doit effacer leur maximum. Les seuils intermédiaires propres aux rafales ne sont pas fixés tant que leur définition n'est pas homogène entre fournisseurs.
 
 Conserver la valeur, l'unité, l'heure, la source et la sémantique documentée de chaque variable. Une absence de rafales chez un fournisseur ne signifie pas rafales nulles. Ne pas inventer une correction littorale, montagnarde ou régionale sans donnée géographique fiable et règle documentée. Le niveau officiel Météo-France reste le plancher.
 
@@ -132,8 +132,8 @@ Ces catégories concernent le risque d'exposition au froid, notamment pour la pe
 - Pour les sources sans vent moyen compatible, ne pas inventer de Windchill numérique. La température apparente Open-Meteo reste un signal de contrôle, mais ses seuils ne sont pas ceux du Windchill ; si elle diverge fortement des autres indicateurs, signaler l'incertitude sans la convertir arbitrairement en niveau.
 - Évaluer séparément chaleur et froid ; retenir le signal thermique le plus défavorable pour le niveau de confort.
 - Les sources Open-Meteo fournissent aussi une température apparente, mais cet indice n'est pas interchangeable avec Humidex ou Windchill. Le conserver comme information de contrôle, sans lui appliquer directement les seuils de ces deux indices ni additionner leurs effets.
-- MET Norway et Infoclimat ne fournissent pas actuellement de température apparente dans l'intégration. L'absence de cette variable ne vaut pas absence de risque ; les indices calculables à partir des autres variables disponibles restent évalués.
-- La vigilance canicule et grand froid est départementale et prend en compte la durée, le climat local et les conséquences sanitaires. La vigilance officielle reste le plancher obligatoire.
+- MET Norway et Infoclimat ne fournissent pas actuellement de température apparente dans l'intégration. L'absence de cette variable est signalée comme une limite de l'évaluation du confort ; les autres indices compatibles restent évalués.
+- La vigilance canicule et grand froid est départementale et prend en compte la durée, le climat local et les conséquences sanitaires. Elle détermine directement le risque affiché.
 
 Sources température :
 - Météo-France, « Qu'est-ce que la température ressentie ? » : https://meteofrance.com/meteo-a-z/quest-ce-que-la-temperature-ressentie
@@ -236,7 +236,7 @@ Ces données doivent être vérifiées à chaque échéance et par variable. L'a
 
 ## Explications automatiques et Avis de sortie
 
-Les explications affichées sous les cartes Confort et Risque sont générées à partir des facteurs qui atteignent effectivement le niveau retenu sur la période. Les catégories examinées séparément sont le vent, la température ressentie, les précipitations et les phénomènes explicitement signalés. Une explication ne doit pas attribuer un niveau à un facteur qui n'a pas contribué au calcul. Lorsque des données sont incomplètes, le texte doit le signaler.
+Les explications de confort sont générées à partir des facteurs qui atteignent effectivement le niveau retenu sur la période : vent, température ressentie, précipitations et phénomènes explicitement signalés. Une explication ne doit pas attribuer un niveau à un facteur qui n'a pas contribué au classement. Lorsque des données sont incomplètes, le texte doit le signaler. L'explication du risque décrit uniquement la vigilance officielle Météo-France.
 
 Le niveau de risque affiché est directement celui de la vigilance officielle Météo-France pour le département et la date concernés. Aucun niveau de risque météorologique indépendant n'est calculé à partir des modèles. Si la vigilance officielle est indisponible ou impossible à associer à une date, le risque reste non évaluable ; il n'est jamais supposé vert.
 
@@ -269,7 +269,7 @@ Les règles ci-dessous sont traitées comme un ensemble : une modification de co
 ### Confort thermique
 - L'Humidex est calculé strictement au-dessus de 15 °C si température et humidité sont valides. Il sert au classement du confort, pas à un score de risque : le risque affiché provient exclusivement de la vigilance officielle.
 - Pour le confort MeteoVerif : Humidex inférieur à 20 = Très favorable ; de 20 à moins de 35 = Favorable ; de 35 à moins de 40 = Peu favorable ; 40 et plus = Déconseillé. Ces seuils décrivent le confort et ne modifient jamais la vigilance officielle.
-- Météo-France indique que son Windchill est affiché sous 10 °C. La formule canadienne utilisée par MeteoVerif pour calculer le Windchill et ses catégories de risque est toutefois documentée pour une température de l'air inférieure ou égale à 0 °C ; l'application ne l'extrapole donc pas au-dessus de 0 °C. Sous ou à 0 °C, le calcul exige un vent moyen compatible.
+- Météo-France indique que son Windchill est affiché sous 10 °C. La formule canadienne utilisée par MeteoVerif pour calculer le Windchill est toutefois documentée pour une température de l'air inférieure ou égale à 0 °C ; l'application ne l'extrapole donc pas au-dessus de 0 °C. Sous ou à 0 °C, le calcul exige un vent moyen compatible.
 - Entre 0 et 15 °C, la contribution thermique reste Favorable en l'absence d'un indice calculable. La température ressentie fournie par chaque modèle est affichée comme information complémentaire, mais n'est pas reclassée automatiquement : les fournisseurs n'exposent pas tous une définition identique de cet indice et il peut déjà intégrer le vent ou l'humidité.
 - La température réelle, l'Humidex/Windchill calculé et la température ressentie fournie par le modèle restent distingués dans les explications. Les indices ne sont pas additionnés, afin d'éviter le double comptage du vent et de l'humidité.
 - La durée d'exposition est prise en compte dans les plages par conservation de l'heure la moins favorable ; aucun seuil médical individuel n'est prétendu.
@@ -299,7 +299,7 @@ Sources complémentaires pour ces décisions :
 Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusionnée. L'intégration à l'application, le mapping des sources, les bulletins officiels d'aujourd'hui et de demain et les cartes de créneaux sont intégrés par la PR #122, également fusionnée. Les tests, la CI, l'audit des dépendances et le scan de secrets de la PR #122 ont réussi. Avant la Release, il reste à vérifier le comportement sur des situations météo représentatives et l'affichage final sur le téléphone HONOR.
 
 - Les seuils de confort du vent et de pluie sont des repères de gêne générale ; leur effet exact sur le confort global doit être vérifié sur des cas représentatifs.
-- Les seuils de risque du vent moyen s'appuient sur Beaufort ; le niveau 4 des rafales s'appuie sur le repère Météo-France d'environ 100 km/h dans l'intérieur des terres. Les seuils intermédiaires de rafales ne sont pas universalisés.
+- Les repères Beaufort du vent moyen et les rafales servent à décrire le confort et les signaux utiles à l'Avis de sortie. Ils ne produisent aucun score de risque ; le niveau de risque reste celui de la vigilance officielle.
 - Les catégories Humidex et Windchill sont des références canadiennes de confort/exposition, pas des seuils français. Leur domaine d'application et la qualité des données d'entrée doivent être respectés.
 - Les seuils de pluie sont des catégories d'intensité, pas une prévision hydrologique ; le niveau 4 ne signifie pas automatiquement une inondation.
 - Conserver les vérifications des limites de chaque fournisseur, de la cohérence des unités, de la durée de validité et des intervalles réels dans les tests et lors de toute évolution des API.
@@ -310,7 +310,7 @@ Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusio
 - Tests unitaires de chaque seuil, borne et transition de niveau, y compris les valeurs exactement égales aux limites.
 - Tests avec un modèle très défavorable et tous les autres favorables : le signal dangereux ne doit pas disparaître.
 - Tests avec données manquantes : aucune valeur manquante ne devient « zéro » ou « aucun danger ».
-- Tests des quatre niveaux officiels, y compris égalité exacte et relèvement d'un niveau calculé inférieur.
+- Tests des quatre niveaux officiels et de leur correspondance exacte avec les niveaux de risque affichés.
 - Tests de changement de date locale et de créneau traversant minuit, avec vigilances différentes aujourd'hui et demain.
 - Tests de vigilance absente, périmée, mal formée ou impossible à associer au département : aucun niveau numérique ne doit être affiché.
 - Tests de vent moyen et de rafales séparés, y compris une rafale brève et une divergence de sémantique entre fournisseurs.
@@ -318,4 +318,4 @@ Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusio
 - Tests de pluie sur une heure, trois heures, six heures et douze heures ; aucune ventilation artificielle d'un cumul de période.
 - Tests de probabilité indépendante du cumul, et de pluie intense brève.
 - Vérifier que le confort et le risque restent indépendants.
-- Conserver les évaluations Confort et Risque indépendantes ; l'Avis de sortie ne doit jamais les moyenner ni abaisser le plancher officiel.
+- Conserver le confort indépendant de la vigilance officielle ; l'Avis de sortie ne doit jamais modifier le niveau de risque officiel.
