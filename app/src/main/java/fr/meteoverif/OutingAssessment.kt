@@ -363,6 +363,7 @@ internal object OutingAssessment {
             weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank || cumulativeRainTriggered
 
         if (weatherFactorsContributed) {
+            val comfortEvidence = weatherOnlyHours.flatMap { it.comfortEvidence }.distinct()
             val rainSignals = weatherOnlyHours.flatMap { it.modelSignals }
                 .filter(::isSignificantRain)
             val wetFamilies = rainSignals.map { it.family }.distinct().size
@@ -414,7 +415,6 @@ internal object OutingAssessment {
                 lines += "Rafales très fortes prévues : %.0f km/h.".format(Locale.FRANCE, peakGust)
             }
 
-            val comfortEvidence = weatherOnlyHours.flatMap { it.comfortEvidence }.distinct()
             val thermalWorst = weatherOnlyHours.mapNotNull { it.thermalComfort }
                 .maxByOrNull { it.rank }
             val thermalEvidence = consolidateEvidence(
