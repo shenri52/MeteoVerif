@@ -2307,11 +2307,11 @@ class MainActivity : Activity() {
             }
         }
 
-        // A recent cached position avoids a needless wait when Android already knows the location.
+        // Reuse only a very recent cached fix, preferring the best reported accuracy.
         val recentLocation = providers.asSequence()
             .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-            .filter { System.currentTimeMillis() - it.time in 0..10 * 60 * 1000L }
-            .maxByOrNull { it.time }
+            .filter { System.currentTimeMillis() - it.time in 0..2 * 60 * 1000L }
+            .minByOrNull { it.accuracy }
         if (recentLocation != null) {
             finishWith(recentLocation)
             return
