@@ -169,7 +169,7 @@ Les valeurs de 50 mm/h et 100 mm en une heure correspondent à des épisodes tr�
 
 **Proposition de classement MeteoVerif pour la pluie :**
 
-- Confort : niveau 1 sans pluie notable ; niveau 2 pour une pluie faible ; niveau 3 pour une pluie modérée ; niveau 4 pour une pluie forte. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts indiquent chacun au moins 0,1 mm et couvrent ensemble au moins deux heures ; un seul cumul sur trois heures ne prouve pas une pluie continue.
+- Confort : niveau 1 sans pluie notable ; niveau 2 pour une pluie faible ; niveau 3 pour une pluie modérée ; niveau 4 pour une pluie forte. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts couvrent ensemble au moins deux heures et dépassent 1 mm de cumul total ; un seul cumul sur trois heures ne prouve pas une pluie continue.
 - Aucun niveau de risque n'est calculé à partir de l'intensité de pluie. Ces valeurs servent uniquement à décrire l'intensité et à évaluer le confort de sortie. Le risque affiché reste celui de la vigilance officielle.
 - Une pluie faible persistante dégrade le confort d'un niveau. Intensité, cumul réel et durée restent trois informations distinctes. La persistance n'est pas assimilée à un risque d'inondation et ne modifie jamais la vigilance officielle.
 - Ne jamais traduire directement ces seuils en « risque d'inondation ». Seule la vigilance officielle fournit le contexte territorial et hydrologique dont MeteoVerif ne dispose pas.
