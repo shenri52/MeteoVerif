@@ -231,7 +231,7 @@ internal object OutingAssessment {
             reasons += "risque de pluie"
         }
         if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
-            reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind)
+            reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind ?: 0.0)
         }
         if ((thermalWorst?.rank ?: 0) >= 3) reasons += "chaleur ou froid gênant"
         if ((riskWorst?.rank ?: 0) >= 3) reasons += "risque météo élevé"
