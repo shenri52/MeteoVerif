@@ -57,7 +57,6 @@ internal data class OutingWindow(
 
 internal object OutingAssessment {
     private const val HOUR_SECONDS = 3600L
-    private const val DRY_FAMILY_RATIO_REQUIRED = 0.75
     private const val OUTING_WIND_COMFORT_LIMIT_KMH = 28.0
 
     fun familyForProvider(provider: String): WeatherModelFamily? = when {
@@ -108,6 +107,9 @@ internal object OutingAssessment {
 
     fun evaluate(hour: OutingHourInput): OutingAdvice {
         val vigilance = hour.officialVigilance ?: return OutingAdvice.NOT_EVALUABLE
+        if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
+            return OutingAdvice.AVOID
+        }
         if (hour.comfort == null) return OutingAdvice.NOT_EVALUABLE
 
         val rainVotes = rainFamilyVotes(hour)
@@ -123,12 +125,6 @@ internal object OutingAssessment {
             windFamilies < 2 || temperatureFamilies < 2 ||
             windMaximum == null || !windMaximum.isFinite() || windMaximum < 0.0
         ) return OutingAdvice.NOT_EVALUABLE
-
-        // Official vigilance is the sole risk level. Yellow adds precautions;
-        // orange/red means avoid. Forecast models never create a second risk score.
-        if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
-            return OutingAdvice.AVOID
-        }
 
         val thermalComfortRank = hour.thermalComfort?.rank ?: return OutingAdvice.NOT_EVALUABLE
         if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
@@ -233,7 +229,7 @@ internal object OutingAssessment {
 
         if (vigilance == DepartmentVigilance.YELLOW) reasons += "vigilance jaune"
         if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
-            reasons += "vigilance \${vigilance.label.lowercase(Locale.FRENCH)}"
+            reasons += "vigilance ${vigilance.label.lowercase(Locale.FRENCH)}"
         }
         if (wetFamilies > 0) reasons += "pluie probable"
         if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
