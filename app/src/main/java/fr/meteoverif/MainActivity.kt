@@ -103,14 +103,18 @@ class MainActivity : Activity() {
                         failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
                     } else {
                         verifiedFile.parentFile?.mkdirs()
-                        val copied = contentResolver.openInputStream(uri)?.use { input ->
+                        val copyResult = contentResolver.openInputStream(uri)?.use { input ->
                             verifiedFile.outputStream().use { output ->
-                                BoundedIo.copy(input, output, 150L * 1024L * 1024L)
+                                BoundedIo.copyAndSha256(input, output, 150L * 1024L * 1024L)
                             }
-                        } ?: 0L
-                        if (copied <= 0L) {
+                        }
+                        if (copyResult == null || copyResult.first <= 0L) {
                             failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
-                        } else if (!verifyDownloadedUpdate(verifiedFile, prefs.getString("update_expected_sha256", null))) {
+                        } else if (!verifyDownloadedUpdate(
+                                verifiedFile,
+                                prefs.getString("update_expected_sha256", null),
+                                copyResult.second
+                            )) {
                             failureMessage = "Mise à jour refusée : empreinte ou signature Android non reconnue."
                         } else {
                             verifiedUri = androidx.core.content.FileProvider.getUriForFile(
@@ -1155,9 +1159,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun verifyDownloadedUpdate(apkFile: java.io.File, expectedSha256: String?): Boolean {
+    private fun verifyDownloadedUpdate(
+        apkFile: java.io.File,
+        expectedSha256: String?,
+        precomputedSha256: String? = null
+    ): Boolean {
         if (!UpdateSecurity.isValidSha256(expectedSha256)) return false
-        val fileDigest = UpdateSecurity.sha256File(apkFile) ?: return false
+        val fileDigest = precomputedSha256 ?: UpdateSecurity.sha256File(apkFile) ?: return false
         if (!UpdateSecurity.matchesSha256(fileDigest, expectedSha256)) return false
 
         val signatureFlags = if (Build.VERSION.SDK_INT >= 28) {
@@ -2332,33 +2340,67 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun resolveLocationTimezone(latitude: Double, longitude: Double, countryCode: String?): String {
+        if (countryCode == "FR") return java.time.ZoneId.systemDefault().id
+        val connection = runCatching {
+            val coordinates = String.format(Locale.US, "%.6f,%.6f", latitude, longitude)
+            (java.net.URL(
+                "https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m&timezone=auto"
+            ).openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("Accept", "application/json")
+            }
+        }.getOrNull() ?: return java.time.ZoneId.systemDefault().id
+        return try {
+            if (connection.responseCode !in 200..299) return java.time.ZoneId.systemDefault().id
+            val body = BoundedIo.readText(connection.inputStream, 256L * 1024L)
+            val zone = org.json.JSONObject(body).optString("timezone").takeIf { it.isNotBlank() }
+            zone?.let { runCatching { java.time.ZoneId.of(it).id }.getOrNull() }
+                ?: java.time.ZoneId.systemDefault().id
+        } catch (_: Exception) {
+            java.time.ZoneId.systemDefault().id
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun saveCurrentLocation(location:Location) {
         weatherStatus.text = "Recherche du nom de la commune…"
         worker.execute {
-            val cityName = try {
+            val locationInfo = try {
                 @Suppress("DEPRECATION")
                 val addresses = Geocoder(this, Locale.FRANCE).getFromLocation(location.latitude, location.longitude, 1)
                 val address = addresses?.firstOrNull()
-                listOfNotNull(
+                val countryCode = address?.countryCode?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
+                val countryName = address?.countryName?.trim()?.takeIf { it.isNotBlank() }
+                    ?: countryCode ?: "Pays inconnu"
+                val cityName = listOfNotNull(
                     (address?.locality ?: address?.subLocality ?: address?.subAdminArea)?.takeIf { it.isNotBlank() },
                     address?.subAdminArea?.takeIf { it.isNotBlank() && it != address?.locality },
                     address?.adminArea?.takeIf { it.isNotBlank() },
-                    address?.countryName?.takeIf { it.isNotBlank() }
+                    countryName.takeIf { it != "Pays inconnu" }
                 ).distinct().joinToString(", ").ifBlank { "Position actuelle" }
-            } catch (_: Exception) { "Position actuelle" }
+                Triple(cityName, countryName, countryCode)
+            } catch (_: Exception) {
+                Triple("Position actuelle", "Pays inconnu", null)
+            }
+            val timezone = resolveLocationTimezone(location.latitude, location.longitude, locationInfo.third)
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
                 getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
-                    .putString("city", cityName)
+                    .putString("city", locationInfo.first)
                     .putString("latitude", location.latitude.toString())
                     .putString("longitude", location.longitude.toString())
-                    .putString("timezone", java.time.ZoneId.systemDefault().id)
-                    .putString("country", "France")
+                    .putString("timezone", timezone)
+                    .putString("country", locationInfo.second)
+                    .putString("country_code", locationInfo.third)
                     .remove("vigilance_department_code")
                     .remove("vigilance_department_page_slug")
                     .apply()
-                selectedCity.text = cityName
-                cityInput.setText(cityName.substringBefore(","))
+                selectedCity.text = locationInfo.first
+                cityInput.setText(locationInfo.first.substringBefore(","))
                 searchVisible = false
                 searchPanel.visibility = View.GONE
                 if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
