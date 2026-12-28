@@ -27,8 +27,7 @@ internal data class OutingModelSignal(
     val thermalAvailable: Boolean,
     val rainIntensityMmPerHour: Double? = null,
     val rainAmountMm: Double? = null,
-    val gustKmh: Double? = null,
-    val comfortNotes: List<String> = emptyList()
+    val gustKmh: Double? = null
 )
 
 internal data class OutingHourInput(
@@ -44,7 +43,11 @@ internal data class OutingHourInput(
     val thermalComfort: ComfortLevel?,
     val dangerousPhenomenon: Boolean = false,
     val modelSignals: List<OutingModelSignal> = emptyList(),
-    val isDaylight: Boolean = true
+    val isDaylight: Boolean = true,
+    // Evidence from every model that actually worsened the shared comfort assessment.
+    // Kept separate from modelSignals so excluded sources (e.g. 3-hour rain totals)
+    // can explain comfort without gaining an hourly family vote.
+    val comfortEvidence: List<String> = emptyList()
 )
 
 internal data class OutingWindow(
@@ -336,40 +339,26 @@ internal object OutingAssessment {
                 lines += "Rafales très fortes prévues : %.0f km/h.".format(Locale.FRANCE, peakGust)
             }
 
+            val comfortEvidence = weatherOnlyHours.flatMap { it.comfortEvidence }.distinct()
             val thermalWorst = weatherOnlyHours.mapNotNull { it.thermalComfort }
                 .maxByOrNull { it.rank }
-            if (thermalWorst != null && thermalWorst.rank >= ComfortLevel.UNFAVORABLE.rank) {
-                val thermalEvidence = weatherOnlyHours.flatMap { it.modelSignals }
-                    .flatMap { it.comfortNotes }
-                    .filter { note ->
-                        note.contains("Humidex", ignoreCase = true) ||
-                            note.contains("humidité", ignoreCase = true) ||
-                            note.contains("Windchill", ignoreCase = true) ||
-                            note.contains("refroidissement éolien", ignoreCase = true) ||
-                            note.contains("Température réelle", ignoreCase = true)
-                    }.distinct()
-                if (thermalEvidence.isNotEmpty()) {
-                    lines += "Chaleur, humidité ou froid ressenti : ${thermalEvidence.joinToString(" ")}"
-                } else {
-                    lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
-                }
+            val thermalEvidence = comfortEvidence.filter { it.startsWith("Thermique —") }
+            if (thermalEvidence.isNotEmpty()) {
+                lines += "Chaleur, humidité ou froid ressenti : ${thermalEvidence.joinToString(" ")}"
+            } else if (thermalWorst != null &&
+                thermalWorst.rank >= ComfortLevel.UNFAVORABLE.rank
+            ) {
+                lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
             }
 
-            val otherContributingNotes = weatherOnlyHours.flatMap { it.modelSignals }
-                .flatMap { it.comfortNotes }
-                .filterNot { note ->
-                    note.contains("Humidex", ignoreCase = true) ||
-                        note.contains("humidité", ignoreCase = true) ||
-                        note.contains("Windchill", ignoreCase = true) ||
-                        note.contains("refroidissement éolien", ignoreCase = true) ||
-                        note.contains("Température réelle", ignoreCase = true) ||
-                        note.contains("Type de précipitation non identifié", ignoreCase = true)
-                }.distinct()
-            // Each retained note is already a concrete explanation (persistent rain
-            // or a named weather phenomenon); avoid the vague "Autres indicateurs" label.
-            lines += otherContributingNotes
+            // Includes every contributing model category, including providers excluded
+            // from the hourly family vote. The caller filters out neutral/non-contributing
+            // signals and technical notes that add no useful explanation.
+            lines += comfortEvidence.filterNot { it.startsWith("Thermique —") }
 
-            if (weatherOnlyHours.any { it.dangerousPhenomenon }) {
+            if (weatherOnlyHours.any { it.dangerousPhenomenon } &&
+                comfortEvidence.none { it.startsWith("Phénomène —") }
+            ) {
                 lines += "Phénomène météo potentiellement dangereux signalé."
             }
         }
