@@ -60,7 +60,7 @@ internal object ComfortRiskNarratives {
         }
         val models = hours.flatMap { it.models }
         if (level.rank == 1) {
-            val positive = "Les facteurs évalués ne signalent pas de gêne marquée ; les conditions les plus favorables sont retenues."
+            val positive = "Aucun facteur évalué ne signale de gêne marquée. Les données manquantes restent signalées séparément."
             return if (hours.any { it.incomplete }) {
                 "$positive Certaines données restent toutefois incomplètes ; l'évaluation est à lire avec prudence."
             } else positive
