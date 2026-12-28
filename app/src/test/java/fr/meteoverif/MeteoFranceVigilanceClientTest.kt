@@ -15,7 +15,7 @@ class MeteoFranceVigilanceClientTest {
     ): String {
         val todayYellowCount = yellowToday.lineSequence().count { it.contains("(") }
         val tomorrowYellowCount = yellowTomorrow.lineSequence().count { it.contains("(") }
-        fun countLabel(count: Int) = "$count \${if (count == 1) "département" else "départements"} en Jaune"
+        fun countLabel(count: Int) = "$count ${if (count == 1) "département" else "départements"} en Jaune"
         return """
             Vigilance météo et crues pour Samedi 26 décembre
             Définition de la vigilance rouge
@@ -24,7 +24,7 @@ class MeteoFranceVigilanceClientTest {
             Définition de la vigilance orange
             Nom des départements en vigilance orange:
             $orangeToday
-            \${countLabel(todayYellowCount)}
+            ${countLabel(todayYellowCount)}
             Définition de la vigilance jaune
             Nom des départements en vigilance jaune:
             $yellowToday
@@ -34,7 +34,7 @@ class MeteoFranceVigilanceClientTest {
             $redTomorrow
             Définition de la vigilance orange
             Nom des départements en vigilance orange:
-            \${countLabel(tomorrowYellowCount)}
+            ${countLabel(tomorrowYellowCount)}
             Définition de la vigilance jaune
             Nom des départements en vigilance jaune:
             $yellowTomorrow
