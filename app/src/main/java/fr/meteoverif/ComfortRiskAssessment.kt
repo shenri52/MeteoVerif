@@ -2,7 +2,6 @@ package fr.meteoverif
 
 import java.time.Instant
 import kotlin.math.exp
-import kotlin.math.max
 
 internal enum class ComfortLevel(val rank: Int, val label: String) {
     VERY_FAVORABLE(1, "Très favorable"),
