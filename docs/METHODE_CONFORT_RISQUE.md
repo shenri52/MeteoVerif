@@ -70,7 +70,7 @@ Les rafales Open-Meteo sont le maximum de l'heure précédente, sans durée de m
 
 Ces limites reprennent des plages de la force Beaufort à titre de repères de gêne générale. Elles ne signifient pas qu'une activité est automatiquement déconseillée à partir de 39 km/h.
 
-**Risque lié au vent moyen — repères Beaufort et danger :**
+**Repères de vent violent — référence Beaufort, sans effet sur le risque affiché :**
 
 | Niveau | Vent moyen |
 |---|---:|
@@ -81,7 +81,7 @@ Ces limites reprennent des plages de la force Beaufort à titre de repères de g
 
 Une rafale prévue d'environ 100 km/h ou plus dans l'intérieur des terres constitue un signal de danger fort pour l'Avis de sortie. Ce repère doit être contextualisé selon la région. Les rafales inférieures restent conservées comme signal séparé ; aucune moyenne horaire ne doit effacer leur maximum. Les seuils intermédiaires propres aux rafales ne sont pas fixés tant que leur définition n'est pas homogène entre fournisseurs.
 
-Conserver la valeur, l'unité, l'heure, la source et la sémantique documentée de chaque variable. Une absence de rafales chez un fournisseur ne signifie pas rafales nulles. Ne pas inventer une correction littorale, montagnarde ou régionale sans donnée géographique fiable et règle documentée. Le niveau officiel Météo-France reste le plancher.
+Conserver la valeur, l'unité, l'heure, la source et la sémantique documentée de chaque variable. Une absence de rafales chez un fournisseur ne signifie pas rafales nulles. Ne pas inventer une correction littorale, montagnarde ou régionale sans donnée géographique fiable et règle documentée. La vigilance officielle Météo-France est l'unique source du niveau de risque affiché ; les repères de vent ci-dessus ne le calculent ni ne le modifient.
 
 Sources vent :
 - Météo-France, « Vent : quels dangers et comment s'en protéger » : https://meteofrance.com/vigilance-et-securite/vent-quels-dangers-et-comment-sen-proteger
@@ -169,9 +169,9 @@ Les valeurs de 50 mm/h et 100 mm en une heure correspondent à des épisodes tr�
 
 **Proposition de classement MeteoVerif pour la pluie :**
 
-- Confort : niveau 1 sans pluie notable ; niveau 2 pour une pluie faible ; niveau 3 pour une pluie modérée ; niveau 4 pour une pluie forte. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts couvrent ensemble au moins deux heures et dépassent 1 mm de cumul total ; un seul cumul sur trois heures ne prouve pas une pluie continue.
+- Confort : intensité inférieure à 0,3 mm/h = Très favorable ; de 0,3 à moins de 2,5 mm/h = Favorable ; de 2,5 à moins de 7,6 mm/h = Peu favorable ; 7,6 mm/h et plus = Déconseillé. Si le type de précipitation est inconnu mais que le cumul est positif, le confort est au minimum Peu favorable. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts couvrent ensemble au moins deux heures et dépassent 1 mm de cumul total ; un seul cumul sur trois heures ne prouve pas une pluie continue.
 - Aucun niveau de risque n'est calculé à partir de l'intensité de pluie. Ces valeurs servent uniquement à décrire l'intensité et à évaluer le confort de sortie. Le risque affiché reste celui de la vigilance officielle.
-- Une pluie faible persistante dégrade le confort d'un niveau. Intensité, cumul réel et durée restent trois informations distinctes. La persistance n'est pas assimilée à un risque d'inondation et ne modifie jamais la vigilance officielle.
+- Pour l'Avis de sortie, une intensité d'au moins 0,3 mm/h est significative ; à partir de 2,5 mm/h, le signal devient une forte pluie et ne conduit à « À éviter » que si au moins deux familles indépendantes la confirment. Un cumul supérieur à 1 mm sur une plage entraîne au minimum « Avec précautions ». Une pluie faible persistante dégrade le confort d'un niveau. Intensité, cumul réel et durée restent trois informations distinctes. La persistance n'est pas assimilée à un risque d'inondation et ne modifie jamais la vigilance officielle.
 - Ne jamais traduire directement ces seuils en « risque d'inondation ». Seule la vigilance officielle fournit le contexte territorial et hydrologique dont MeteoVerif ne dispose pas.
 **Phénomènes distincts identifiés par la description météo :**
 
@@ -283,8 +283,8 @@ Les règles ci-dessous sont traitées comme un ensemble : le confort et la vigil
 
 ### Explications et créneaux
 - Les explications citent les mesures et indices réellement disponibles (valeurs, unités, source et limites de définition) et ne doivent pas attribuer un niveau à un facteur non déclencheur.
-- Les heures Favorables et Possibles voisines sont regroupées et la plage reçoit le pire niveau horaire.
-- Les périodes défavorables sont affichées séparément ; une heure isolée défavorable ou déconseillée reste visible comme alerte « Heure à éviter ».
+- Les heures « Bonne sortie » et « Avec précautions » voisines sont regroupées et la plage reçoit le pire niveau horaire.
+- Les plages « À éviter » sont affichées sous « Plages déconseillées » ; une heure isolée reste visible sous « Heures à éviter ».
 - Les heures non évaluables interrompent une plage ; elles ne sont jamais transformées en heure favorable.
 - Les heures nocturnes sont exclues ; une plage ne traverse donc pas la nuit. Chaque heure évaluée conserve la vigilance officielle de sa propre date.
 
