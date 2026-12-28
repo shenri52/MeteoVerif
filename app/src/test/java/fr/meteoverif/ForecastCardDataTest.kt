@@ -30,6 +30,11 @@ class ForecastCardDataTest {
         precipitationDisplayAtStart = displayAtStart
     )
 
+    @Test fun slotInstantIsParsedOnceAndInvalidSlotRemainsUnavailable() {
+        assertEquals(Instant.parse(end), forecast().slotInstant)
+        assertNull(forecast().copy(slotKey = "invalid-slot").slotInstant)
+    }
+
     @Test fun precipitationIsValidatedOnceAndRoundedOnlyForDisplay() {
         val value = forecast(amount = 0.06)
         assertEquals(0.06, value.precipitationMmValidated!!, 0.000001)
@@ -71,6 +76,16 @@ class ForecastCardDataTest {
         assertFalse(forecast(probability = -1).rainExpected)
     }
 
+    @Test fun invalidExplicitIntervalDoesNotFallBackToSlotInstant() {
+        val invalid = forecast(amount = 0.4).copy(
+            precipitationStartAt = "invalid-start",
+            precipitationEndAt = "invalid-end"
+        )
+        assertNull(invalid.precipitationStartInstant)
+        assertNull(invalid.precipitationEndInstant)
+        assertNull(invalid.precipitationIntervalSeconds)
+    }
+
     @Test fun intervalAndDisplayInstantFollowProviderConvention() {
         val hourly = forecast(amount = 0.4)
         assertEquals(3600L, hourly.precipitationIntervalSeconds)
@@ -92,12 +107,17 @@ class ForecastCardDataTest {
             description = null,
             slotKey = "not-a-date"
         )
+        assertNull(invalid.slotInstant)
         assertNull(invalid.precipitationStartInstant)
         assertNull(invalid.precipitationEndInstant)
         assertNull(invalid.precipitationIntervalSeconds)
         assertNull(invalid.precipitationDisplayInstant())
     }
     @Test fun assessmentMappingPreservesProviderWindDefinitionsAndRawRain() {
+        listOf("Météo-France", "ARPEGE", "DWD / ICON EU", "UKMO Global").forEach { provider ->
+            val openMeteo = forecast(amount = 0.099).toComfortRiskInput(provider)!!
+            assertEquals("$provider must remain instantaneous", WindMeanDefinition.INSTANTANEOUS_AT_10M, openMeteo.windDefinition)
+        }
         val metNorway = forecast(amount = 0.099).toComfortRiskInput("MET Norway")!!
         assertEquals(WindMeanDefinition.TEN_MINUTE_MEAN_AT_10M, metNorway.windDefinition)
         assertEquals(GustDefinition.THREE_SECOND_MAX_AT_10M, metNorway.gustDefinition)

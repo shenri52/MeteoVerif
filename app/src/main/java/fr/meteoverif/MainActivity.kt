@@ -82,6 +82,7 @@ class MainActivity : Activity() {
     private var departmentLookupInProgress = false
     private var vigilanceWebView: WebView? = null
     private var outingAdvicePanel: LinearLayout? = null
+    private var lastRenderedOutingVigilanceSignature: String? = null
     private var vigilanceReloadOnResume = false
     private var firstResume = true
     private var searchVisible = false
@@ -806,6 +807,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderOutingAdviceContent() {
+        lastRenderedOutingVigilanceSignature = null
         disposeVigilanceWebView()
         outingsContainer.removeAllViews()
         outingAdvicePanel = null
@@ -822,6 +824,24 @@ class MainActivity : Activity() {
      * They stay within daylight; official vigilance is looked up for each date.
      */
     private fun renderOutingAdviceSection(container: LinearLayout) {
+        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val departmentCode = prefs.getString("vigilance_department_code", null)
+        val timezone = SafeTimeZone.from(prefs.getString("timezone", "Europe/Paris")).id
+        val zone = SafeTimeZone.from(timezone)
+        val periodStart = java.time.ZonedDateTime.now(zone)
+            .withMinute(0).withSecond(0).withNano(0).toInstant()
+        // A new reading timestamp does not require rebuilding cards when the
+        // official levels themselves are unchanged.
+        val vigilanceSignature = buildString {
+            append(departmentCode).append('|').append(zone.id).append('|').append(periodStart.epochSecond)
+            (0 until 24).forEach { index ->
+                val date = periodStart.plusSeconds(index * 3600L).atZone(zone).toLocalDate()
+                append('|').append(date).append(':').append(officialVigilanceForDate(date, departmentCode))
+            }
+        }
+        if (container.childCount > 0 && lastRenderedOutingVigilanceSignature == vigilanceSignature) return
+        lastRenderedOutingVigilanceSignature = vigilanceSignature
+
         container.removeAllViews()
         container.addView(sectionTitle("Avis de sortie"))
         container.addView(label(
@@ -836,14 +856,8 @@ class MainActivity : Activity() {
         // Infoclimat/GFS exposes 3-hour precipitation accumulations, not an
         // hourly rain vote; its real interval remains assessed by the shared engine.
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
-        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
-        val departmentCode = prefs.getString("vigilance_department_code", null)
-        val timezone = SafeTimeZone.from(prefs.getString("timezone", "Europe/Paris")).id
-        val zone = SafeTimeZone.from(timezone)
         val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
         val longitude = prefs.getString("longitude", null)?.toDoubleOrNull()
-        val periodStart = java.time.ZonedDateTime.now(zone)
-            .withMinute(0).withSecond(0).withNano(0).toInstant()
         val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
         val forecastsByProvider = hourlySources.associate { (name, forecasts) ->
             name to forecasts.associateBy { it.slotKey }
@@ -1327,9 +1341,9 @@ class MainActivity : Activity() {
         pageContent.addView(developer, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
         pageContent.addView(sectionTitle("Méthodologie des calculs"))
         val summaryMethod = card()
-        summaryMethod.addView(title("En Bref · prochaines 6 h et 12 h", 14f).apply { setTextColor(blue) })
+        summaryMethod.addView(title("En Bref · 6 et 12 prochaines heures pleines", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Min période / Max période : plus petite et plus grande valeurs disponibles parmi tous les modèles et toutes les heures de la période. Écart modèles : plus grande différence entre modèles comparables au même instant pour la température et le vent, ou sur exactement le même intervalle valide pour la pluie. L'écart n'est donc pas nécessairement égal à Max période moins Min période.\n\nPluie : les minima et maxima utilisent les cumuls complets de chaque modèle sur toute la période. L'écart compare uniquement les montants de modèles différents portant sur le même intervalle valide. Un cumul partiel ou un intervalle débordant de la période est écarté ; aucun cumul sur plusieurs heures n'est réparti artificiellement. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
+            "Min période / Max période : plus petite et plus grande valeurs disponibles parmi les modèles retenus et toutes les heures de la période. Écart modèles : plus grande différence entre modèles comparables au même instant pour la température et le vent instantané des modèles Open-Meteo ; le vent moyen sur 10 minutes de MET Norway est présenté séparément et n'est pas mélangé à ces valeurs. Le vent d'Infoclimat, dont la définition n'est pas compatible, est exclu de ces comparaisons. Pour la pluie, l'écart porte sur exactement le même intervalle valide. L'écart n'est donc pas nécessairement égal à Max période moins Min période.\n\nPluie : les minima et maxima utilisent les cumuls complets de chaque modèle sur toute la période. L'écart compare uniquement les montants de modèles différents portant sur le même intervalle valide. Un cumul partiel ou un intervalle débordant de la période est écarté ; aucun cumul sur plusieurs heures n'est réparti artificiellement. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1659,7 +1673,7 @@ class MainActivity : Activity() {
             // Les comparaisons utilisent l'instant exact, pas seulement HH:mm :
             // cela évite de confondre deux échéances de dates différentes.
             val allInstants = (infoclimatForecasts + aromeForecasts + arpegeForecasts + iconForecasts + ukmoForecasts + metNorwayForecasts)
-                .mapNotNull { forecast -> try { Instant.parse(forecast.slotKey) } catch (_: Exception) { null } }
+                .mapNotNull { forecast -> forecast.slotInstant }
                 .distinct()
                 .sorted()
             fun align(forecasts: List<ForecastCardData>, instants: List<Instant> = allInstants): List<ForecastCardData> {
@@ -1865,7 +1879,7 @@ class MainActivity : Activity() {
             val end = start.plusSeconds(hours * 3600L)
             val inWindow = sources.map { (name, forecasts) ->
                 val selected = forecasts.filter { forecast ->
-                    val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull()
+                    val instant = forecast.slotInstant
                     instant != null && instant.isAfter(start) && !instant.isAfter(end)
                 }
                 name to selected
@@ -1878,7 +1892,18 @@ class MainActivity : Activity() {
                 PrecipitationAggregation.completeWindowTotal(forecasts, start, end)?.let { name to it }
             }
             val rainTotals = rainTotalsBySource.map { it.second }
-            val winds = inWindow.flatMap { (_, forecasts) ->
+            // The provider definitions are not interchangeable:
+            // MET Norway supplies a 10-minute mean, Open-Meteo hourly values are instantaneous,
+            // and Infoclimat has no compatible wind definition. Keep the two classes separate.
+            val tenMinuteWindSources = inWindow.filter { it.first == "MET Norway" }
+            val instantaneousWindSources = inWindow.filter {
+                it.first == "Météo-France" || it.first == "ARPEGE" ||
+                    it.first == "DWD / ICON EU" || it.first == "UKMO Global"
+            }
+            val tenMinuteWinds = tenMinuteWindSources.flatMap { (_, forecasts) ->
+                forecasts.mapNotNull { forecast -> forecast.windKmh?.takeIf { it.isFinite() && it >= 0.0 } }
+            }
+            val instantaneousWinds = instantaneousWindSources.flatMap { (_, forecasts) ->
                 forecasts.mapNotNull { forecast -> forecast.windKmh?.takeIf { it.isFinite() && it >= 0.0 } }
             }
             val gusts = inWindow.flatMap { (_, forecasts) ->
@@ -1888,15 +1913,16 @@ class MainActivity : Activity() {
             }
 
             fun describeMaxSpread(
+                sourceForecasts: List<Pair<String, List<ForecastCardData>>>,
                 selector: (ForecastCardData) -> Double?,
                 metric: String,
                 suffix: String,
                 decimals: Int,
                 allowNegative: Boolean = false
             ): String? {
-                val values = inWindow.flatMap { (name, forecasts) ->
+                val values = sourceForecasts.flatMap { (name, forecasts) ->
                     forecasts.mapNotNull { forecast ->
-                        val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull()
+                        val instant = forecast.slotInstant
                             ?: return@mapNotNull null
                         val value = selector(forecast)?.takeIf { it.isFinite() && (allowNegative || it >= 0.0) }
                             ?: return@mapNotNull null
@@ -1922,8 +1948,10 @@ class MainActivity : Activity() {
                     secondSource = displayModelName(largest.third.second)
                 )
             }
-            val temperatureSpreadDetail = describeMaxSpread({ it.temperature }, "température", " °C", 1, allowNegative = true)
-            val windSpreadDetail = describeMaxSpread({ it.windKmh }, "vent", " km/h", 0)
+            val temperatureSpreadDetail = describeMaxSpread(inWindow, { it.temperature }, "température", " °C", 1, allowNegative = true)
+            val windSpreadDetail = describeMaxSpread(
+                instantaneousWindSources, { it.windKmh }, "vent instantané", " km/h", 0
+            )
 
             fun formatRange(min: Double?, max: Double?, suffix: String, decimals: Int = 1): Pair<String, String> {
                 if (min == null || max == null) return "—" to "—"
@@ -1933,7 +1961,8 @@ class MainActivity : Activity() {
             }
             val temp = formatRange(temperatures.minOrNull(), temperatures.maxOrNull(), " °C")
             val rain = formatRange(rainTotals.minOrNull(), rainTotals.maxOrNull(), " mm")
-            val wind = formatRange(winds.minOrNull(), winds.maxOrNull(), " km/h", 0)
+            val tenMinuteWind = formatRange(tenMinuteWinds.minOrNull(), tenMinuteWinds.maxOrNull(), " km/h", 0)
+            val instantaneousWind = formatRange(instantaneousWinds.minOrNull(), instantaneousWinds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
             val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(inWindow, start, end)
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
@@ -1961,8 +1990,9 @@ class MainActivity : Activity() {
             addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode"), header = true)
             addRow(listOf("Température", temp.first, temp.second), shaded = true)
             addRow(listOf("Pluie", rain.first, rain.second))
-            addRow(listOf("Vent", wind.first, wind.second), shaded = true)
-            addRow(listOf("Rafales max", "—", gustMax))
+            addRow(listOf("Vent moyen (MET Norway)", tenMinuteWind.first, tenMinuteWind.second), shaded = true)
+            addRow(listOf("Vent instantané (Open-Meteo)", instantaneousWind.first, instantaneousWind.second))
+            addRow(listOf("Rafales max", "—", gustMax), shaded = true)
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
                 "Sources annonçant de la pluie : $rainySources/$rainSourceCount"
@@ -1989,8 +2019,8 @@ class MainActivity : Activity() {
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
 
-        addHorizonSummary("Prochaine 6h", 6L)
-        addHorizonSummary("Prochaine 12h", 12L)
+        addHorizonSummary("6 prochaines heures pleines", 6L)
+        addHorizonSummary("12 prochaines heures pleines", 12L)
     }
 
 
@@ -2033,7 +2063,7 @@ class MainActivity : Activity() {
         sources.forEachIndexed { index, (name, values) ->
             val horizonEnd = start.plusSeconds(24 * 3600L)
             val withinHorizon = values.filter { forecast ->
-                val validAt = try { Instant.parse(forecast.slotKey) } catch (_: Exception) { null }
+                val validAt = forecast.slotInstant
                 validAt != null && !validAt.isBefore(start) && !validAt.isAfter(horizonEnd)
             }
             val t = withinHorizon.mapNotNull { it.temperature?.takeIf { temp -> temp.isFinite() } }
@@ -2126,7 +2156,7 @@ class MainActivity : Activity() {
         private val hours = (0 until 24).map { start.plusSeconds(it * 3600L) }
         private val temperatureValues = sources.map { (_, forecasts) ->
             forecasts.mapNotNull { forecast ->
-                val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
+                val instant = forecast.slotInstant ?: return@mapNotNull null
                 val hour = ((instant.epochSecond - start.epochSecond) / 3600L).toInt()
                 val value = forecast.temperature?.takeIf { it.isFinite() }
                 if (hour in 0..23 && value != null) hour to value else null

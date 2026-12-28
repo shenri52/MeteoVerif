@@ -131,19 +131,7 @@ internal object ComfortRiskAssessment {
         val temperature = assessTemperature(input)
         val rain = assessRain(input)
         val phenomena = assessPhenomena(input)
-        val comfort = listOfNotNull(wind.comfort, temperature.comfort, rain.comfort, phenomena.comfort)
-            .maxByOrNull { it.rank }
-        return ModelComfortRisk(
-            provider = input.provider,
-            validAt = input.validAt,
-            comfort = comfort,
-            risk = null,
-            wind = wind,
-            temperature = temperature,
-            rain = rain,
-            phenomena = phenomena,
-            incomplete = wind.incomplete || temperature.incomplete || rain.incomplete || phenomena.incomplete
-        )
+        return combineModel(input.provider, input.validAt, wind, temperature, rain, phenomena)
     }
 
     private fun combineModel(
