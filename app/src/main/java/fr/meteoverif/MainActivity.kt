@@ -1564,7 +1564,8 @@ class MainActivity : Activity() {
             .putString("city", city.displayName()).putLong("geonames_id", city.id)
             .putString("latitude", city.latitude.toString()).putString("longitude", city.longitude.toString())
             .putString("timezone", city.timezone).putString("country", city.country)
-            .remove("vigilance_department_code").remove("vigilance_department_page_slug").apply()
+            .remove("vigilance_department_code").remove("vigilance_department_name")
+            .remove("vigilance_department_page_slug").apply()
         selectedCity.text = city.displayName()
         cityInput.setText(city.name)
         cityInput.clearFocus()
@@ -2464,6 +2465,7 @@ class MainActivity : Activity() {
                     .putString("country", locationInfo.second)
                     .putString("country_code", locationInfo.third)
                     .remove("vigilance_department_code")
+                    .remove("vigilance_department_name")
                     .remove("vigilance_department_page_slug")
                     .apply()
                 selectedCity.text = locationInfo.first
