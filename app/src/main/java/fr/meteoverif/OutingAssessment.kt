@@ -395,7 +395,7 @@ internal object OutingAssessment {
                         }
                         "$name : %.1f mm".format(Locale.FRANCE, amount)
                     }
-                "Cumul sur la période : $totals."
+                "Cumul de pluie prévu sur la période : $totals."
             } else null
             listOfNotNull(rainEvidence, rainSummary, cumulativeRainSummary)
                 .takeIf { it.isNotEmpty() }
