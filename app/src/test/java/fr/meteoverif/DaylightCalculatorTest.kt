@@ -40,6 +40,17 @@ class DaylightCalculatorTest {
     }
 
     @Test
+    fun excludesHourlySlotsThatCrossSunriseOrSunset() {
+        val date = LocalDate.of(2026, 6, 21)
+        val beforeSunrise = date.atTime(5, 0).atZone(paris).toInstant()
+        val daytime = date.atTime(12, 0).atZone(paris).toInstant()
+        val afterSunset = date.atTime(22, 0).atZone(paris).toInstant()
+        assertFalse(DaylightCalculator.coversDaylightInterval(beforeSunrise, 3600L, 48.8566, 2.3522, paris) == true)
+        assertTrue(DaylightCalculator.coversDaylightInterval(daytime, 3600L, 48.8566, 2.3522, paris) == true)
+        assertFalse(DaylightCalculator.coversDaylightInterval(afterSunset, 3600L, 48.8566, 2.3522, paris) == true)
+    }
+
+    @Test
     fun invalidCoordinatesDoNotPretendThatItIsDaylight() {
         val instant = LocalDate.of(2026, 6, 21).atStartOfDay(paris).toInstant()
         assertTrue(DaylightCalculator.isDaylight(instant, 999.0, 2.0, paris) == null)
