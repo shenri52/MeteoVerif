@@ -32,7 +32,6 @@ internal data class OutingModelSignal(
 internal data class OutingHourInput(
     val validAt: Instant,
     val comfort: ComfortLevel?,
-    val risk: RiskLevel?,
     val officialVigilance: DepartmentVigilance?,
     val rainModelCount: Int,
     val dryModelCount: Int,
@@ -41,8 +40,7 @@ internal data class OutingHourInput(
     val temperatureModelCount: Int,
     val thermalModelCount: Int,
     val thermalComfort: ComfortLevel?,
-    val thermalRisk: RiskLevel?,
-    val phenomenonRisk: RiskLevel?,
+    val dangerousPhenomenon: Boolean = false,
     val modelSignals: List<OutingModelSignal> = emptyList(),
     val isDaylight: Boolean = true
 )
@@ -143,7 +141,7 @@ internal object OutingAssessment {
         // One isolated model may trigger precautions, but not a red outing advice.
         // Strong rain becomes "À éviter" only when at least two independent families agree.
         if (severeRainFamilies >= 2 || thermalComfortRank >= 4 ||
-            (hour.phenomenonRisk?.rank ?: 0) >= RiskLevel.HIGH.rank
+            hour.dangerousPhenomenon
         ) return OutingAdvice.AVOID
 
         if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
@@ -248,7 +246,7 @@ internal object OutingAssessment {
             reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind ?: 0.0)
         }
         if ((thermalWorst?.rank ?: 0) >= 3) reasons += "chaleur ou froid gênant"
-        if (hours.any { (it.phenomenonRisk?.rank ?: 0) >= RiskLevel.HIGH.rank }) {
+        if (hours.any { it.dangerousPhenomenon }) {
             reasons += "phénomène météo dangereux"
         }
 
