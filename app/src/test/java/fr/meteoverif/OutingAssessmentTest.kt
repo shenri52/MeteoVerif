@@ -453,7 +453,7 @@ class OutingAssessmentTest {
             DepartmentVigilance.GREEN, false, listOf(model)
         )
         val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.VERY_LOW)
-        assertTrue(text.contains("vigilance officielle Météo-France : verte"))
+        assertTrue(text.contains("Vigilance officielle Météo-France : verte"))
         assertFalse(text.contains("vent"))
     }
 
