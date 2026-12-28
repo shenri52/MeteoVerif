@@ -197,7 +197,7 @@ internal object ComfortRiskAssessment {
             } else {
                 PhenomenonAssessment(
                     comfort = rainScores.mapNotNull { it.comfort }.maxByOrNull { it.rank },
-                    risk = rainScores.mapNotNull { it.risk }.maxByOrNull { it.rank },
+                    risk = null,
                     incomplete = rainScores.any { it.incomplete },
                     notes = rainScores.flatMap { it.notes }
                 )
