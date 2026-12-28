@@ -148,7 +148,8 @@ internal object MeteoFranceVigilanceClient {
             val start = dayText.indexOf(startMarker, ignoreCase = true)
             if (start < 0) return null
             val end = dayText.indexOf(endMarker, start + startMarker.length, ignoreCase = true)
-            return dayText.substring(start, if (end >= 0) end else dayText.length)
+            if (end < 0) return null
+            return dayText.substring(start, end)
         }
 
         val red = section(
