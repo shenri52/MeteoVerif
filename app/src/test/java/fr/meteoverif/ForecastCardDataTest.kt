@@ -39,12 +39,21 @@ class ForecastCardDataTest {
 
     @Test fun rainThresholdUsesUnroundedAmount() {
         assertFalse(forecast(amount = 0.099).rainExpected)
-        assertTrue(forecast(amount = 0.1).rainExpected)
-        assertTrue(forecast(amount = 0.299).rainExpected)
+        assertFalse(forecast(amount = 0.1).rainExpected)
+        assertFalse(forecast(amount = 0.299).rainExpected)
         assertTrue(forecast(amount = 0.3).rainExpected)
         assertFalse(forecast(amount = 0.299).rainIntensityMmPerHour!! >= 0.3)
         assertTrue(forecast(amount = 0.3).rainIntensityMmPerHour!! >= 0.3)
         assertTrue(forecast(amount = 1.25).rainExpected)
+    }
+
+    @Test fun highProbabilityCannotOverrideKnownSubThresholdRainIntensity() {
+        assertFalse(forecast(amount = 0.2, probability = 95).rainExpected)
+    }
+
+    @Test fun probabilityIsFallbackOnlyWhenIntervalIntensityIsUnavailable() {
+        assertTrue(forecast(amount = null, probability = 40).rainExpected)
+        assertFalse(forecast(amount = null, probability = 39).rainExpected)
     }
 
     @Test fun invalidPrecipitationAmountsAreRejected() {
