@@ -20,7 +20,7 @@ class MeteoFranceVigilanceClientTest {
         Définition de la vigilance orange
         Nom des départements en vigilance orange:
         $orangeToday
-        ${if (yellowToday.isBlank()) 0 else yellowToday.lineSequence().count { it.contains("(") }} département(s) en Jaune
+        ${if (yellowToday.isBlank()) "0 département" else "1 département"} en Jaune
         Définition de la vigilance jaune
         Nom des départements en vigilance jaune:
         $yellowToday
@@ -31,7 +31,7 @@ class MeteoFranceVigilanceClientTest {
         Définition de la vigilance orange
         Nom des départements en vigilance orange:
         Définition de la vigilance jaune
-        ${if (yellowTomorrow.isBlank()) 0 else yellowTomorrow.lineSequence().count { it.contains("(") }} département(s) en Jaune
+        ${if (yellowTomorrow.isBlank()) "0 département" else "1 département"} en Jaune
         Nom des départements en vigilance jaune:
         $yellowTomorrow
     """.trimIndent()
