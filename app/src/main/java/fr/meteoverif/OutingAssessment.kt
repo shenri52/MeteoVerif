@@ -259,8 +259,6 @@ internal object OutingAssessment {
             lines += "Vigilance officielle Météo-France : $label."
         } else if (vigilance.any { it == null }) {
             lines += "Vigilance officielle : non vérifiable sur toute la période."
-        } else {
-            lines += "Vigilance officielle Météo-France : verte."
         }
 
         val rainSignals = hours.flatMap { it.modelSignals }.filter { signal ->
@@ -338,8 +336,7 @@ internal object OutingAssessment {
                         note.contains("Température réelle", ignoreCase = true)
                 }.distinct()
             if (thermalEvidence.isNotEmpty()) {
-                lines += "Chaleur, humidité ou froid ressenti :"
-                thermalEvidence.forEach { lines += "• $it" }
+                lines += "Chaleur, humidité ou froid ressenti : ${thermalEvidence.joinToString(" ")}"
             } else {
                 lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
             }
@@ -355,8 +352,7 @@ internal object OutingAssessment {
                     note.contains("Température réelle", ignoreCase = true)
             }.distinct()
         if (otherContributingNotes.isNotEmpty()) {
-            lines += "Autres indicateurs météo :"
-            otherContributingNotes.forEach { lines += "• $it" }
+            lines += "Autres indicateurs : ${otherContributingNotes.joinToString(" ")}"
         }
 
         if (hours.any { it.dangerousPhenomenon }) {
@@ -365,7 +361,10 @@ internal object OutingAssessment {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
             lines += "Les données météo essentielles ou la vigilance officielle sont insuffisantes."
         }
-        return lines.distinct().joinToString("\n")
+        val indicators = lines.distinct()
+        if (indicators.isEmpty()) return "Aucun indicateur météo n'a déclassé cet avis."
+        return "Indicateurs ayant déclassé l'avis :\n" +
+            indicators.joinToString("\n") { "• $it" }
     }
 
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
