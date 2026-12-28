@@ -176,6 +176,18 @@ jobs:
           fi
           echo "OK : APK debug signé avec une clé distincte ; APK release signé avec la clé attendue."
 
+      - name: Display Android Lint report after build
+        if: always()
+        shell: bash
+        run: |
+          REPORT="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+          if [[ -f "$REPORT" ]]; then
+            cat "$REPORT"
+          else
+            echo "Rapport Android Lint texte indisponible."
+            find app/build -path '*lint*' -type f -print 2>/dev/null | head -100 || true
+          fi
+
       - name: Upload trusted release APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
