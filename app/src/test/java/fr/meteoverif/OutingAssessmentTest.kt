@@ -176,6 +176,17 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun twoAvailableHourlyFamiliesCurrentlyProduceNoReassuringOutingAdvice() {
+        val twoFamilies = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 15.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 14.0, true, true)
+        )
+        assertEquals(
+            OutingAdvice.NOT_EVALUABLE,
+            OutingAssessment.evaluate(hour(signals = twoFamilies))
+        )
+    }
+
     @Test fun missingRainFamilyDataDoesNotCountAsDryAndCanInvalidateCoverage() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
