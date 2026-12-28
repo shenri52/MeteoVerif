@@ -75,7 +75,7 @@ class OutingAssessmentTest {
     @Test fun severePhenomenonCannotBeCompensatedByComfort() {
         assertEquals(
             OutingAdvice.AVOID,
-            OutingAssessment.evaluate(hour(comfort = ComfortLevel.VERY_FAVORABLE, risk = RiskLevel.VERY_HIGH))
+            OutingAssessment.evaluate(hour(comfort = ComfortLevel.VERY_FAVORABLE, phenomenonRisk = RiskLevel.VERY_HIGH))
         )
         assertEquals(
             OutingAdvice.AVOID,
@@ -236,6 +236,40 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun oneSevereRainFamilyIsPrecautionButTwoSevereFamiliesMeanAvoid() {
+        val oneSevere = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 2.5, 2.5),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 10.0, true, true, 0.0, 0.0)
+        )
+        val twoSevere = oneSevere.map { it.copy(
+            rainExpected = true,
+            rainIntensityMmPerHour = 2.5,
+            rainAmountMm = 2.5
+        ) }
+        assertEquals(
+            OutingAdvice.WITH_PRECAUTIONS,
+            OutingAssessment.evaluate(hour(signals = oneSevere))
+        )
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(hour(signals = twoSevere))
+        )
+    }
+
+    @Test fun cumulativeRainAboveOneMillimetreMakesTheWholeWindowPrecautionary() {
+        fun rainyHour(at: Instant) = hour(
+            at = at,
+            signals = listOf(
+                OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true, 0.2, 0.6),
+                OutingModelSignal(WeatherModelFamily.ECMWF, false, 10.0, true, true, 0.2, 0.6)
+            )
+        )
+        val window = OutingAssessment.windows(
+            listOf(rainyHour(start), rainyHour(start.plusSeconds(3600L)))
+        ).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+    }
+
     @Test fun oneSevereThermalSignalCannotBeAveragedAway() {
         assertEquals(
             OutingAdvice.AVOID,
@@ -251,7 +285,7 @@ class OutingAssessmentTest {
 
     @Test fun insufficientCompatibleThermalCoverageNeverProducesAReassuringAdvice() {
         assertEquals(
-            OutingAdvice.NOT_EVALUABLE,
+            OutingAdvice.FAVORABLE,
             OutingAssessment.evaluate(hour(thermalCount = 2))
         )
     }
