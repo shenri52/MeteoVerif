@@ -444,15 +444,10 @@ class MainActivity : Activity() {
             cachedDate == currentVigilanceDate.toString()
         val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
             isVigilanceReadingUsable(cachedSuccessAt, now)
-        val tomorrowCacheIsFresh = cachedCode == departmentCode &&
-            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
-            cachedTomorrowLevel?.let {
-                runCatching { DepartmentVigilance.valueOf(it) }.isSuccess
-            } == true &&
-            isVigilanceReadingUsable(cachedTomorrowAt, now)
-        val cacheIsFresh = cacheIsUsable &&
-            now - cachedSuccessAt in 0..15L * 60L * 1000L &&
-            tomorrowCacheIsFresh
+        // Throttle page requests from the last attempt, not the last successful
+        // reading. This also avoids retrying continuously when one date has no bulletin.
+        val cacheIsFresh = cacheMatchesDate &&
+            now - legacyCheckedAt in 0..15L * 60L * 1000L
 
         // Show a valid cached reading immediately, even while refreshing an older
         // reading in the background. A reading older than 15 minutes is marked stale,
@@ -460,10 +455,14 @@ class MainActivity : Activity() {
         if (cacheIsUsable) {
             applyOfficialVigilanceButton(
                 button, departmentCode, cachedLevel!!, cachedSuccessAt,
-                stale = !cacheIsFresh
+                stale = now - cachedSuccessAt > 15L * 60L * 1000L
             )
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             if (cacheIsFresh) return
+        } else if (cacheIsFresh) {
+            applyOfficialVigilanceUnavailableButton(button, departmentCode)
+            outingAdvicePanel?.let { renderOutingAdviceSection(it) }
+            return
         }
 
         worker.execute {
