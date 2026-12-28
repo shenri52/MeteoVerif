@@ -1863,29 +1863,17 @@ class MainActivity : Activity() {
                 }
                 name to selected
             }
-            val temperaturesByHour = inWindow.flatMap { (_, forecasts) ->
-                forecasts.mapNotNull { forecast ->
-                    val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
-                    forecast.temperature?.takeIf { it.isFinite() }?.let { instant to it }
-                }
-            }.groupBy({ it.first }, { it.second })
-            val temperatures = temperaturesByHour.values.flatten()
-            val temperatureSpread = temperaturesByHour.values.filter { it.size >= 2 }
-                .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
+            val temperatures = inWindow.flatMap { (_, forecasts) ->
+                forecasts.mapNotNull { forecast -> forecast.temperature?.takeIf { it.isFinite() } }
+            }
 
             val rainTotalsBySource = inWindow.mapNotNull { (name, forecasts) ->
                 PrecipitationAggregation.completeWindowTotal(forecasts, start, end)?.let { name to it }
             }
             val rainTotals = rainTotalsBySource.map { it.second }
-            val windsByHour = inWindow.flatMap { (_, forecasts) ->
-                forecasts.mapNotNull { forecast ->
-                    val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
-                    forecast.windKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { instant to it }
-                }
-            }.groupBy({ it.first }, { it.second })
-            val winds = windsByHour.values.flatten()
-            val windSpread = windsByHour.values.filter { it.size >= 2 }
-                .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
+            val winds = inWindow.flatMap { (_, forecasts) ->
+                forecasts.mapNotNull { forecast -> forecast.windKmh?.takeIf { it.isFinite() && it >= 0.0 } }
+            }
             val gusts = inWindow.flatMap { (_, forecasts) ->
                 forecasts.mapNotNull { forecast ->
                     forecast.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
@@ -1941,7 +1929,6 @@ class MainActivity : Activity() {
             val wind = formatRange(winds.minOrNull(), winds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
             val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(inWindow, start, end)
-            val rainSpread = rainSpreadComparison?.spread
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
             val rainSourceCount = rainTotalsBySource.size
 
@@ -1955,7 +1942,7 @@ class MainActivity : Activity() {
                     if (header) setBackgroundColor(tableHeaderColor) else if (shaded) setBackgroundColor(tableStripeColor)
                     setPadding(dp(4), dp(8), dp(4), dp(8))
                 }
-                val weights = listOf(1.35f, 0.85f, 0.85f, 0.9f)
+                val weights = listOf(1.3f, 1.05f, 1.05f)
                 values.forEachIndexed { index, text ->
                     val cell = label(text, if (header) 10f else 11f, if (header) muted else ink, header || index == 0)
                     cell.gravity = if (index == 0) Gravity.CENTER_VERTICAL else Gravity.CENTER
@@ -1964,11 +1951,11 @@ class MainActivity : Activity() {
                 }
                 table.addView(line, LinearLayout.LayoutParams(-1, -2))
             }
-            addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode", "Écart modèles"), header = true)
-            addRow(listOf("Température", temp.first, temp.second, temperatureSpread?.let { String.format(Locale.FRANCE, "%.1f °C", it) } ?: "—"), shaded = true)
-            addRow(listOf("Pluie", rain.first, rain.second, rainSpread?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"))
-            addRow(listOf("Vent", wind.first, wind.second, windSpread?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"), shaded = true)
-            addRow(listOf("Rafales max", "—", gustMax, "—"))
+            addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode"), header = true)
+            addRow(listOf("Température", temp.first, temp.second), shaded = true)
+            addRow(listOf("Pluie", rain.first, rain.second))
+            addRow(listOf("Vent", wind.first, wind.second), shaded = true)
+            addRow(listOf("Rafales max", "—", gustMax))
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
                 "Sources annonçant de la pluie : $rainySources/$rainSourceCount"
