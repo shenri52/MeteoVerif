@@ -266,6 +266,23 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
     }
 
+
+    @Test fun duplicateProductsInOneFamilyDoNotDoubleCountRainCumulative() {
+        fun hourWithDuplicateProducts(at: Instant) = hour(
+            at = at,
+            signals = listOf(
+                OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true, 0.2, 0.3),
+                OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 11.0, true, true, 0.2, 0.3),
+                OutingModelSignal(WeatherModelFamily.ECMWF, false, 10.0, true, true, 0.2, 0.3),
+                OutingModelSignal(WeatherModelFamily.ECMWF, false, 11.0, true, true, 0.2, 0.3)
+            )
+        )
+        val window = OutingAssessment.windows(
+            listOf(hourWithDuplicateProducts(start), hourWithDuplicateProducts(start.plusSeconds(3600L)))
+        ).single()
+        assertEquals(OutingAdvice.FAVORABLE, window.advice)
+    }
+
     @Test fun oneSevereThermalSignalCannotBeAveragedAway() {
         assertEquals(
             OutingAdvice.AVOID,
