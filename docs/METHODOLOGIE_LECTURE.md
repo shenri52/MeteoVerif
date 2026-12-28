@@ -25,7 +25,6 @@ Le confort est calculé à partir des prévisions. La vigilance est reprise dire
 
 - **Confort :** retient le niveau le moins favorable rencontré dans la période, en tenant compte du vent, de la chaleur ou du froid ressentis, de la pluie et des phénomènes signalés.
 - **Vigilance officielle :** le niveau affiché est exactement celui du bulletin Météo-France pour le département et la date concernés : vert, jaune, orange ou rouge. Aucun risque indépendant n'est calculé à partir des modèles et la vigilance n'est ni relevée ni abaissée par le confort.
-- **Confort :** retient séparément le niveau le moins favorable rencontré dans les prévisions. Il ne modifie jamais la vigilance officielle.
 - **Passage de minuit :** chaque heure utilise le bulletin officiel de sa propre date. Le bulletin du jour n'est jamais prolongé automatiquement au lendemain.
 - **Vigilance indisponible :** si le bulletin correspondant à la date ou au département ne peut pas être vérifié, la vigilance reste non évaluée et aucun avis de sortie rassurant n'est calculé. La dernière lecture valable peut être réutilisée pendant six heures, avec son heure de lecture.
 - **Explications automatiques :** les phrases affichées sous les niveaux sont construites à partir des facteurs qui ont effectivement contribué au classement : vent, température ressentie, précipitations, phénomènes signalés et vigilance officielle. Si des données sont incomplètes, l'explication le précise.
