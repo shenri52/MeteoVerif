@@ -260,7 +260,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun officialYellowVigilanceRaisesTheRiskFloor() {
+    fun officialYellowVigilanceDeterminesTheDisplayedRisk() {
         val result = ComfortRiskAssessment.assessHour(
             t0, listOf(input()), DepartmentVigilance.YELLOW
         )
