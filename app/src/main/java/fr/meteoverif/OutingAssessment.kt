@@ -295,7 +295,7 @@ internal object OutingAssessment {
                 val intensity = match.groupValues[2].replace(',', '.').toDouble()
                 intensitiesByDuration.getOrPut(duration) { linkedSetOf() }.add(intensity)
             }
-            val remainder = intensityPattern.replace(detail, "").trim().trim('.', ' ')
+            val remainder = intensityPattern.replace(detail, "").trim()
             if (remainder.isNotBlank()) otherNotes += remainder
         }
 
