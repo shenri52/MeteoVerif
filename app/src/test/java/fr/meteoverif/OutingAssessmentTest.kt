@@ -73,6 +73,23 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun veryStrongGustAloneIsNotDiscardedForMissingOtherWeatherFields() {
+        val gustOnly = listOf(
+            OutingModelSignal(
+                WeatherModelFamily.METEO_FRANCE,
+                rainExpected = null,
+                windKmh = null,
+                temperatureAvailable = false,
+                thermalAvailable = false,
+                gustKmh = 100.0
+            )
+        )
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(hour(signals = gustOnly))
+        )
+    }
+
     @Test fun yellowVigilanceDoesNotDowngradeVeryStrongGusts() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true, gustKmh = 100.0),
