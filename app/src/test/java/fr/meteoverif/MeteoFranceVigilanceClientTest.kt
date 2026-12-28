@@ -106,7 +106,7 @@ class MeteoFranceVigilanceClientTest {
 
     @Test
     fun selectsTodayAndTomorrowBulletinsByDateEvenWhenPageOrderIsReversed() {
-        val source = page(yellowToday = "Haute-Marne (52)")
+        val source = page(yellowTomorrow = "Haute-Marne (52)")
         val marker = "Vigilance météo et crues pour "
         val blocks = source.split(marker).drop(1)
         val reversed = marker + blocks[1] + "\n" + marker + blocks[0]
