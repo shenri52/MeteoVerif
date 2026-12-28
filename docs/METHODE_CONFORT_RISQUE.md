@@ -229,7 +229,7 @@ Pour chaque heure locale, appliquer les règles dans cet ordre :
 4. Appliquer ensuite le plancher de vigilance Météo-France à chaque heure et à sa date locale.
 5. Si une variable manque ou si sa définition n'est pas compatible avec le seuil, ne pas lui attribuer le niveau 1. Marquer l'évaluation de ce phénomène/source comme incomplète ; les autres signaux valides restent utilisables. Si un phénomène entier ne peut être évalué par aucune source, signaler une couverture incomplète. Si la vigilance officielle est indisponible, aucun niveau de risque numérique ne peut être affiché. Si la vigilance est verte et qu'aucun modèle ne fournit de signal de risque exploitable, ne pas afficher artificiellement le risque 1 ; le risque reste non évaluable.
 
-La règle numérique est donc : **confort final = niveau le moins favorable ; risque final = niveau le plus élevé, puis plancher officiel**. Les niveaux de confort et de risque restent indépendants.
+La règle est donc : **confort final = niveau le moins favorable ; risque final = vigilance officielle Météo-France**. Les niveaux de confort et de risque restent indépendants.
 
 ## Créneaux
 
@@ -254,10 +254,7 @@ Ces données doivent être vérifiées à chaque échéance et par variable. L'a
 
 Les explications affichées sous les cartes Confort et Risque sont générées à partir des facteurs qui atteignent effectivement le niveau retenu sur la période. Les catégories examinées séparément sont le vent, la température ressentie, les précipitations et les phénomènes explicitement signalés. Une explication ne doit pas attribuer un niveau à un facteur qui n'a pas contribué au calcul. Lorsque des données sont incomplètes, le texte doit le signaler.
 
-Pour le risque, l'explication distingue explicitement trois cas :
-- la vigilance officielle fixe un plancher supérieur au risque calculé à partir des modèles ;
-- les modèles conduisent à un risque supérieur à la vigilance officielle, y compris lorsque celle-ci est verte ;
-- la vigilance et les modèles conduisent au même niveau.
+Le niveau de risque affiché est directement celui de la vigilance officielle Météo-France pour le département et la date concernés. Aucun niveau de risque météorologique indépendant n'est calculé à partir des modèles. Si la vigilance officielle est indisponible ou impossible à associer à une date, le risque reste non évaluable ; il n'est jamais supposé vert.
 
 L'Avis de sortie regroupe les heures consécutives Favorables et Possibles en plages cohérentes, même si leur niveau horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Les périodes défavorables sont séparées et une heure isolée défavorable ou déconseillée reste affichée comme « Heure à éviter ». Les plages ordinaires exigent au moins deux heures continues. Seules les heures entièrement comprises entre le lever et le coucher du soleil sont proposées ; la nuit est exclue. L'avis réutilise les évaluations Confort/Risque et examine la pluie horaire, le vent maximal et les températures ressenties. Le repère de 28 km/h est un critère de confort de sortie (le niveau bascule au-dessus de 28 km/h, soit dès 29 km/h pour une valeur entière), pas un seuil officiel de danger. Au moins trois familles indépendantes doivent fournir les données horaires nécessaires. Au moins 75 % des familles de modèles disponibles doivent écarter la pluie pour un avis favorable ou possible ; les produits d'une même famille ne constituent pas plusieurs votes. Une famille vote « pluie » si l'un de ses modèles disponibles prévoit de la pluie. Un signal dangereux valide d'un seul modèle reste conservé séparément et ne peut pas être effacé par ce vote familial.
 
