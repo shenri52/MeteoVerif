@@ -109,6 +109,9 @@ internal object OutingAssessment {
         if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
             return OutingAdvice.AVOID
         }
+        // A known yellow official warning is already enough to advise caution,
+        // even when forecast-family coverage is incomplete.
+        if (vigilance == DepartmentVigilance.YELLOW) return OutingAdvice.WITH_PRECAUTIONS
         if (hour.comfort == null) return OutingAdvice.NOT_EVALUABLE
 
         val rainVotes = rainFamilyVotes(hour)
@@ -150,8 +153,7 @@ internal object OutingAssessment {
 
         if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
 
-        if (vigilance == DepartmentVigilance.YELLOW ||
-            wetFamilies >= 1 ||
+        if (wetFamilies >= 1 ||
             thermalComfortRank >= 3 ||
             windMaximum > OUTING_WIND_COMFORT_LIMIT_KMH
         ) return OutingAdvice.WITH_PRECAUTIONS
