@@ -498,6 +498,25 @@ class OutingAssessmentTest {
             .contains("conditions globalement favorables"))
     }
 
+    @Test fun yellowVigilanceDoesNotBlameA22KmhWindForPrecautions() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 22.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 21.0, true, true)
+        )
+        val assessment = hour(
+            maxWind = 22.0,
+            vigilance = DepartmentVigilance.YELLOW,
+            signals = signals
+        )
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+        val details = OutingAssessment.details(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertTrue(details.contains("Vigilance officielle Météo-France : jaune"))
+        assertFalse(details.contains("Vent prévu"))
+        assertFalse(details.contains("22 km/h"))
+    }
+
     @Test fun cumulativeRainOverOneMillimeterIsNamedAsTheReasonForPrecautions() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 22.0, true, true, 0.0, 0.6),
@@ -519,6 +538,7 @@ class OutingAssessmentTest {
     }
 
     @Test fun whyListsHeatAndHumidityEvidenceWhenThermalComfortTriggersPrecautions() {
+        val thermalNote = "Température réelle : 32.0 °C ; humidité : 70 % ; Humidex calculé : 39.0."
         val signals = listOf(
             OutingModelSignal(
                 family = WeatherModelFamily.METEO_FRANCE,
@@ -526,9 +546,15 @@ class OutingAssessmentTest {
                 windKmh = 10.0,
                 temperatureAvailable = true,
                 thermalAvailable = true,
-                comfortNotes = listOf(
-                    "Température réelle : 32.0 °C ; humidité : 70 % ; Humidex calculé : 39.0."
-                )
+                comfortNotes = listOf(thermalNote)
+            ),
+            OutingModelSignal(
+                family = WeatherModelFamily.ECMWF,
+                rainExpected = false,
+                windKmh = 10.0,
+                temperatureAvailable = true,
+                thermalAvailable = true,
+                comfortNotes = listOf(thermalNote)
             )
         )
         val assessment = hour(
