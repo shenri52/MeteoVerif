@@ -359,8 +359,13 @@ internal object OutingAssessment {
         val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
             originalHourlyWorst == OutingAdvice.FAVORABLE &&
             cumulativeRainByFamily.values.any { it > 1.0 }
+        val hasAdverseComfortEvidence = hours.any { hour ->
+            (hour.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank &&
+                hour.comfortEvidence.isNotEmpty()
+        }
         val weatherFactorsContributed =
-            weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank || cumulativeRainTriggered
+            weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank ||
+                cumulativeRainTriggered || hasAdverseComfortEvidence
 
         if (weatherFactorsContributed) {
             val comfortEvidence = weatherOnlyHours.flatMap { it.comfortEvidence }.distinct()
