@@ -123,7 +123,7 @@ object InfoclimatClient {
         }
     })
 
-    internal fun decodeCached(json: JSONObject): List<InfoclimatHour> {
+    private fun decodeCached(json: JSONObject): List<InfoclimatHour> {
         val array = json.optJSONArray("hours") ?: org.json.JSONArray()
         return buildList {
             for (i in 0 until array.length()) {
