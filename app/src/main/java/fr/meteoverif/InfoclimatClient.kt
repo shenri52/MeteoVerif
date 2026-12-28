@@ -123,7 +123,7 @@ object InfoclimatClient {
         }
     })
 
-    private fun decodeCached(json: JSONObject): List<InfoclimatHour> {
+    internal fun decodeCached(json: JSONObject): List<InfoclimatHour> {
         val array = json.optJSONArray("hours") ?: org.json.JSONArray()
         return buildList {
             for (i in 0 until array.length()) {
@@ -146,7 +146,7 @@ object InfoclimatClient {
     private fun removeLegacyCacheEntries(preferences: android.content.SharedPreferences) {
         val legacyKeys = preferences.all.keys.filter(::isLegacyCacheKey)
         if (legacyKeys.isEmpty()) return
-        preferences.edit().also { editor -> legacyKeys.forEach(editor::remove) }.apply()
+        preferences.edit().also { editor -> legacyKeys.forEach { editor.remove(it) } }.apply()
     }
 
     internal fun isLegacyCacheKey(key: String): Boolean =
