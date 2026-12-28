@@ -50,7 +50,8 @@ internal data class OutingWindow(
     val endExclusive: Instant,
     val advice: OutingAdvice,
     val hours: List<OutingHourInput>,
-    val isIsolatedHazard: Boolean = false
+    val isIsolatedHazard: Boolean = false,
+    val isDaylight: Boolean = true
 )
 
 internal object OutingAssessment {
@@ -164,7 +165,7 @@ internal object OutingAssessment {
      * unfavourable or discouraged signal is retained as an isolated hazard alert.
      */
     fun windows(hours: List<OutingHourInput>): List<OutingWindow> {
-        val sorted = hours.sortedBy { it.validAt }
+        val sorted = hours.filter { it.isDaylight }.sortedBy { it.validAt }
         val result = mutableListOf<OutingWindow>()
         var group = mutableListOf<OutingHourInput>()
 
