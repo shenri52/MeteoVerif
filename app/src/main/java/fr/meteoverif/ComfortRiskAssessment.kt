@@ -560,9 +560,6 @@ internal object ComfortRiskAssessment {
         DepartmentVigilance.RED -> RiskLevel.VERY_HIGH
     }
 
-    private fun maxComfort(a: ComfortLevel, b: ComfortLevel): ComfortLevel =
-        if (a.rank >= b.rank) a else b
-
     private fun Double.powPointOneSix(): Double = Math.pow(this, 0.16)
 }
 
