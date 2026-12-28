@@ -460,18 +460,16 @@ internal object ComfortRiskAssessment {
         val baseComfort = if (input.rainPersistent) {
             ComfortLevel.entries.first { it.rank == (intensityComfort.rank + 1).coerceAtMost(ComfortLevel.DISCOURAGED.rank) }
         } else intensityComfort
-        val comfort = if (precipitationKind == PrecipitationKind.UNKNOWN && amount > 0.0) {
-            maxComfort(baseComfort, ComfortLevel.UNFAVORABLE)
-        } else {
-            baseComfort
-        }
+        // An unknown precipitation label makes the evidence incomplete, but a tiny
+        // positive amount must not bypass the 0.3 mm/h comfort threshold.
+        val comfort = baseComfort
         val notes = mutableListOf("Intensité moyenne sur %.1f h : %.1f mm/h.".format(
             java.util.Locale.ROOT,
             intervalSeconds.toDouble() / HOUR_SECONDS.toDouble(),
             rateMmPerHour
         ))
         if (precipitationKind == PrecipitationKind.UNKNOWN && amount > 0.0) {
-            notes += "Type de précipitation non identifié : niveau prudent et évaluation incomplète."
+            notes += "Type de précipitation non identifié : nature incertaine, donnée incomplète."
         }
         if (input.rainPersistent) {
             notes += "Pluie mesurable continue sur au moins deux intervalles : la durée dégrade le confort d'un niveau, sans remplacer l'évaluation de l'intensité."
