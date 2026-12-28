@@ -2260,8 +2260,12 @@ class MainActivity : Activity() {
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val hasFinePermission =
             checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!hasCoarsePermission && !hasFinePermission) {
+        val locationPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val precisionPrompted = locationPrefs.getBoolean("precise_location_permission_prompted", false)
+        if (!hasFinePermission && !precisionPrompted) {
+            // Ask once for precise access, including after an upgrade from the old coarse-only version.
             // Android lets the user choose precise or approximate location in this foreground prompt.
+            locationPrefs.edit().putBoolean("precise_location_permission_prompted", true).apply()
             requestPermissions(
                 arrayOf(
                     Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -2269,6 +2273,10 @@ class MainActivity : Activity() {
                 ),
                 4102
             )
+            return
+        }
+        if (!hasCoarsePermission && !hasFinePermission) {
+            weatherStatus.text = "Autorisation refusée. Choisissez une ville manuellement ou activez la localisation dans les paramètres Android."
             return
         }
 
