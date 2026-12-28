@@ -107,76 +107,21 @@ internal object ComfortRiskNarratives {
 
     fun risk(hours: List<HourComfortRisk>, level: RiskLevel?): String {
         if (hours.isEmpty() || hours.any { it.officialVigilance == null } || level == null) {
-            return "Risque non évaluable : la vigilance officielle applicable à toute la période n'a pas pu être vérifiée. Aucun niveau rassurant n'est supposé."
+            return "Risque non évaluable : la vigilance officielle Météo-France n'a pas pu être vérifiée pour toute la période."
         }
-        val models = hours.flatMap { it.models }
-        val modelRisk = listOf(
-            models.maxOfOrNull { it.wind.risk?.rank ?: 0 } ?: 0,
-            models.maxOfOrNull { it.temperature.risk?.rank ?: 0 } ?: 0,
-            models.maxOfOrNull { it.rain.risk?.rank ?: 0 } ?: 0,
-            models.maxOfOrNull { it.phenomena.risk?.rank ?: 0 } ?: 0
-        ).maxOrNull() ?: 0
-        val official = hours.mapNotNull { it.officialVigilance }.maxByOrNull { it.ordinal }!!
-        val officialLabel = when (official) {
-            DepartmentVigilance.GREEN -> "verte"
-            DepartmentVigilance.YELLOW -> "jaune"
-            DepartmentVigilance.ORANGE -> "orange"
-            DepartmentVigilance.RED -> "rouge"
-        }
-        val officialRank = when (official) {
-            DepartmentVigilance.GREEN -> 1
-            DepartmentVigilance.YELLOW -> 2
-            DepartmentVigilance.ORANGE -> 3
-            DepartmentVigilance.RED -> 4
-        }
-        val thermalNotes = models.filter { it.temperature.risk?.rank == modelRisk }
-            .flatMap { it.temperature.notes }
-        val drivers = buildList {
-            if (models.any { it.wind.risk?.rank == modelRisk && modelRisk > 1 }) add("wind")
-            if (models.any { it.temperature.risk?.rank == modelRisk && modelRisk > 1 }) add("temperature")
-            if (models.any { it.rain.risk?.rank == modelRisk && modelRisk > 1 }) add("rain")
-            if (models.any { it.phenomena.risk?.rank == modelRisk && modelRisk > 1 }) add("phenomena")
-        }.distinct()
-        val driverLabels = drivers.mapNotNull { driver ->
-            when (driver) {
-                "wind" -> windRiskDescription(models)
-                "temperature" -> when {
-                    thermalNotes.any { it.contains("Humidex") } -> "la chaleur et l'humidité"
-                    thermalNotes.any { it.contains("Windchill") } -> "le froid ressenti"
-                    else -> "les températures"
-                }
-                "rain" -> "les précipitations"
-                "phenomena" -> "un phénomène météo signalé"
-                else -> null
+        val levels = hours.mapNotNull { it.officialVigilance }.distinct()
+        val labels = levels.map { vigilance ->
+            when (vigilance) {
+                DepartmentVigilance.GREEN -> "verte"
+                DepartmentVigilance.YELLOW -> "jaune"
+                DepartmentVigilance.ORANGE -> "orange"
+                DepartmentVigilance.RED -> "rouge"
             }
         }
-        val modelReason = if (driverLabels.isEmpty()) "les signaux météorologiques exploitables" else driverLabels.joinToString(", ")
-        val officialAgreementDetail = if (driverLabels.isEmpty()) {
-            "les autres signaux disponibles sont cohérents avec ce classement"
+        return if (labels.size == 1) {
+            "Le niveau de risque reprend la vigilance officielle Météo-France : \${labels.single()}."
         } else {
-            "les modèles signalent aussi $modelReason"
+            "La vigilance officielle Météo-France varie sur la période : \${labels.joinToString(" puis ")}."
         }
-        val explanation = when {
-            officialRank > modelRisk ->
-                "Le niveau est fixé par la vigilance officielle ${officialLabel} de Météo-France, qui constitue un plancher de sécurité pour cette date."
-            modelRisk > officialRank ->
-                "La vigilance officielle est ${officialLabel}, mais le risque est relevé en raison de : $modelReason."
-            officialRank > 1 && modelRisk == officialRank ->
-                "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau ; $officialAgreementDetail."
-            officialRank > 1 ->
-                "La vigilance officielle ${officialLabel} de Météo-France impose au minimum ce niveau de risque."
-            modelRisk > 1 ->
-                "La vigilance officielle est verte, mais le risque est relevé en raison de : $modelReason."
-            else ->
-                "Les signaux météo exploitables indiquent un risque très faible ; la vigilance officielle est verte."
-        }
-        val evidence = if (modelRisk >= officialRank) {
-            drivers.flatMap { evidenceFor(models, it, modelRisk, forRisk = true) }.distinct().take(3)
-        } else emptyList()
-        val withEvidence = if (evidence.isEmpty()) explanation
-        else "$explanation Éléments disponibles : ${evidence.joinToString(" ")}"
-        return if (hours.any { it.incomplete }) {
-            "$withEvidence Certaines données restent incomplètes ; le niveau est retenu avec prudence."
-        } else withEvidence
     }
 }
