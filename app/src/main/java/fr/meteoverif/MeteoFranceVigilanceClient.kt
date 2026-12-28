@@ -23,6 +23,16 @@ internal fun meteoFranceWidgetPath(departmentCode: String): String? {
     }
 }
 
+internal fun isAllowedVigilanceWidgetUrl(url: String): Boolean {
+    val parsed = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+    return parsed.scheme.equals("https", ignoreCase = true) &&
+        parsed.host.equals("vigilance.meteofrance.fr", ignoreCase = true) &&
+        (parsed.port == -1 || parsed.port == 443)
+}
+
+internal fun isVigilanceReadingUsable(readAtMillis: Long, nowMillis: Long): Boolean =
+    nowMillis - readAtMillis in 0..6L * 60L * 60L * 1000L
+
 /**
  * Reads the current-day department level from Météo-France's official accessible
  * vigilance page. If the page structure cannot be recognized, returns null rather
@@ -86,23 +96,21 @@ internal object MeteoFranceVigilanceClient {
             .findAll(text).toList()
         if (headings.isEmpty()) return null
 
-        val todayStart = headings[0].range.first
-        val todayEnd = headings.getOrNull(1)?.range?.first ?: text.length
-        val todayHeading = headingLine(text, todayStart)
-        val today = if (parseHeadingDate(todayHeading, expectedToday) == expectedToday) {
-            parseDayLevel(text.substring(todayStart, todayEnd), departmentCode)
-        } else {
-            null
-        }
-
         val expectedTomorrow = expectedToday.plusDays(1)
-        val tomorrow = headings.getOrNull(1)?.let { heading ->
-            val tomorrowEnd = headings.getOrNull(2)?.range?.first ?: text.length
-            val tomorrowHeading = headingLine(text, heading.range.first)
-            if (parseHeadingDate(tomorrowHeading, expectedTomorrow) == expectedTomorrow) {
-                parseDayLevel(text.substring(heading.range.first, tomorrowEnd), departmentCode)
-            } else {
-                null
+        var today: DepartmentVigilance? = null
+        var tomorrow: DepartmentVigilance? = null
+
+        // Do not assume that the first two blocks are today's and tomorrow's:
+        // identify each bulletin by its own heading date before reading its lists.
+        headings.forEachIndexed { index, heading ->
+            val blockEnd = headings.getOrNull(index + 1)?.range?.first ?: text.length
+            val block = text.substring(heading.range.first, blockEnd)
+            val headingText = headingLine(text, heading.range.first)
+            when {
+                parseHeadingDate(headingText, expectedToday) == expectedToday ->
+                    today = parseDayLevel(block, departmentCode)
+                parseHeadingDate(headingText, expectedTomorrow) == expectedTomorrow ->
+                    tomorrow = parseDayLevel(block, departmentCode)
             }
         }
 

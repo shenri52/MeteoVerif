@@ -97,7 +97,7 @@ internal object ComfortRiskNarratives {
 
     fun risk(hours: List<HourComfortRisk>, level: RiskLevel?): String {
         if (hours.isEmpty() || hours.any { it.officialVigilance == null } || level == null) {
-            return "Risque non évaluable : la vigilance officielle Météo-France n'a pas pu être vérifiée pour toute la période."
+            return "Vigilance non évaluable : le bulletin officiel Météo-France n'a pas pu être vérifié pour toute la période."
         }
         val levels = hours.mapNotNull { it.officialVigilance }.distinct()
         val labels = levels.map { vigilance ->
@@ -109,9 +109,9 @@ internal object ComfortRiskNarratives {
             }
         }
         return if (labels.size == 1) {
-            "Le niveau de risque reprend la vigilance officielle Météo-France : ${labels.single()}."
+            "Vigilance officielle Météo-France : ${labels.single()}."
         } else {
-            "La vigilance officielle Météo-France varie sur la période : ${labels.joinToString(" puis ")}."
+            "Vigilance officielle Météo-France variable sur la période : ${labels.joinToString(" puis ")}."
         }
     }
 }

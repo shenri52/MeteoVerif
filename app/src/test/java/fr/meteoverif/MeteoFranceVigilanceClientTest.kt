@@ -105,6 +105,36 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun selectsTodayAndTomorrowBulletinsByDateEvenWhenPageOrderIsReversed() {
+        val source = page(yellowTomorrow = "Haute-Marne (52)")
+        val marker = "Vigilance météo et crues pour "
+        val blocks = source.split(marker).drop(1)
+        val reversed = marker + blocks[1] + "\n" + marker + blocks[0]
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            reversed, "52", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(DepartmentVigilance.GREEN, levels?.today)
+        assertEquals(DepartmentVigilance.YELLOW, levels?.tomorrow)
+    }
+
+    @Test
+    fun lastValidVigilanceReadingRemainsUsableForSixHoursOnly() {
+        val now = 1_800_000_000_000L
+        assertEquals(true, isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L, now))
+        assertEquals(true, isVigilanceReadingUsable(now - 15L * 60L * 1000L, now))
+        assertEquals(false, isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L - 1L, now))
+        assertEquals(false, isVigilanceReadingUsable(now + 1L, now))
+    }
+
+    @Test
+    fun vigilanceWidgetOnlyAllowsHttpsOnTheOfficialHost() {
+        assertEquals(true, isAllowedVigilanceWidgetUrl("https://vigilance.meteofrance.fr/fr/widget-vigilance/test"))
+        assertEquals(false, isAllowedVigilanceWidgetUrl("http://vigilance.meteofrance.fr/fr/widget-vigilance/test"))
+        assertEquals(false, isAllowedVigilanceWidgetUrl("https://example.com/fr/widget-vigilance/test"))
+        assertEquals(false, isAllowedVigilanceWidgetUrl("https://vigilance.meteofrance.fr:8443/fr/widget-vigilance/test"))
+    }
+
+    @Test
     fun usesOfficialSpecialWidgetRoutesForReunionAndMayotte() {
         assertEquals("vigilance/reunion", meteoFranceWidgetPath("974"))
         assertEquals("vigilance/mayotte", meteoFranceWidgetPath("976"))

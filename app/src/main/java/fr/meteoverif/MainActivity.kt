@@ -413,21 +413,54 @@ class MainActivity : Activity() {
         prefs: android.content.SharedPreferences
     ) {
         val now = System.currentTimeMillis()
-        val cachedCode = prefs.getString("vigilance_level_department_code", null)
-        val cachedLevel = prefs.getString("vigilance_current_day_level", null)
-            ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
-        val cachedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
         val currentVigilanceDate = java.time.LocalDate.now(ZoneId.of("Europe/Paris"))
         val tomorrowVigilanceDate = currentVigilanceDate.plusDays(1)
-        val cachedDate = prefs.getString("vigilance_current_day_date", null)
-        val cacheIsFresh = cachedCode == departmentCode &&
-            cachedDate == currentVigilanceDate.toString() &&
-            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
-            now - cachedAt in 0..15L * 60L * 1000L
+        val cachedCode = prefs.getString("vigilance_level_department_code", null)
 
-        if (cacheIsFresh) {
-            if (cachedLevel != null) applyOfficialVigilanceButton(button, departmentCode, cachedLevel)
-            else applyOfficialVigilanceUnavailableButton(button, departmentCode)
+        // At midnight, yesterday's bulletin for tomorrow becomes today's latest valid reading.
+        val cachedTomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
+        val cachedTomorrowAt = prefs.getLong(
+            "vigilance_tomorrow_day_success_at",
+            prefs.getLong("vigilance_current_day_checked_at", 0L)
+        )
+        if (cachedCode == departmentCode &&
+            prefs.getString("vigilance_tomorrow_day_date", null) == currentVigilanceDate.toString() &&
+            cachedTomorrowLevel != null &&
+            isVigilanceReadingUsable(cachedTomorrowAt, now)
+        ) {
+            prefs.edit()
+                .putString("vigilance_current_day_date", currentVigilanceDate.toString())
+                .putString("vigilance_current_day_level", cachedTomorrowLevel)
+                .putLong("vigilance_current_day_success_at", cachedTomorrowAt)
+                .apply()
+        }
+
+        val cachedLevel = prefs.getString("vigilance_current_day_level", null)
+            ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
+        val legacyCheckedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
+        val cachedSuccessAt = prefs.getLong("vigilance_current_day_success_at", legacyCheckedAt)
+        val cachedDate = prefs.getString("vigilance_current_day_date", null)
+        val cacheMatchesDate = cachedCode == departmentCode &&
+            cachedDate == currentVigilanceDate.toString()
+        val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
+            isVigilanceReadingUsable(cachedSuccessAt, now)
+        // Throttle page requests from the last attempt, not the last successful
+        // reading. This also avoids retrying continuously when one date has no bulletin.
+        val cacheIsFresh = cacheMatchesDate &&
+            now - legacyCheckedAt in 0..15L * 60L * 1000L
+
+        // Show a valid cached reading immediately, even while refreshing an older
+        // reading in the background. A reading older than 15 minutes is marked stale,
+        // but remains usable for up to six hours if the official page is unavailable.
+        if (cacheIsUsable) {
+            applyOfficialVigilanceButton(
+                button, departmentCode, cachedLevel!!, cachedSuccessAt,
+                stale = now - cachedSuccessAt > 15L * 60L * 1000L
+            )
+            outingAdvicePanel?.let { renderOutingAdviceSection(it) }
+            if (cacheIsFresh) return
+        } else if (cacheIsFresh) {
+            applyOfficialVigilanceUnavailableButton(button, departmentCode)
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
         }
@@ -446,20 +479,55 @@ class MainActivity : Activity() {
                 ) return@post
 
                 val checkedAt = System.currentTimeMillis()
+                val sameCurrentDateCache = cacheMatchesDate && cachedLevel != null &&
+                    checkedAt - cachedSuccessAt in 0..6L * 60L * 60L * 1000L
+                val tomorrowLevelName = prefs.getString("vigilance_tomorrow_day_level", null)
+                val tomorrowSuccessAt = prefs.getLong(
+                    "vigilance_tomorrow_day_success_at",
+                    legacyCheckedAt
+                )
+                val sameTomorrowDateCache = cachedCode == departmentCode &&
+                    prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
+                    tomorrowLevelName != null &&
+                    isVigilanceReadingUsable(tomorrowSuccessAt, checkedAt)
+
                 val editor = prefs.edit()
                     .putString("vigilance_level_department_code", departmentCode)
                     .putString("vigilance_current_day_date", currentVigilanceDate.toString())
                     .putString("vigilance_tomorrow_day_date", tomorrowVigilanceDate.toString())
                     .putLong("vigilance_current_day_checked_at", checkedAt)
-                if (levels?.today != null) editor.putString("vigilance_current_day_level", levels.today.name)
-                else editor.remove("vigilance_current_day_level")
-                if (levels?.tomorrow != null) editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
-                else editor.remove("vigilance_tomorrow_day_level")
+                if (levels?.today != null) {
+                    editor.putString("vigilance_current_day_level", levels.today.name)
+                        .putLong("vigilance_current_day_success_at", checkedAt)
+                } else if (sameCurrentDateCache) {
+                    // Migrate legacy cache timestamps so failed refreshes cannot extend
+                    // the six-hour validity window by updating the last-attempt time.
+                    editor.putLong("vigilance_current_day_success_at", cachedSuccessAt)
+                } else {
+                    editor.remove("vigilance_current_day_level")
+                        .remove("vigilance_current_day_success_at")
+                }
+                if (levels?.tomorrow != null) {
+                    editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
+                        .putLong("vigilance_tomorrow_day_success_at", checkedAt)
+                } else if (sameTomorrowDateCache) {
+                    editor.putLong("vigilance_tomorrow_day_success_at", tomorrowSuccessAt)
+                } else {
+                    editor.remove("vigilance_tomorrow_day_level")
+                        .remove("vigilance_tomorrow_day_success_at")
+                }
                 editor.apply()
 
-                if (levels?.today != null) applyOfficialVigilanceButton(button, departmentCode, levels.today)
-                else applyOfficialVigilanceUnavailableButton(button, departmentCode)
-                    outingAdvicePanel?.let { renderOutingAdviceSection(it) }
+                val displayedLevel = levels?.today ?: if (sameCurrentDateCache) cachedLevel else null
+                val displayedAt = if (levels?.today != null) checkedAt else cachedSuccessAt
+                if (displayedLevel != null) {
+                    applyOfficialVigilanceButton(
+                        button, departmentCode, displayedLevel, displayedAt, stale = levels?.today == null
+                    )
+                } else {
+                    applyOfficialVigilanceUnavailableButton(button, departmentCode)
+                }
+                outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
     }
@@ -480,18 +548,23 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         val checkedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
         if (prefs.getString("vigilance_level_department_code", null) != departmentCode ||
-            prefs.getString("vigilance_current_day_date", null) != today.toString() ||
-            now - checkedAt !in 0..15L * 60L * 1000L
+            prefs.getString("vigilance_current_day_date", null) != today.toString()
         ) return null
 
-        val levelName = when (date) {
-            today -> prefs.getString("vigilance_current_day_level", null)
+        val levelAndReadAt = when (date) {
+            today -> prefs.getString("vigilance_current_day_level", null) to
+                prefs.getLong("vigilance_current_day_success_at", checkedAt)
             today.plusDays(1) -> if (
                 prefs.getString("vigilance_tomorrow_day_date", null) == date.toString()
-            ) prefs.getString("vigilance_tomorrow_day_level", null) else null
-            else -> null
+            ) {
+                prefs.getString("vigilance_tomorrow_day_level", null) to
+                    prefs.getLong("vigilance_tomorrow_day_success_at", checkedAt)
+            } else null to 0L
+            else -> null to 0L
         }
-        return levelName?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
+        val (levelName, readAt) = levelAndReadAt
+        if (levelName == null || !isVigilanceReadingUsable(readAt, now)) return null
+        return runCatching { DepartmentVigilance.valueOf(levelName) }.getOrNull()
     }
 
     private fun buildComfortRiskInputs(): List<ForecastAssessmentInput> =
@@ -502,7 +575,9 @@ class MainActivity : Activity() {
     private fun applyOfficialVigilanceButton(
         button: Button,
         departmentCode: String,
-        level: DepartmentVigilance
+        level: DepartmentVigilance,
+        readAt: Long,
+        stale: Boolean
     ) {
         val backgroundColor = when (level) {
             DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
@@ -513,7 +588,11 @@ class MainActivity : Activity() {
         val foregroundColor = if (
             level == DepartmentVigilance.YELLOW || level == DepartmentVigilance.ORANGE
         ) Color.BLACK else Color.WHITE
-        button.text = "Vigilance : ${level.label} · département $departmentCode"
+        val readTime = Instant.ofEpochMilli(readAt)
+            .atZone(ZoneId.of("Europe/Paris"))
+            .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+        val readDescription = if (stale) "dernière lecture $readTime" else "lue à $readTime"
+        button.text = "Vigilance : ${level.label} · département $departmentCode · $readDescription"
         button.setTextColor(foregroundColor)
         button.background = rounded(backgroundColor, 12)
     }
@@ -612,13 +691,14 @@ class MainActivity : Activity() {
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                     loadWithOverviewMode = true
                     useWideViewPort = true
                 }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
                         view: WebView?, request: WebResourceRequest
-                    ): Boolean = request.url.host != "vigilance.meteofrance.fr"
+                    ): Boolean = !isAllowedVigilanceWidgetUrl(request.url.toString())
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
@@ -675,7 +755,8 @@ class MainActivity : Activity() {
             val vigilanceButton = Button(this).apply {
                 text = "Ouvrir la vigilance officielle du département $departmentCode"
                 isAllCaps = false
-                textSize = 13f
+                textSize = 12f
+                maxLines = 2
                 setTextColor(Color.WHITE)
                 background = rounded(blue, 12)
                 setOnClickListener {
@@ -695,13 +776,13 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            panel.addView(vigilanceButton, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            panel.addView(vigilanceButton, LinearLayout.LayoutParams(-1, dp(56)).apply {
                 topMargin = dp(8)
             })
             updateOfficialVigilanceButton(departmentCode, vigilanceButton, prefs)
 
             panel.addView(justifiedLabel(
-                "Vignette officielle actualisée automatiquement. La couleur du bouton reprend le niveau départemental maximal annoncé pour aujourd'hui par Météo-France ; si ce niveau ne peut pas être vérifié, le bouton conserve une couleur neutre. Le risque affiché reprend exclusivement la vigilance officielle Météo-France.",
+                "Vignette officielle actualisée automatiquement. La couleur du bouton reprend le niveau départemental maximal annoncé pour aujourd'hui par Météo-France ; si ce niveau ne peut pas être vérifié, le bouton conserve une couleur neutre. La vigilance affichée reprend exclusivement le bulletin officiel Météo-France.",
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
         }
@@ -724,14 +805,18 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The outing periods are derived from the same hourly Comfort/Risk assessments.
-     * They may cross midnight; official vigilance is looked up separately for each date.
+     * The outing periods are derived from the same hourly comfort assessments.
+     * They stay within daylight; official vigilance is looked up for each date.
      */
     private fun renderOutingAdviceSection(container: LinearLayout) {
         container.removeAllViews()
         container.addView(sectionTitle("Avis de sortie"))
-        container.addView(justifiedLabel(
-            "☀️ Les créneaux proposés sont en journée. 🌙 La nuit n'est pas proposée.",
+        container.addView(label(
+            "☀️ Les créneaux proposés sont en journée.",
+            11f, muted
+        ))
+        container.addView(label(
+            "🌙 La nuit n'est pas proposée.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
@@ -794,7 +879,21 @@ class MainActivity : Activity() {
                         thermalAvailable = thermalAvailable,
                         rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
                         rainAmountMm = forecast?.precipitationMmValidated,
-                        gustKmh = gust
+                        gustKmh = gust,
+                        comfortNotes = buildList {
+                            modelAssessment?.temperature
+                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.let { addAll(it.notes) }
+                            modelAssessment?.rain
+                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.notes?.filter {
+                                    it.contains("Pluie mesurable continue") ||
+                                        it.contains("Type de précipitation non identifié")
+                                }?.let { addAll(it) }
+                            modelAssessment?.phenomena
+                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.let { addAll(it.notes) }
+                        }
                     )
                 }
             }
@@ -876,7 +975,7 @@ class MainActivity : Activity() {
                     }
                 })
                 panel.addView(label(
-                    "Confort : ${comfort?.label ?: "Non évalué"}  |  Risque : ${risk?.label ?: "Non évalué"}",
+                    "Confort : ${comfort?.label ?: "Non évalué"}  |  Vigilance : ${risk?.label ?: "Non évalué"}",
                     11f, ink, true
                 ))
                 panel.addView(justifiedLabel(
@@ -1210,9 +1309,9 @@ class MainActivity : Activity() {
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         val comfortRiskMethod = card()
-        comfortRiskMethod.addView(title("Confort et risque : méthode d’évaluation", 14f).apply { setTextColor(blue) })
+        comfortRiskMethod.addView(title("Confort et vigilance officielle : méthode d’évaluation", 14f).apply { setTextColor(blue) })
         comfortRiskMethod.addView(justifiedLabel(
-            "Le confort est évalué à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. MeteoVerif retient les conditions de confort les moins favorables, sans moyenne qui effacerait un signal défavorable crédible. Les explications affichées sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France détermine directement le risque affiché. Aucun score calculé à partir des modèles ne peut le modifier. Si la vigilance applicable à une date ne peut pas être vérifiée, le risque et l'avis de sortie ne sont pas présentés comme rassurants. Un bon confort ne compense jamais un risque. Ces deux évaluations sont présentées ensemble dans chaque avis de sortie, et non dans une rubrique séparée.",
+            "Le confort est évalué à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. MeteoVerif retient les conditions de confort les moins favorables, sans moyenne qui effacerait un signal défavorable crédible. Les explications affichées sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France est affichée telle quelle : vert, jaune, orange ou rouge. Elle n'est jamais recalculée à partir des modèles. Si la vigilance applicable à une date ne peut pas être vérifiée, elle reste non évaluée et aucun avis de sortie rassurant n'est calculé. Le confort et la vigilance restent deux informations indépendantes présentées ensemble dans chaque avis de sortie.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(comfortRiskMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1220,7 +1319,7 @@ class MainActivity : Activity() {
         val slotsMethod = card()
         slotsMethod.addView(title("Avis de sortie et créneaux", 14f).apply { setTextColor(blue) })
         slotsMethod.addView(justifiedLabel(
-            "L'avis de sortie est associé à chaque période continue d'au moins deux heures. Il combine le confort, la vigilance officielle et les signaux horaires de pluie, le vent maximal, les températures ressenties et les phénomènes dangereux. Les trois niveaux sont : Bonne sortie, Avec précautions et À éviter, plus Avis non évaluable.\n\nUne bonne sortie suppose des conditions globalement favorables, un vent maximal ne dépassant pas 28 km/h (bascule dès 29 km/h) et l'absence de signal météo défavorable significatif. Une pluie significative (au moins 0,3 mm/h), un vent supérieur à 28 km/h, une chaleur ou un froid gênant, ou un phénomène dangereux signalé dégrade l'avis. Une forte pluie ne conduit à « À éviter » que si au moins deux familles indépendantes la confirment. La vigilance officielle jaune impose au minimum des précautions ; orange ou rouge conduit à éviter la sortie. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid déjà utilisés par le moteur Confort/Risque.\n\nLes créneaux nocturnes ne sont pas proposés. Chaque heure utilise la vigilance officielle correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé. Les périodes sont présentées selon leur niveau d'avis et leur durée.",
+            "L'avis de sortie est associé à chaque période continue d'au moins deux heures, uniquement en journée. Il combine le confort, la vigilance officielle et les signaux de pluie, de vent, de température et les phénomènes dangereux. Les avis sont : Bonne sortie, Avec précautions, À éviter et Avis non évaluable.\n\nLe vote horaire utilise quatre familles indépendantes : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'est pas compté dans ce vote, car ses cumuls de pluie portent sur trois heures ; son cumul reste évalué sur son intervalle réel. Au moins deux familles doivent fournir les données nécessaires.\n\nUne pluie horaire significative (au moins 0,3 mm/h), un cumul supérieur à 1 mm sur le créneau pour une famille, un vent supérieur à 28 km/h, une chaleur ou un froid gênant, ou un phénomène dangereux signalé peut imposer des précautions. Une forte pluie ne conduit à « À éviter » que si au moins deux familles indépendantes la confirment. Toute vigilance jaune impose des précautions, quel que soit le phénomène (y compris crues ou canicule), car l'application ne connaît pas le parcours ni l'exposition réelle de la promenade. Une vigilance orange ou rouge conduit à éviter la sortie. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid du moteur de confort.\n\nLa nuit n'est pas proposée. Chaque heure utilise le bulletin officiel correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         slotsMethod.addView(justifiedLabel(
@@ -1848,7 +1947,7 @@ class MainActivity : Activity() {
                 }
                 table.addView(line, LinearLayout.LayoutParams(-1, -2))
             }
-            addRow(listOf("Prévisions", "Min période", "Max période", "Écart modèles"), header = true)
+            addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode", "Écart modèles"), header = true)
             addRow(listOf("Température", temp.first, temp.second, temperatureSpread?.let { String.format(Locale.FRANCE, "%.1f °C", it) } ?: "—"), shaded = true)
             addRow(listOf("Pluie", rain.first, rain.second, rainSpread?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"))
             addRow(listOf("Vent", wind.first, wind.second, windSpread?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"), shaded = true)
