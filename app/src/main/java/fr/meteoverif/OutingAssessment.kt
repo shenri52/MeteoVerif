@@ -127,7 +127,6 @@ internal object OutingAssessment {
         ) return OutingAdvice.NOT_EVALUABLE
 
         val thermalComfortRank = hour.thermalComfort?.rank ?: return OutingAdvice.NOT_EVALUABLE
-        if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
 
         val wetFamilies = if (hour.modelSignals.isEmpty()) {
             if (rainVotes.dry < rainVotes.available) 1 else 0
@@ -146,6 +145,8 @@ internal object OutingAssessment {
         if (severeRainFamilies >= 2 || thermalComfortRank >= 4 ||
             (hour.phenomenonRisk?.rank ?: 0) >= RiskLevel.HIGH.rank
         ) return OutingAdvice.AVOID
+
+        if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
 
         if (vigilance == DepartmentVigilance.YELLOW ||
             wetFamilies >= 1 ||
