@@ -285,7 +285,7 @@ internal object ComfortRiskAssessment {
             start = sorted.first().validAt,
             endExclusive = sorted.last().validAt.plusSeconds(HOUR_SECONDS),
             comfort = comfort,
-            risk = risk,
+            risk = null,
             incomplete = sorted.any { it.incomplete } || risk == null || comfort == null
         )
     }
@@ -405,7 +405,7 @@ internal object ComfortRiskAssessment {
         }
         return PhenomenonAssessment(
             comfort = comfort,
-            risk = risk,
+            risk = null,
             incomplete = false,
             notes = buildList {
                 add("Température réelle : %.1f °C ; refroidissement éolien calculé : %.1f.".format(
@@ -483,7 +483,7 @@ internal object ComfortRiskAssessment {
         if (intervalSeconds > HOUR_SECONDS) notes += "Cumul conservé sur sa période réelle, sans ventilation horaire."
         return PhenomenonAssessment(
             comfort = comfort,
-            risk = risk,
+            risk = null,
             incomplete = probability == null || probability == 0 && amount > 0.0 ||
                 intervalSeconds > HOUR_SECONDS || precipitationKind == PrecipitationKind.UNKNOWN && amount > 0.0,
             notes = notes
