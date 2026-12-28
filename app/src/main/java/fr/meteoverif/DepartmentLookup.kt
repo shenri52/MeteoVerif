@@ -39,7 +39,10 @@ object DepartmentLookup {
         }
     }
 
-    fun findDepartmentName(departmentCode: String): String? {
+    fun findDepartmentName(departmentCode: String): String? =
+        findDepartmentDetails(departmentCode)?.first
+
+    fun findDepartmentDetails(departmentCode: String): Pair<String, String?>? {
         if (!departmentCode.matches(Regex("(?:[0-9]{2,3}|2A|2B)"))) return null
         val address = "https://geo.api.gouv.fr/departements/$departmentCode?fields=nom&format=json"
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
@@ -54,14 +57,25 @@ object DepartmentLookup {
             val status = connection.responseCode
             if (status !in 200..299) return null
             val body = BoundedIo.readText(connection.inputStream, 64L * 1024L)
-            return parseDepartmentName(body)
+            val name = parseDepartmentName(body) ?: return null
+            return name to departmentPageSlugFromName(name)
         } finally {
             connection.disconnect()
         }
     }
 
+    internal fun departmentPageSlugFromName(name: String): String? {
+        val normalized = Normalizer.normalize(name, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace("’", "'")
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+        return normalized.takeIf { it.isNotEmpty() }
+    }
+
     internal fun parseDepartmentName(response: String): String? =
-        Regex(""""nom"\\s*:\\s*"([^"]+)"""")
+        Regex(""""nom"\s*:\s*"([^"]+)"""")
             .find(response)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
 
     fun findDepartmentPageSlug(departmentCode: String): String? {
@@ -85,18 +99,8 @@ object DepartmentLookup {
         }
     }
 
-    internal fun parseDepartmentPageSlug(response: String): String? {
-        val name = Regex(""""nom"\s*:\s*"([^"]+)"""")
-            .find(response)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: return null
-        val normalized = Normalizer.normalize(name, Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .lowercase(Locale.ROOT)
-            .replace("’", "'")
-            .replace(Regex("[^a-z0-9]+"), "-")
-            .trim('-')
-        return normalized.takeIf { it.isNotEmpty() }
-    }
+    internal fun parseDepartmentPageSlug(response: String): String? =
+        parseDepartmentName(response)?.let(::departmentPageSlugFromName)
 
     internal fun parseDepartmentCode(response: String): String? {
         // Keep this parser independent of Android's org.json implementation so
