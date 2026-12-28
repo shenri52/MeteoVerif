@@ -52,7 +52,10 @@ object OpenMeteoClient {
     }
 
     private fun cacheKey(latitude: Double, longitude: Double, timezone: String, model: String): String =
-        "forecast_utc_v2_" + model + "_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_') + "_" + timezone.hashCode()
+        "forecast_utc_v2_" + model + "_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_') + "_" + timezoneCacheSegment(timezone)
+
+    internal fun timezoneCacheSegment(timezone: String): String =
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(timezone.toByteArray(Charsets.UTF_8))
 
     private fun encode(snapshot: WeatherSnapshot) = JSONObject().put("hourly", JSONArray().apply {
         snapshot.hourly.forEach { h ->
@@ -81,7 +84,7 @@ object OpenMeteoClient {
                 ) ?: continue
                 add(HourlyForecast(
                     item.optString("time"), temperature,
-                    item.optInt("probability", -1).takeIf { !item.isNull("probability") },
+                    WeatherValueValidation.percentageInt(item.optInt("probability", -1).takeIf { !item.isNull("probability") }),
                     WeatherValueValidation.percentageInt(item.optInt("humidity", -1).takeIf { !item.isNull("humidity") }),
                     WeatherValueValidation.nonNegative(item.optDouble("wind").takeIf { !item.isNull("wind") }),
                     item.optDouble("rain").takeIf { !item.isNull("rain") },
@@ -143,7 +146,7 @@ object OpenMeteoClient {
                         ) ?: continue
                         add(HourlyForecast(
                             localTime, temperature,
-                            probabilities?.let { values -> values.optInt(i, -1).takeIf { i < values.length() && !values.isNull(i) } },
+                            probabilities?.let { values -> WeatherValueValidation.percentageInt(values.optInt(i, -1).takeIf { i < values.length() && !values.isNull(i) }) },
                             humidities?.let { values -> WeatherValueValidation.percentageInt(values.optInt(i, -1).takeIf { i < values.length() && !values.isNull(i) }) },
                             winds?.let { values -> WeatherValueValidation.nonNegative(values.optDouble(i).takeIf { i < values.length() && !values.isNull(i) }) },
                             rains?.let { values -> values.optDouble(i).takeIf { i < values.length() && !values.isNull(i) } },
