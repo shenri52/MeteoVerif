@@ -478,7 +478,7 @@ class MainActivity : Activity() {
 
                 val checkedAt = System.currentTimeMillis()
                 val sameCurrentDateCache = cacheMatchesDate && cachedLevel != null &&
-                    now - cachedSuccessAt in 0..6L * 60L * 60L * 1000L
+                    checkedAt - cachedSuccessAt in 0..6L * 60L * 60L * 1000L
                 val tomorrowLevelName = prefs.getString("vigilance_tomorrow_day_level", null)
                 val tomorrowSuccessAt = prefs.getLong(
                     "vigilance_tomorrow_day_success_at",
@@ -487,7 +487,7 @@ class MainActivity : Activity() {
                 val sameTomorrowDateCache = cachedCode == departmentCode &&
                     prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
                     tomorrowLevelName != null &&
-                    isVigilanceReadingUsable(tomorrowSuccessAt, now)
+                    isVigilanceReadingUsable(tomorrowSuccessAt, checkedAt)
 
                 val editor = prefs.edit()
                     .putString("vigilance_level_department_code", departmentCode)
@@ -497,14 +497,20 @@ class MainActivity : Activity() {
                 if (levels?.today != null) {
                     editor.putString("vigilance_current_day_level", levels.today.name)
                         .putLong("vigilance_current_day_success_at", checkedAt)
-                } else if (!sameCurrentDateCache) {
+                } else if (sameCurrentDateCache) {
+                    // Migrate legacy cache timestamps so failed refreshes cannot extend
+                    // the six-hour validity window by updating the last-attempt time.
+                    editor.putLong("vigilance_current_day_success_at", cachedSuccessAt)
+                } else {
                     editor.remove("vigilance_current_day_level")
                         .remove("vigilance_current_day_success_at")
                 }
                 if (levels?.tomorrow != null) {
                     editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
                         .putLong("vigilance_tomorrow_day_success_at", checkedAt)
-                } else if (!sameTomorrowDateCache) {
+                } else if (sameTomorrowDateCache) {
+                    editor.putLong("vigilance_tomorrow_day_success_at", tomorrowSuccessAt)
+                } else {
                     editor.remove("vigilance_tomorrow_day_level")
                         .remove("vigilance_tomorrow_day_success_at")
                 }
