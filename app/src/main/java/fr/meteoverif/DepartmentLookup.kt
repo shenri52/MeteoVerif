@@ -39,6 +39,31 @@ object DepartmentLookup {
         }
     }
 
+    fun findDepartmentName(departmentCode: String): String? {
+        if (!departmentCode.matches(Regex("(?:[0-9]{2,3}|2A|2B)"))) return null
+        val address = "https://geo.api.gouv.fr/departements/$departmentCode?fields=nom&format=json"
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 10000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "MeteoVerif-Android")
+        }
+
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) return null
+            val body = BoundedIo.readText(connection.inputStream, 64L * 1024L)
+            return parseDepartmentName(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    internal fun parseDepartmentName(response: String): String? =
+        Regex(""""nom"\\s*:\\s*"([^"]+)"""")
+            .find(response)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+
     fun findDepartmentPageSlug(departmentCode: String): String? {
         if (!departmentCode.matches(Regex("(?:[0-9]{2,3}|2A|2B)"))) return null
         val address = "https://geo.api.gouv.fr/departements/$departmentCode?fields=nom&format=json"
