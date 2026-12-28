@@ -96,6 +96,30 @@ class MeteoFranceVigilanceClientTest {
         assertNull(MeteoFranceVigilanceClient.parseCurrentDayLevel(page(), "XX", LocalDate.of(2026, 12, 26)))
     }
     @Test
+    fun missingEmptyYellowListDoesNotHideAnOfficialRedAlert() {
+        val noYellowList = page(redToday = "Haute-Marne (52)")
+            .replace("Nom des départements en vigilance jaune:", "Liste jaune indisponible")
+        assertEquals(
+            DepartmentVigilance.RED,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(
+                noYellowList, "52", LocalDate.of(2026, 12, 26)
+            )
+        )
+    }
+
+    @Test
+    fun missingEmptyYellowListDoesNotHideAnOfficialOrangeAlert() {
+        val noYellowList = page(orangeToday = "Haute-Marne (52)")
+            .replace("Nom des départements en vigilance jaune:", "Liste jaune indisponible")
+        assertEquals(
+            DepartmentVigilance.ORANGE,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(
+                noYellowList, "52", LocalDate.of(2026, 12, 26)
+            )
+        )
+    }
+
+    @Test
     fun parsesTodayAndTomorrowIndependently() {
         val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
             page(redToday = "Haute-Marne (52)", yellowTomorrow = "Haute-Marne (52)"),
