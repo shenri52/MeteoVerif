@@ -260,6 +260,15 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun vigilanceReadingRemainsUsableForSixHours() {
+        val now = 10L * 60L * 60L * 1000L
+        assertTrue(isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L, now))
+        assertTrue(isVigilanceReadingUsable(now - 15L * 60L * 1000L, now))
+        assertFalse(isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L - 1L, now))
+        assertFalse(isVigilanceReadingUsable(now + 1L, now))
+    }
+
+    @Test
     fun validatesTomorrowAcrossTheYearBoundary() {
         val yearEndPage = page()
             .replace("Samedi 26 décembre", "Jeudi 31 décembre")
