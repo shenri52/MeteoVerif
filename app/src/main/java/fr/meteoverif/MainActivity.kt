@@ -413,21 +413,40 @@ class MainActivity : Activity() {
         prefs: android.content.SharedPreferences
     ) {
         val now = System.currentTimeMillis()
-        val cachedCode = prefs.getString("vigilance_level_department_code", null)
-        val cachedLevel = prefs.getString("vigilance_current_day_level", null)
-            ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
-        val cachedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
         val currentVigilanceDate = java.time.LocalDate.now(ZoneId.of("Europe/Paris"))
         val tomorrowVigilanceDate = currentVigilanceDate.plusDays(1)
+        val cachedCode = prefs.getString("vigilance_level_department_code", null)
+
+        // At midnight, yesterday's bulletin for tomorrow becomes today's latest valid reading.
+        val cachedTomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
+        val cachedTomorrowAt = prefs.getLong(
+            "vigilance_tomorrow_day_success_at",
+            prefs.getLong("vigilance_current_day_checked_at", 0L)
+        )
+        if (cachedCode == departmentCode &&
+            prefs.getString("vigilance_tomorrow_day_date", null) == currentVigilanceDate.toString() &&
+            cachedTomorrowLevel != null &&
+            now - cachedTomorrowAt in 0..6L * 60L * 60L * 1000L
+        ) {
+            prefs.edit()
+                .putString("vigilance_current_day_date", currentVigilanceDate.toString())
+                .putString("vigilance_current_day_level", cachedTomorrowLevel)
+                .putLong("vigilance_current_day_success_at", cachedTomorrowAt)
+                .apply()
+        }
+
+        val cachedLevel = prefs.getString("vigilance_current_day_level", null)
+            ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
+        val legacyCheckedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
+        val cachedSuccessAt = prefs.getLong("vigilance_current_day_success_at", legacyCheckedAt)
         val cachedDate = prefs.getString("vigilance_current_day_date", null)
-        val cacheIsFresh = cachedCode == departmentCode &&
-            cachedDate == currentVigilanceDate.toString() &&
-            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
-            now - cachedAt in 0..15L * 60L * 1000L
+        val cacheMatchesDate = cachedCode == departmentCode &&
+            cachedDate == currentVigilanceDate.toString()
+        val cacheIsFresh = cacheMatchesDate && cachedLevel != null &&
+            now - cachedSuccessAt in 0..15L * 60L * 1000L
 
         if (cacheIsFresh) {
-            if (cachedLevel != null) applyOfficialVigilanceButton(button, departmentCode, cachedLevel)
-            else applyOfficialVigilanceUnavailableButton(button, departmentCode)
+            applyOfficialVigilanceButton(button, departmentCode, cachedLevel!!, cachedSuccessAt, stale = false)
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
         }
@@ -446,20 +465,49 @@ class MainActivity : Activity() {
                 ) return@post
 
                 val checkedAt = System.currentTimeMillis()
+                val sameCurrentDateCache = cacheMatchesDate && cachedLevel != null &&
+                    now - cachedSuccessAt in 0..6L * 60L * 60L * 1000L
+                val tomorrowLevelName = prefs.getString("vigilance_tomorrow_day_level", null)
+                val tomorrowSuccessAt = prefs.getLong(
+                    "vigilance_tomorrow_day_success_at",
+                    legacyCheckedAt
+                )
+                val sameTomorrowDateCache = cachedCode == departmentCode &&
+                    prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
+                    tomorrowLevelName != null &&
+                    now - tomorrowSuccessAt in 0..6L * 60L * 60L * 1000L
+
                 val editor = prefs.edit()
                     .putString("vigilance_level_department_code", departmentCode)
                     .putString("vigilance_current_day_date", currentVigilanceDate.toString())
                     .putString("vigilance_tomorrow_day_date", tomorrowVigilanceDate.toString())
                     .putLong("vigilance_current_day_checked_at", checkedAt)
-                if (levels?.today != null) editor.putString("vigilance_current_day_level", levels.today.name)
-                else editor.remove("vigilance_current_day_level")
-                if (levels?.tomorrow != null) editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
-                else editor.remove("vigilance_tomorrow_day_level")
+                if (levels?.today != null) {
+                    editor.putString("vigilance_current_day_level", levels.today.name)
+                        .putLong("vigilance_current_day_success_at", checkedAt)
+                } else if (!sameCurrentDateCache) {
+                    editor.remove("vigilance_current_day_level")
+                        .remove("vigilance_current_day_success_at")
+                }
+                if (levels?.tomorrow != null) {
+                    editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
+                        .putLong("vigilance_tomorrow_day_success_at", checkedAt)
+                } else if (!sameTomorrowDateCache) {
+                    editor.remove("vigilance_tomorrow_day_level")
+                        .remove("vigilance_tomorrow_day_success_at")
+                }
                 editor.apply()
 
-                if (levels?.today != null) applyOfficialVigilanceButton(button, departmentCode, levels.today)
-                else applyOfficialVigilanceUnavailableButton(button, departmentCode)
-                    outingAdvicePanel?.let { renderOutingAdviceSection(it) }
+                val displayedLevel = levels?.today ?: if (sameCurrentDateCache) cachedLevel else null
+                val displayedAt = if (levels?.today != null) checkedAt else cachedSuccessAt
+                if (displayedLevel != null) {
+                    applyOfficialVigilanceButton(
+                        button, departmentCode, displayedLevel, displayedAt, stale = levels?.today == null
+                    )
+                } else {
+                    applyOfficialVigilanceUnavailableButton(button, departmentCode)
+                }
+                outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
     }
@@ -480,18 +528,23 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         val checkedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
         if (prefs.getString("vigilance_level_department_code", null) != departmentCode ||
-            prefs.getString("vigilance_current_day_date", null) != today.toString() ||
-            now - checkedAt !in 0..15L * 60L * 1000L
+            prefs.getString("vigilance_current_day_date", null) != today.toString()
         ) return null
 
-        val levelName = when (date) {
-            today -> prefs.getString("vigilance_current_day_level", null)
+        val levelAndReadAt = when (date) {
+            today -> prefs.getString("vigilance_current_day_level", null) to
+                prefs.getLong("vigilance_current_day_success_at", checkedAt)
             today.plusDays(1) -> if (
                 prefs.getString("vigilance_tomorrow_day_date", null) == date.toString()
-            ) prefs.getString("vigilance_tomorrow_day_level", null) else null
-            else -> null
+            ) {
+                prefs.getString("vigilance_tomorrow_day_level", null) to
+                    prefs.getLong("vigilance_tomorrow_day_success_at", checkedAt)
+            } else null to 0L
+            else -> null to 0L
         }
-        return levelName?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
+        val (levelName, readAt) = levelAndReadAt
+        if (levelName == null || now - readAt !in 0..6L * 60L * 60L * 1000L) return null
+        return runCatching { DepartmentVigilance.valueOf(levelName) }.getOrNull()
     }
 
     private fun buildComfortRiskInputs(): List<ForecastAssessmentInput> =
@@ -502,7 +555,9 @@ class MainActivity : Activity() {
     private fun applyOfficialVigilanceButton(
         button: Button,
         departmentCode: String,
-        level: DepartmentVigilance
+        level: DepartmentVigilance,
+        readAt: Long,
+        stale: Boolean
     ) {
         val backgroundColor = when (level) {
             DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
@@ -513,7 +568,11 @@ class MainActivity : Activity() {
         val foregroundColor = if (
             level == DepartmentVigilance.YELLOW || level == DepartmentVigilance.ORANGE
         ) Color.BLACK else Color.WHITE
-        button.text = "Vigilance : ${level.label} · département $departmentCode"
+        val readTime = Instant.ofEpochMilli(readAt)
+            .atZone(ZoneId.of("Europe/Paris"))
+            .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+        val readDescription = if (stale) "dernière lecture $readTime" else "lue à $readTime"
+        button.text = "Vigilance : ${level.label} · département $departmentCode · $readDescription"
         button.setTextColor(foregroundColor)
         button.background = rounded(backgroundColor, 12)
     }
