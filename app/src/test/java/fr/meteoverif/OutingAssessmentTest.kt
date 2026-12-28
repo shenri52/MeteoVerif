@@ -672,13 +672,14 @@ class OutingAssessmentTest {
             signals = signals,
             comfortEvidence = listOf(
                 "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.4 mm/h.",
-                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.5 mm/h."
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.5 mm/h.",
+                "Pluie — ECMWF : Intensité moyenne sur 1.0 h : 0.5 mm/h."
             )
         )
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie : Météo-France — Intensité moyenne sur 1 h : de 0,4 à 0,5 mm/h selon les heures."))
+        assertTrue(details.contains("Pluie : Météo-France — Intensité moyenne sur 1 h : de 0,4 à 0,5 mm/h selon les heures; ECMWF — Intensité moyenne sur 1 h : 0,5 mm/h."))
         assertFalse(details.contains("Pluie prévue :"))
         assertEquals(1, Regex("Pluie").findAll(details).count())
     }
