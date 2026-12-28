@@ -118,6 +118,14 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun lastValidVigilanceReadingRemainsUsableForSixHoursOnly() {
+        val now = 1_800_000_000_000L
+        assertEquals(true, isVigilanceReadingUsable(now - 5L * 60L * 60L * 1000L, now))
+        assertEquals(false, isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L - 1L, now))
+        assertEquals(false, isVigilanceReadingUsable(now + 1L, now))
+    }
+
+    @Test
     fun vigilanceWidgetOnlyAllowsHttpsOnTheOfficialHost() {
         assertEquals(true, isAllowedVigilanceWidgetUrl("https://vigilance.meteofrance.fr/fr/widget-vigilance/test"))
         assertEquals(false, isAllowedVigilanceWidgetUrl("http://vigilance.meteofrance.fr/fr/widget-vigilance/test"))
