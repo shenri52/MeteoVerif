@@ -169,7 +169,18 @@ internal object OutingAssessment {
         fun flushGroup() {
             if (group.isEmpty()) return
             val hourlyAdvice = group.map(::evaluate)
-            val worst = hourlyAdvice.maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
+            val hourlyWorst = hourlyAdvice.maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
+            val cumulativeRainFamilies = group.flatMap { it.modelSignals }
+                .groupBy { it.family }
+                .count { (_, signals) ->
+                    signals.mapNotNull { it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 } }
+                        .sum() > 1.0
+                }
+            val worst = if (cumulativeRainFamilies > 0 && hourlyWorst == OutingAdvice.FAVORABLE) {
+                OutingAdvice.WITH_PRECAUTIONS
+            } else {
+                hourlyWorst
+            }
             val isolatedHazard = group.size == 1 &&
                 worst.rank >= OutingAdvice.AVOID.rank
             if (group.size >= 2 || isolatedHazard) {
