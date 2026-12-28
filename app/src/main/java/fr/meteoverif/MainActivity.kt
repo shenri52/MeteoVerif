@@ -446,21 +446,21 @@ class MainActivity : Activity() {
             "vigilance_tomorrow_day_success_at",
             legacyCheckedAt
         )
-        val tomorrowCacheWithinValidity = cachedTomorrowLevel == null ||
-            isVigilanceReadingUsable(cachedTomorrowReadAt, now)
-        val cacheIsFresh = cacheMatchesDate && cachedLevel != null &&
-            isVigilanceReadingUsable(cachedSuccessAt, now) &&
-            tomorrowCacheWithinValidity &&
-            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
+        val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
+            isVigilanceReadingUsable(cachedSuccessAt, now)
+        val cacheIsFresh = cacheIsUsable &&
             now - legacyCheckedAt in 0..15L * 60L * 1000L
 
-        if (cacheIsFresh) {
+        // Show a valid cached reading immediately, even while refreshing an older
+        // reading in the background. A reading older than 15 minutes is marked stale,
+        // but remains usable for up to six hours if the official page is unavailable.
+        if (cacheIsUsable) {
             applyOfficialVigilanceButton(
                 button, departmentCode, cachedLevel!!, cachedSuccessAt,
-                stale = now - cachedSuccessAt > 15L * 60L * 1000L
+                stale = !cacheIsFresh
             )
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
-            return
+            if (cacheIsFresh) return
         }
 
         worker.execute {
