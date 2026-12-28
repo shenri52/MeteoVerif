@@ -281,7 +281,6 @@ internal object OutingAssessment {
             }
         }
         val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
-            weatherOnlyWorst == OutingAdvice.FAVORABLE &&
             cumulativeRainByFamily.values.any { it > 1.0 }
         val weatherFactorsContributed =
             weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank || cumulativeRainTriggered
