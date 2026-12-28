@@ -585,7 +585,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun thunderstormSignalRaisesRiskWithoutBeingAveragedAway() {
+    fun thunderstormSignalRemainsInComfortWithoutModelRisk() {
         val assessment = ComfortRiskAssessment.assessModel(
             input(weatherDescription = "Orage avec pluie")
         )
@@ -596,7 +596,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun hailSignalRaisesRiskAndRemainsExplicit() {
+    fun hailSignalRemainsInComfortAndDetails() {
         val assessment = ComfortRiskAssessment.assessModel(
             input(weatherDescription = "Averses de grêle")
         )
@@ -605,7 +605,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun freezingRainIsTreatedAsASeparateVeryHighRiskPhenomenon() {
+    fun freezingRainIsTreatedAsADiscouragedComfortPhenomenon() {
         val assessment = ComfortRiskAssessment.assessModel(
             input(weatherDescription = "Pluie verglaçante", precipitationMm = 1.0)
         )
