@@ -38,6 +38,20 @@ internal object DaylightCalculator {
         return !instant.isBefore(period.sunrise) && instant.isBefore(period.sunset)
     }
 
+    fun coversDaylightInterval(
+        start: Instant,
+        durationSeconds: Long,
+        latitude: Double,
+        longitude: Double,
+        zone: ZoneId
+    ): Boolean? {
+        if (durationSeconds <= 0L) return null
+        val lastSecond = start.plusSeconds(durationSeconds - 1L)
+        val startIsDaylight = isDaylight(start, latitude, longitude, zone) ?: return null
+        val endIsDaylight = isDaylight(lastSecond, latitude, longitude, zone) ?: return null
+        return startIsDaylight && endIsDaylight
+    }
+
     private fun solarEventUtc(
         date: LocalDate,
         latitude: Double,
