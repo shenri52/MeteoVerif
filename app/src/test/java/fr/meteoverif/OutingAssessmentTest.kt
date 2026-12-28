@@ -505,7 +505,7 @@ class OutingAssessmentTest {
         )
         val assessment = hour(
             maxWind = 22.0,
-            vigilance = DepartmentVigilance.YELLOW,
+            official = DepartmentVigilance.YELLOW,
             signals = signals
         )
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
