@@ -1362,7 +1362,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
             gravity = Gravity.START
             textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
+            applyInterWordJustification()
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
             // Les paragraphes ne contiennent plus d'URL longues : les liens sont affichés séparément.
@@ -1484,8 +1484,7 @@ class MainActivity : Activity() {
         fun excludedDescription(value: String) = justifiedLabel(value, 12f, ink).apply {
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
-            breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
-            hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+            applySimpleBreakStrategy()
         }
         excludedModels.addView(label("Abandonnés", 13f, blue, true).apply { setPadding(0, dp(2), 0, dp(3)) })
         excludedModels.addView(excludedDescription(
@@ -2463,7 +2462,7 @@ class MainActivity : Activity() {
         label(value, size, color, bold).apply {
             gravity = Gravity.START
             textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
+            applyInterWordJustification()
         }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
