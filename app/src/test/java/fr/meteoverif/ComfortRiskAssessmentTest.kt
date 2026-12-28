@@ -450,7 +450,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun appliesDifferentOfficialFloorsToHoursAcrossMidnight() {
+    fun mapsEachDateToItsOwnOfficialVigilanceAcrossMidnight() {
         val today = ComfortRiskAssessment.assessHour(
             t0, listOf(input()), DepartmentVigilance.GREEN
         )
@@ -552,7 +552,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun officialVigilanceLevelsAreAnAbsoluteRiskFloor() {
+    fun officialVigilanceLevelsMapExactlyToDisplayedRisk() {
         val cases = listOf(
             DepartmentVigilance.GREEN to RiskLevel.VERY_LOW,
             DepartmentVigilance.YELLOW to RiskLevel.MODERATE,
