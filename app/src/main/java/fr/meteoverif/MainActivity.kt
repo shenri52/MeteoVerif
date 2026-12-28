@@ -443,10 +443,14 @@ class MainActivity : Activity() {
         val cacheMatchesDate = cachedCode == departmentCode &&
             cachedDate == currentVigilanceDate.toString()
         val cacheIsFresh = cacheMatchesDate && cachedLevel != null &&
-            now - cachedSuccessAt in 0..15L * 60L * 1000L
+            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
+            now - legacyCheckedAt in 0..15L * 60L * 1000L
 
         if (cacheIsFresh) {
-            applyOfficialVigilanceButton(button, departmentCode, cachedLevel!!, cachedSuccessAt, stale = false)
+            applyOfficialVigilanceButton(
+                button, departmentCode, cachedLevel!!, cachedSuccessAt,
+                stale = now - cachedSuccessAt > 15L * 60L * 1000L
+            )
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
         }
