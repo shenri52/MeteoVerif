@@ -45,7 +45,7 @@ internal data class ForecastCardData(
             }
         }
     val rainExpected: Boolean =
-        (rainIntensityMmPerHour?.let { it >= 0.3 } == true) ||
+        (precipitationMmValidated?.let { it >= 0.1 } == true) ||
             (precipitationProbabilityForDisplay?.let { it >= 40 } == true)
 
     fun precipitationDisplayInstant(): Instant? =
