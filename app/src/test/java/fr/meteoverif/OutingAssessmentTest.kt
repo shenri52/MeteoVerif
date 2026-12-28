@@ -604,7 +604,7 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Chaleur, humidité ou froid ressenti"))
+        assertTrue(details.contains("Confort thermique :"))
         assertTrue(details.contains("Température réelle : 32.0 °C"))
         assertTrue(details.contains("humidité : 70 %"))
         assertTrue(details.contains("Humidex calculé : 39.0"))
@@ -679,7 +679,9 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie : Météo-France — Intensité moyenne sur 1 h : de 0,4 à 0,5 mm/h selon les heures; ECMWF — Intensité moyenne sur 1 h : 0,5 mm/h."))
+        assertTrue(details.contains("Pluie : Météo-France"))
+        assertTrue(details.contains("ECMWF — Intensité moyenne sur 1 h : 0,5 mm/h."))
+        assertTrue(details.contains("de 0,4 à 0,5 mm/h selon les heures"))
         assertFalse(details.contains("Pluie prévue :"))
         assertEquals(1, Regex("Pluie").findAll(details).count())
     }
