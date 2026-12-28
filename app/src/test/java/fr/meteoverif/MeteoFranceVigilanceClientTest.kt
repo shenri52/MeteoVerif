@@ -129,6 +129,17 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun unrelatedDepartmentMentionAfterYellowListDoesNotCreateFalseYellowAlert() {
+        val pageWithUnrelatedMention = page(
+            yellowTomorrow = "Bouches-du-Rhône (13)\\nVaucluse (84)"
+        ) + "\\nVotre vigilance en outre-mer\\nInformation sans rapport : Haute-Marne (52)"
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            pageWithUnrelatedMention, "52", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(DepartmentVigilance.GREEN, levels?.tomorrow)
+    }
+
+    @Test
     fun validatesTomorrowAcrossTheYearBoundary() {
         val yearEndPage = page()
             .replace("Samedi 26 décembre", "Jeudi 31 décembre")
