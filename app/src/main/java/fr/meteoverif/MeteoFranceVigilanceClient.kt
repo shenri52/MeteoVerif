@@ -160,18 +160,18 @@ internal object MeteoFranceVigilanceClient {
             "Définition de la vigilance jaune"
         ) ?: return null
 
-        val yellowCount = Regex(
-            "\\b([0-9]+)\\s+départements?\\s+en\\s+jaune\\b",
-            RegexOption.IGNORE_CASE
-        ).find(dayText)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val yellowListStart = dayText.indexOf(
             "nom des départements en vigilance jaune",
             ignoreCase = true
         ).takeIf { it >= 0 }
+        val countSection = if (yellowListStart == null) dayText else dayText.substring(0, yellowListStart)
+        val yellowCount = Regex(
+            "\\b([0-9]+)\\s+départements?\\s+en\\s+jaune\\b",
+            RegexOption.IGNORE_CASE
+        ).find(countSection)?.groupValues?.getOrNull(1)?.toIntOrNull()
 
-        // Only inspect the actual yellow-department list. Looking from the count
-        // heading to the end of the bulletin can accidentally match a department
-        // mentioned in unrelated page content and create a false yellow alert.
+        // Only inspect the actual yellow-department list. Never search unrelated
+        // text later in the bulletin for a department code.
         if (yellowListStart == null) return if (yellowCount == 0) DepartmentVigilance.GREEN else null
         val yellowEnd = listOf(
             dayText.indexOf("Définition de la vigilance verte", yellowListStart, ignoreCase = true),
@@ -179,6 +179,9 @@ internal object MeteoFranceVigilanceClient {
             dayText.indexOf("Votre vigilance en outre-mer", yellowListStart, ignoreCase = true)
         ).filter { it >= 0 }.minOrNull() ?: dayText.length
         val yellow = dayText.substring(yellowListStart, yellowEnd)
+        val listedYellowCount = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
+            .findAll(yellow).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().count()
+        if (yellowCount != null && listedYellowCount != yellowCount) return null
 
         return when {
             codePattern.containsMatchIn(red) -> DepartmentVigilance.RED
