@@ -92,7 +92,6 @@ internal data class ComfortRiskWindow(
  */
 internal object ComfortRiskAssessment {
     private const val HOUR_SECONDS = 3600L
-    private const val MIN_RAIN_MM = 0.1
 
     fun humidexC(temperatureC: Double, humidityPercent: Double): Double? {
         if (!temperatureC.isFinite() || temperatureC <= 15.0) return null
@@ -326,7 +325,7 @@ internal object ComfortRiskAssessment {
                 GustDefinition.UNKNOWN ->
                     "Rafale signalée : %.1f km/h ; définition inconnue.".format(java.util.Locale.ROOT, gust)
             }
-            if (gust < WIND_GUST_DANGER_KMH) notes += " Seuils intermédiaires de rafales non définis."
+            if (gust < 100.0) notes += " Seuils intermédiaires de rafales non définis."
         }
 
         return PhenomenonAssessment(
