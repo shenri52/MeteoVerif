@@ -19,7 +19,7 @@ Un bon confort ne peut jamais modifier le risque. Le niveau de risque d'un crén
 
 ## Vigilance officielle Météo-France — règle impérative
 
-Correspondance directe de la vigilance départementale : vert → risque très faible ; jaune → risque modéré ; orange → risque élevé ; rouge → risque très élevé.
+Correspondance directe de la vigilance départementale : vert → Vert ; jaune → Jaune ; orange → Orange ; rouge → Rouge.
 
 Pour chaque heure, le risque MeteoVerif reprend exactement le niveau officiel applicable à la date locale et au département. Aucun score de risque indépendant n'est calculé à partir des modèles. Une bonne moyenne ou l'accord de plusieurs modèles ne peut pas abaisser ni modifier ce niveau.
 
