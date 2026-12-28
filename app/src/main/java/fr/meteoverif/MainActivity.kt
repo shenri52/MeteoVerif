@@ -2351,7 +2351,9 @@ class MainActivity : Activity() {
     }
 
     private fun resolveLocationTimezone(latitude: Double, longitude: Double, countryCode: String?): String {
-        if (countryCode == "FR") return java.time.ZoneId.systemDefault().id
+        // Même en France, le fuseau peut différer de celui du téléphone (DOM-TOM,
+        // déplacement à l'étranger avec une SIM française, etc.). Les coordonnées
+        // déterminent le fuseau ; le fuseau système n'est qu'un repli réseau.
         val connection = runCatching {
             val coordinateQuery = "latitude=" + String.format(Locale.US, "%.6f", latitude) +
                 "&longitude=" + String.format(Locale.US, "%.6f", longitude)
