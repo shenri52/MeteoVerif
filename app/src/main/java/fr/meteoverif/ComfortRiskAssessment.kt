@@ -211,29 +211,12 @@ internal object ComfortRiskAssessment {
             combineModel(provider, validAt, wind, temperature, rain, phenomena)
         }
         val comfort = models.mapNotNull { it.comfort }.maxByOrNull { it.rank }
-        // Aggregate every valid phenomenon signal directly so a hazard detected
-        // by a precipitation interval remains visible even if another input is absent.
-        val modelRisk = models.flatMap { model ->
-            listOfNotNull(model.wind.risk, model.temperature.risk, model.rain.risk, model.phenomena.risk)
-        }.maxByOrNull { it.rank }
-        val officialRisk = officialVigilance?.toRiskLevel()
+        // Risk is not calculated from forecast models. The official Météo-France
+        // department vigilance is the sole source of the displayed risk level.
+        val finalRisk = officialVigilance?.toRiskLevel()
         val hasWindCoverage = models.any { it.wind.comfort != null || it.wind.risk != null }
         val hasTemperatureCoverage = models.any { it.temperature.comfort != null || it.temperature.risk != null }
         val hasRainCoverage = models.any { it.rain.comfort != null || it.rain.risk != null }
-
-        // A green official bulletin is not evidence that an entirely unevaluated
-        // essential phenomenon is safe. Keep any detected moderate-or-higher hazard,
-        // even when another phenomenon is missing; never replace that signal by null.
-        // Yellow/orange/red remain an absolute floor on their own.
-        val hasEssentialModelCoverage = hasWindCoverage && hasTemperatureCoverage && hasRainCoverage
-        val finalRisk = when {
-            officialVigilance == null -> null
-            officialVigilance == DepartmentVigilance.GREEN &&
-                (modelRisk == null || (!hasEssentialModelCoverage && modelRisk.rank < RiskLevel.MODERATE.rank)) -> null
-            modelRisk == null -> officialRisk
-            officialRisk == null -> null
-            else -> maxRisk(modelRisk, officialRisk)
-        }
 
         return HourComfortRisk(
             validAt = validAt,
