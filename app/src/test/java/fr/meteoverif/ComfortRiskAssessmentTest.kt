@@ -381,6 +381,28 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun twoHoursAtZeroPointOneMmPerHourStillLowerComfortByOneLevel() {
+        val first = input(
+            validAt = t0,
+            precipitationMm = 0.1,
+            precipitationStartAt = t0,
+            precipitationEndAt = t0.plusSeconds(3600L)
+        )
+        val second = input(
+            validAt = t0.plusSeconds(3600L),
+            precipitationMm = 0.1,
+            precipitationStartAt = t0.plusSeconds(3600L),
+            precipitationEndAt = t0.plusSeconds(7200L)
+        )
+        val marked = ComfortRiskAssessment.markPersistentRain(listOf(first, second))
+        assertTrue(marked.all { it.rainPersistent })
+        val firstHour = ComfortRiskAssessment.assessHour(
+            t0, marked, DepartmentVigilance.GREEN
+        )
+        assertEquals(ComfortLevel.UNFAVORABLE, firstHour.models.single().rain.comfort)
+    }
+
+    @Test
     fun persistentRainRaisesRiskAtLeastToModerate() {
         val first = input(
             provider = "AROME",
