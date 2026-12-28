@@ -442,7 +442,15 @@ class MainActivity : Activity() {
         val cachedDate = prefs.getString("vigilance_current_day_date", null)
         val cacheMatchesDate = cachedCode == departmentCode &&
             cachedDate == currentVigilanceDate.toString()
+        val cachedTomorrowReadAt = prefs.getLong(
+            "vigilance_tomorrow_day_success_at",
+            legacyCheckedAt
+        )
+        val tomorrowCacheWithinValidity = cachedTomorrowLevel == null ||
+            now - cachedTomorrowReadAt in 0..6L * 60L * 60L * 1000L
         val cacheIsFresh = cacheMatchesDate && cachedLevel != null &&
+            now - cachedSuccessAt in 0..6L * 60L * 60L * 1000L &&
+            tomorrowCacheWithinValidity &&
             prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
             now - legacyCheckedAt in 0..15L * 60L * 1000L
 
