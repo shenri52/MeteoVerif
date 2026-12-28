@@ -776,11 +776,14 @@ class MainActivity : Activity() {
                 val modelAssessment = modelHour.models.firstOrNull { it.provider == source.first }
                 val rainExpected = rainByProvider[source.first]?.get(instant)
                 val wind = forecast?.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
+                val gust = forecast?.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
                 val temperatureAvailable = forecast?.temperature?.isFinite() == true
                 val thermalAvailable = modelAssessment?.temperature?.let {
                     it.comfort != null
                 } == true
-                if (rainExpected == null && wind == null && !temperatureAvailable && !thermalAvailable) {
+                if (rainExpected == null && wind == null && gust == null &&
+                    !temperatureAvailable && !thermalAvailable
+                ) {
                     null
                 } else {
                     OutingModelSignal(
@@ -791,7 +794,7 @@ class MainActivity : Activity() {
                         thermalAvailable = thermalAvailable,
                         rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
                         rainAmountMm = forecast?.precipitationMmValidated,
-                        gustKmh = forecast?.gustKmh
+                        gustKmh = gust
                     )
                 }
             }
