@@ -754,10 +754,10 @@ class MainActivity : Activity() {
             name to forecasts.mapNotNull { forecast ->
                 val displayInstant = forecast.precipitationDisplayInstant() ?: return@mapNotNull null
                 if (forecast.precipitationIntervalSeconds != 3600L) return@mapNotNull null
-                if (forecast.precipitationMmForDisplay == null &&
-                    forecast.precipitationProbabilityForDisplay == null
-                ) return@mapNotNull null
-                displayInstant to forecast.rainExpected
+                val rainSignal = forecast.rainIntensityMmPerHour?.let { it >= 0.3 }
+                    ?: forecast.precipitationProbabilityForDisplay?.let { it >= 40 }
+                    ?: return@mapNotNull null
+                displayInstant to rainSignal
             }.toMap()
         }
 
