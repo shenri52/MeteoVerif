@@ -2350,7 +2350,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun resolveLocationTimezone(latitude: Double, longitude: Double, countryCode: String?): String {
+    private fun resolveLocationTimezone(latitude: Double, longitude: Double): String {
         // Même en France, le fuseau peut différer de celui du téléphone (DOM-TOM,
         // déplacement à l'étranger avec une SIM française, etc.). Les coordonnées
         // déterminent le fuseau ; le fuseau système n'est qu'un repli réseau.
@@ -2399,7 +2399,7 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 Triple("Position actuelle", "Pays inconnu", null)
             }
-            val timezone = resolveLocationTimezone(location.latitude, location.longitude, locationInfo.third)
+            val timezone = resolveLocationTimezone(location.latitude, location.longitude)
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
                 getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
