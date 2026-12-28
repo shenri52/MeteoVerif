@@ -53,8 +53,8 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
         assertTrue(short.split(Regex("\\s+")).size <= 20)
         assertTrue(details.contains("Vigilance officielle Météo-France"))
-        assertTrue(details.contains("Pluie significative"))
-        assertTrue(details.contains("Vent maximal prévu"))
+        assertTrue(details.contains("Pluie prévue"))
+        assertTrue(details.contains("Vent moyen prévu : 35 km/h"))
     }
 
     @Test fun confirmedDangerousPhenomenonIsNotHiddenWhenVigilanceIsUnavailable() {
