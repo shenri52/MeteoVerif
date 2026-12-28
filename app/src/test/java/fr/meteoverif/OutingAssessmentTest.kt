@@ -517,6 +517,32 @@ class OutingAssessmentTest {
         assertFalse(details.contains("22 km/h"))
     }
 
+    @Test fun yellowVigilanceDoesNotMisattributeCumulativeRainAsTheDowngradeCause() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 22.0, true, true, 0.0, 0.6),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 21.0, true, true, 0.0, 0.0),
+            OutingModelSignal(WeatherModelFamily.DWD, false, 20.0, true, true, 0.0, 0.0),
+            OutingModelSignal(WeatherModelFamily.UKMO, false, 19.0, true, true, 0.0, 0.0)
+        )
+        val first = hour(at = start, maxWind = 22.0, official = DepartmentVigilance.YELLOW, signals = signals)
+        val second = hour(
+            at = start.plusSeconds(3600L),
+            maxWind = 22.0,
+            official = DepartmentVigilance.YELLOW,
+            signals = signals
+        )
+        val window = OutingAssessment.windows(listOf(first, second)).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+        val explanation = OutingAssessment.explanation(window.hours, window.advice)
+        val details = OutingAssessment.details(window.hours, window.advice)
+        assertTrue(explanation.contains("vigilance jaune"))
+        assertFalse(explanation.contains("cumul de pluie"))
+        assertTrue(details.contains("Vigilance officielle Météo-France : jaune"))
+        assertFalse(details.contains("Cumul de pluie prévu"))
+        assertFalse(details.contains("Pluie prévue"))
+        assertFalse(details.contains("22 km/h"))
+    }
+
     @Test fun cumulativeRainOverOneMillimeterIsNamedAsTheReasonForPrecautions() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 22.0, true, true, 0.0, 0.6),
