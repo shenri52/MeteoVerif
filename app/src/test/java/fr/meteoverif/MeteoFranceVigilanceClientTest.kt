@@ -120,7 +120,8 @@ class MeteoFranceVigilanceClientTest {
     @Test
     fun lastValidVigilanceReadingRemainsUsableForSixHoursOnly() {
         val now = 1_800_000_000_000L
-        assertEquals(true, isVigilanceReadingUsable(now - 5L * 60L * 60L * 1000L, now))
+        assertEquals(true, isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L, now))
+        assertEquals(true, isVigilanceReadingUsable(now - 15L * 60L * 1000L, now))
         assertEquals(false, isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L - 1L, now))
         assertEquals(false, isVigilanceReadingUsable(now + 1L, now))
     }
@@ -257,15 +258,6 @@ class MeteoFranceVigilanceClientTest {
             pageWithUnrelatedMention, "52", LocalDate.of(2026, 12, 26)
         )
         assertEquals(DepartmentVigilance.GREEN, levels?.tomorrow)
-    }
-
-    @Test
-    fun vigilanceReadingRemainsUsableForSixHours() {
-        val now = 10L * 60L * 60L * 1000L
-        assertTrue(isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L, now))
-        assertTrue(isVigilanceReadingUsable(now - 15L * 60L * 1000L, now))
-        assertFalse(isVigilanceReadingUsable(now - 6L * 60L * 60L * 1000L - 1L, now))
-        assertFalse(isVigilanceReadingUsable(now + 1L, now))
     }
 
     @Test
