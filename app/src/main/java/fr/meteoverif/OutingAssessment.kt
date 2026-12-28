@@ -215,55 +215,48 @@ internal object OutingAssessment {
 
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
-            return "Avis non évaluable : vigilance officielle ou données météo essentielles indisponibles."
+            return "Avis indisponible : la vigilance officielle ou des prévisions essentielles manquent."
         }
-        if (hours.isEmpty()) return "Aucune donnée horaire exploitable pour expliquer cet avis."
+        if (hours.isEmpty()) return "Aucune prévision exploitable pour cette période."
 
-        val rainVotes = hours.map(::rainFamilyVotes)
-        val minimumDryRatio = rainVotes.minOfOrNull { it.dryRatio } ?: 0.0
-        val minimumFamilyCount = rainVotes.minOfOrNull { it.available } ?: 0
+        val minimumDryRatio = hours.map { rainFamilyVotes(it).dryRatio }.minOrNull() ?: 0.0
         val maxWind = hours.mapNotNull(::maxWind).maxOrNull()
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
         val riskWorst = hours.mapNotNull { it.risk }.maxByOrNull { it.rank }
         val reasons = mutableListOf<String>()
 
         if (minimumDryRatio < DRY_FAMILY_RATIO_REQUIRED) {
-            reasons += "moins de 75 % des familles de modèles disponibles écartent la pluie"
+            reasons += "pluie prévue"
         } else if (minimumDryRatio < 1.0) {
-            reasons += "au moins une famille de modèles prévoit de la pluie"
+            reasons += "risque de pluie"
         }
         if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
-            reasons += "le vent maximal prévu atteint %.0f km/h (repère de confort dépassé dès 29 km/h)".format(
-                Locale.FRANCE, maxWind
-            )
+            reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind)
         }
-        if ((thermalWorst?.rank ?: 0) >= 3) {
-            reasons += "l'évaluation thermique atteint « ${thermalWorst?.label} »"
-        }
-        if ((riskWorst?.rank ?: 0) >= 3) reasons += "le risque météo atteint « ${riskWorst?.label} »"
-        else if ((riskWorst?.rank ?: 0) == 2) reasons += "le risque estimé reste modéré"
+        if ((thermalWorst?.rank ?: 0) >= 3) reasons += "chaleur ou froid gênant"
+        if ((riskWorst?.rank ?: 0) >= 3) reasons += "risque météo élevé"
+        else if ((riskWorst?.rank ?: 0) == 2) reasons += "prudence recommandée"
         if (hours.any { it.officialVigilance == DepartmentVigilance.YELLOW }) {
-            reasons += "la vigilance officielle est jaune"
+            reasons += "vigilance jaune"
         }
-        if (hours.any { it.officialVigilance == DepartmentVigilance.ORANGE || it.officialVigilance == DepartmentVigilance.RED }) {
-            reasons += "la vigilance officielle impose une prudence renforcée"
-        }
+        if (hours.any {
+                it.officialVigilance == DepartmentVigilance.ORANGE ||
+                    it.officialVigilance == DepartmentVigilance.RED
+            }
+        ) reasons += "vigilance officielle renforcée"
 
-        val familyContext = if (minimumFamilyCount > 0) {
-            " Comparaison de pluie effectuée par familles indépendantes (au moins $minimumFamilyCount familles disponibles sur la période)."
-        } else ""
-        val base = when {
-            reasons.isNotEmpty() -> "Avis établi notamment parce que ${reasons.distinct().joinToString(" ; ")}."
-            advice == OutingAdvice.FAVORABLE ->
-                "Aucun signal défavorable majeur n'est détecté parmi les familles de modèles disponibles."
-            else ->
-                "Les conditions restent envisageables, mais le confort ou le niveau de risque justifie des précautions."
+        val reason = reasons.distinct().take(2).joinToString(" et ")
+        return when (advice) {
+            OutingAdvice.FAVORABLE -> "Les conditions sont favorables pour sortir."
+            OutingAdvice.POSSIBLE_WITH_PRECAUTIONS ->
+                if (reason.isBlank()) "Sortie possible, en restant attentif." else "Sortie possible avec précautions : $reason."
+            OutingAdvice.UNFAVORABLE ->
+                if (reason.isBlank()) "Les conditions sont peu favorables." else "Sortie déconseillée : $reason."
+            OutingAdvice.DISCOURAGED ->
+                if (reason.isBlank()) "Mieux vaut éviter de sortir." else "Mieux vaut éviter de sortir : $reason."
+            OutingAdvice.NOT_EVALUABLE ->
+                "Avis indisponible : la vigilance officielle ou des prévisions essentielles manquent."
         }
-        val grouping = if (hours.size == 1) {
-            " Alerte horaire isolée : elle ne constitue pas un créneau de sortie."
-        } else {
-            " La plage est classée selon son heure la moins favorable."
-        }
-        return base + familyContext + grouping
     }
+
 }
