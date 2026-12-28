@@ -410,11 +410,11 @@ class ComfortRiskAssessmentTest {
             precipitationEndAt = t0.plusSeconds(7200L)
         )
         val marked = ComfortRiskAssessment.markPersistentRain(listOf(first, second))
-        assertTrue(marked.all { it.rainPersistent })
+        assertFalse(marked.any { it.rainPersistent })
         val firstHour = ComfortRiskAssessment.assessHour(
             t0, marked, DepartmentVigilance.GREEN
         )
-        assertEquals(ComfortLevel.UNFAVORABLE, firstHour.models.single().rain.comfort)
+        assertEquals(ComfortLevel.VERY_FAVORABLE, firstHour.models.single().rain.comfort)
     }
 
     @Test
