@@ -312,7 +312,7 @@ internal object OutingAssessment {
 
         val peakWind = hours.mapNotNull(::maxWind).maxOrNull()
         if (peakWind != null && peakWind > OUTING_WIND_COMFORT_LIMIT_KMH) {
-            lines += "Vent moyen prévu : %.0f km/h (seuil de %.0f km/h dépassé).".format(
+            lines += "Vent prévu : %.0f km/h (seuil de %.0f km/h dépassé).".format(
                 Locale.FRANCE, peakWind, OUTING_WIND_COMFORT_LIMIT_KMH
             )
         }
