@@ -900,10 +900,10 @@ class MainActivity : Activity() {
             it.advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.WITH_PRECAUTIONS.rank
         }
         val discouragedWindows = windows.filter {
-            it.advice.rank >= OutingAdvice.UNFAVORABLE.rank && !it.isIsolatedHazard
+            it.advice.rank >= OutingAdvice.AVOID.rank && !it.isIsolatedHazard
         }
         val discouragedHours = windows.filter {
-            it.advice.rank >= OutingAdvice.UNFAVORABLE.rank && it.isIsolatedHazard
+            it.advice.rank >= OutingAdvice.AVOID.rank && it.isIsolatedHazard
         }
 
         if (windows.isEmpty()) {
