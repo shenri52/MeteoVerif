@@ -54,7 +54,7 @@ class OutingAssessmentTest {
         assertTrue(short.split(Regex("\\s+")).size <= 20)
         assertFalse(details.contains("Vigilance officielle"))
         assertTrue(details.contains("Pluie prévue"))
-        assertTrue(details.contains("Vent moyen prévu : 35 km/h"))
+        assertTrue(details.contains("Vent prévu : 35 km/h"))
     }
 
     @Test fun confirmedDangerousPhenomenonIsNotHiddenWhenVigilanceIsUnavailable() {
