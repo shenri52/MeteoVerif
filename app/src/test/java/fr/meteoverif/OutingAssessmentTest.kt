@@ -59,7 +59,6 @@ class OutingAssessmentTest {
 
     @Test fun familyRainConsensusFailureMeansUnfavourable() {
         assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(dryCount = 3)))
-        assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(dryCount = 3)))
     }
 
     @Test fun strongHeatOrColdIsNotClassifiedAsFavourable() {
