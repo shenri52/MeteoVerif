@@ -832,10 +832,12 @@ class MainActivity : Activity() {
             .withMinute(0).withSecond(0).withNano(0).toInstant()
         // A new reading timestamp does not require rebuilding cards when the
         // official levels themselves are unchanged.
-        val vigilanceSignature = (0 until 24).joinToString("|") { index ->
-            val instant = periodStart.plusSeconds(index * 3600L)
-            val date = instant.atZone(zone).toLocalDate()
-            "$date:${officialVigilanceForDate(date, departmentCode)}"
+        val vigilanceSignature = buildString {
+            append(departmentCode).append('|').append(zone.id).append('|').append(periodStart.epochSecond)
+            (0 until 24).forEach { index ->
+                val date = periodStart.plusSeconds(index * 3600L).atZone(zone).toLocalDate()
+                append('|').append(date).append(':').append(officialVigilanceForDate(date, departmentCode))
+            }
         }
         if (container.childCount > 0 && lastRenderedOutingVigilanceSignature == vigilanceSignature) return
         lastRenderedOutingVigilanceSignature = vigilanceSignature
@@ -1341,7 +1343,7 @@ class MainActivity : Activity() {
         val summaryMethod = card()
         summaryMethod.addView(title("En Bref · 6 et 12 prochaines heures pleines", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Min période / Max période : plus petite et plus grande valeurs disponibles parmi tous les modèles et toutes les heures de la période. Écart modèles : plus grande différence entre modèles comparables au même instant pour la température et le vent, ou sur exactement le même intervalle valide pour la pluie. L'écart n'est donc pas nécessairement égal à Max période moins Min période.\n\nPluie : les minima et maxima utilisent les cumuls complets de chaque modèle sur toute la période. L'écart compare uniquement les montants de modèles différents portant sur le même intervalle valide. Un cumul partiel ou un intervalle débordant de la période est écarté ; aucun cumul sur plusieurs heures n'est réparti artificiellement. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
+            "Min période / Max période : plus petite et plus grande valeurs disponibles parmi les modèles retenus et toutes les heures de la période. Écart modèles : plus grande différence entre modèles comparables au même instant pour la température et le vent instantané des modèles Open-Meteo ; le vent moyen sur 10 minutes de MET Norway est présenté séparément et n'est pas mélangé à ces valeurs. Le vent d'Infoclimat, dont la définition n'est pas compatible, est exclu de ces comparaisons. Pour la pluie, l'écart porte sur exactement le même intervalle valide. L'écart n'est donc pas nécessairement égal à Max période moins Min période.\n\nPluie : les minima et maxima utilisent les cumuls complets de chaque modèle sur toute la période. L'écart compare uniquement les montants de modèles différents portant sur le même intervalle valide. Un cumul partiel ou un intervalle débordant de la période est écarté ; aucun cumul sur plusieurs heures n'est réparti artificiellement. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
