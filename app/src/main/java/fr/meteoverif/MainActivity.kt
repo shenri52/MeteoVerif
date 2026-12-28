@@ -2445,16 +2445,17 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // These are compile-time integer constants. The TextView APIs themselves are available
-    // from minSdk 26; suppress InlinedApi because the constants' declaring class is API 29.
-    @SuppressLint("InlinedApi")
+    // TextView's integer properties are available from minSdk 26. The values below are
+    // the platform constants JUSTIFICATION_MODE_INTER_WORD (1) and BREAK_STRATEGY_SIMPLE (0).
+    // Using their stable values avoids a false API-29 warning on these inlined constants.
+    @SuppressLint("WrongConstant") // Documented platform value: JUSTIFICATION_MODE_INTER_WORD (1).
     private fun TextView.applyInterWordJustification() {
-        justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
+        justificationMode = 1
     }
 
-    @SuppressLint("InlinedApi")
+    @SuppressLint("WrongConstant") // Documented platform value: BREAK_STRATEGY_SIMPLE (0).
     private fun TextView.applySimpleBreakStrategy() {
-        breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
+        breakStrategy = 0
         hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
     }
 
