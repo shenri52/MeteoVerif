@@ -90,6 +90,18 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun avoidExplanationNamesTheDangerousPhenomenonBeforeYellowVigilance() {
+        val assessment = hour(
+            official = DepartmentVigilance.YELLOW,
+            dangerousPhenomenon = true
+        )
+        val explanation = OutingAssessment.explanation(
+            listOf(assessment), OutingAdvice.AVOID
+        )
+        assertTrue(explanation.contains("phénomène météo dangereux"))
+        assertFalse(explanation.contains("vigilance jaune"))
+    }
+
     @Test fun yellowVigilanceDoesNotDowngradeVeryStrongGusts() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true, gustKmh = 100.0),
