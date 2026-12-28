@@ -131,8 +131,8 @@ class MeteoFranceVigilanceClientTest {
     @Test
     fun unrelatedDepartmentMentionAfterYellowListDoesNotCreateFalseYellowAlert() {
         val pageWithUnrelatedMention = page(
-            yellowTomorrow = "Bouches-du-Rhône (13)\\nVaucluse (84)"
-        ) + "\\nVotre vigilance en outre-mer\\nInformation sans rapport : Haute-Marne (52)"
+            yellowTomorrow = "Bouches-du-Rhône (13)\nVaucluse (84)"
+        ) + "\nVotre vigilance en outre-mer\nInformation sans rapport : Haute-Marne (52)"
         val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
             pageWithUnrelatedMention, "52", LocalDate.of(2026, 12, 26)
         )
