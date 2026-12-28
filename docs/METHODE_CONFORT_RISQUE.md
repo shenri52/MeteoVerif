@@ -41,7 +41,7 @@ Même avec une vigilance verte, le risque affiché reste vert dès lors que le b
 
 ## Phénomènes et repères chiffrés proposés
 
-Les seuils ci-dessous sont des repères opérationnels de confort et d'Avis de sortie proposés pour MeteoVerif. Ils ne sont pas des seuils officiels français de vigilance et ne prédisent pas à eux seuls les dommages. Le risque n'a pas de seuil calculé : il reprend exclusivement la vigilance officielle Météo-France.
+Les seuils ci-dessous sont les repères opérationnels de confort et d'Avis de sortie appliqués par MeteoVerif. Ils ne sont pas des seuils officiels français de vigilance et ne prédisent pas à eux seuls les dommages. Le risque n'a pas de seuil calculé : il reprend exclusivement la vigilance officielle Météo-France.
 
 ### Vent
 
@@ -167,7 +167,7 @@ Les valeurs de 50 mm/h et 100 mm en une heure correspondent à des épisodes tr�
 - Conserver en parallèle le cumul réel de la période et sa durée. Les cumuls sur 3 h, 6 h ou 12 h ne sont pas interchangeables avec un cumul horaire.
 - La probabilité est une information distincte du cumul. Ne jamais multiplier le cumul par la probabilité et ne jamais assimiler une faible probabilité à une absence de pluie. Une probabilité indisponible doit être signalée comme telle.
 
-**Proposition de classement MeteoVerif pour la pluie :**
+**Classement MeteoVerif appliqué pour la pluie :**
 
 - Confort : intensité inférieure à 0,3 mm/h = Très favorable ; de 0,3 à moins de 2,5 mm/h = Favorable ; de 2,5 à moins de 7,6 mm/h = Peu favorable ; 7,6 mm/h et plus = Déconseillé. Si le type de précipitation est inconnu mais que le cumul est positif, le confort est au minimum Peu favorable. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts couvrent ensemble au moins deux heures et dépassent 1 mm de cumul total ; un seul cumul sur trois heures ne prouve pas une pluie continue.
 - Aucun niveau de risque n'est calculé à partir de l'intensité de pluie. Ces valeurs servent uniquement à décrire l'intensité et à évaluer le confort de sortie. Le risque affiché reste celui de la vigilance officielle.
