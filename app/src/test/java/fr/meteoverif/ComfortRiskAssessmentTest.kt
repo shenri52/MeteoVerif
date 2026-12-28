@@ -442,6 +442,14 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun displayedRiskLabelsAreExactlyTheOfficialVigilanceColors() {
+        assertEquals("Vert", RiskLevel.VERY_LOW.label)
+        assertEquals("Jaune", RiskLevel.MODERATE.label)
+        assertEquals("Orange", RiskLevel.HIGH.label)
+        assertEquals("Rouge", RiskLevel.VERY_HIGH.label)
+    }
+
+    @Test
     fun appliesDifferentOfficialFloorsToHoursAcrossMidnight() {
         val today = ComfortRiskAssessment.assessHour(
             t0, listOf(input()), DepartmentVigilance.GREEN
