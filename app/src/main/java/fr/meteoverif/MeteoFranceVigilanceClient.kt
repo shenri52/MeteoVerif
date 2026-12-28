@@ -160,16 +160,25 @@ internal object MeteoFranceVigilanceClient {
             "Définition de la vigilance jaune"
         ) ?: return null
 
-        val yellowCountStart = Regex(
-            "\\b[0-9]+\\s+départements?\\s+en\\s+jaune\\b",
+        val yellowCount = Regex(
+            "\\b([0-9]+)\\s+départements?\\s+en\\s+jaune\\b",
             RegexOption.IGNORE_CASE
-        ).find(dayText)?.range?.first
+        ).find(dayText)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val yellowListStart = dayText.indexOf(
             "nom des départements en vigilance jaune",
             ignoreCase = true
         ).takeIf { it >= 0 }
-        val yellowStart = listOfNotNull(yellowCountStart, yellowListStart).minOrNull() ?: return null
-        val yellow = dayText.substring(yellowStart)
+
+        // Only inspect the actual yellow-department list. Looking from the count
+        // heading to the end of the bulletin can accidentally match a department
+        // mentioned in unrelated page content and create a false yellow alert.
+        if (yellowListStart == null) return if (yellowCount == 0) DepartmentVigilance.GREEN else null
+        val yellowEnd = listOf(
+            dayText.indexOf("Définition de la vigilance verte", yellowListStart, ignoreCase = true),
+            dayText.indexOf("Nom des départements en vigilance verte", yellowListStart, ignoreCase = true),
+            dayText.indexOf("Votre vigilance en outre-mer", yellowListStart, ignoreCase = true)
+        ).filter { it >= 0 }.minOrNull() ?: dayText.length
+        val yellow = dayText.substring(yellowListStart, yellowEnd)
 
         return when {
             codePattern.containsMatchIn(red) -> DepartmentVigilance.RED
