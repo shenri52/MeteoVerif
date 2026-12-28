@@ -129,6 +129,16 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun missingYellowDepartmentListDoesNotDefaultToGreenWhenCountIsNonzero() {
+        val malformed = page(yellowTomorrow = "Bouches-du-Rhône (13)")
+            .replace("Nom des départements en vigilance jaune:", "Liste jaune indisponible")
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            malformed, "52", LocalDate.of(2026, 12, 26)
+        )
+        assertNull(levels?.tomorrow)
+    }
+
+    @Test
     fun unrelatedDepartmentMentionAfterYellowListDoesNotCreateFalseYellowAlert() {
         val pageWithUnrelatedMention = page(
             yellowTomorrow = "Bouches-du-Rhône (13)\nVaucluse (84)"
