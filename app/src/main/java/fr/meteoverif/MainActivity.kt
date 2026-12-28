@@ -797,7 +797,9 @@ class MainActivity : Activity() {
                         rainExpected = rainExpected,
                         windKmh = wind,
                         temperatureAvailable = temperatureAvailable,
-                        thermalAvailable = thermalAvailable
+                        thermalAvailable = thermalAvailable,
+                        rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
+                        rainAmountMm = forecast?.precipitationMmValidated
                     )
                 }
             }
@@ -862,14 +864,13 @@ class MainActivity : Activity() {
                     14f
                 ).apply {
                     setTextColor(
-                        if (window.advice.rank >= OutingAdvice.UNFAVORABLE.rank) Color.rgb(166, 58, 70) else blue
+                        if (window.advice.rank >= OutingAdvice.AVOID.rank) Color.rgb(166, 58, 70) else blue
                     )
                 })
                 val adviceColor = when (window.advice) {
                     OutingAdvice.FAVORABLE -> Color.rgb(24, 138, 111)
-                    OutingAdvice.POSSIBLE_WITH_PRECAUTIONS -> Color.rgb(180, 130, 35)
-                    OutingAdvice.UNFAVORABLE -> Color.rgb(190, 105, 35)
-                    OutingAdvice.DISCOURAGED -> Color.rgb(166, 58, 70)
+                    OutingAdvice.WITH_PRECAUTIONS -> Color.rgb(180, 130, 35)
+                    OutingAdvice.AVOID -> Color.rgb(166, 58, 70)
                     OutingAdvice.NOT_EVALUABLE -> Color.rgb(105, 112, 124)
                 }
                 panel.addView(label(window.advice.label, 12f, Color.WHITE, true).apply {
@@ -896,7 +897,7 @@ class MainActivity : Activity() {
         }
 
         val outingWindows = windows.filter {
-            it.advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.POSSIBLE_WITH_PRECAUTIONS.rank
+            it.advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.WITH_PRECAUTIONS.rank
         }
         val discouragedWindows = windows.filter {
             it.advice.rank >= OutingAdvice.UNFAVORABLE.rank && !it.isIsolatedHazard
