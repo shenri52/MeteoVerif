@@ -2343,9 +2343,10 @@ class MainActivity : Activity() {
     private fun resolveLocationTimezone(latitude: Double, longitude: Double, countryCode: String?): String {
         if (countryCode == "FR") return java.time.ZoneId.systemDefault().id
         val connection = runCatching {
-            val coordinates = String.format(Locale.US, "%.6f,%.6f", latitude, longitude)
+            val coordinateQuery = "latitude=" + String.format(Locale.US, "%.6f", latitude) +
+                "&longitude=" + String.format(Locale.US, "%.6f", longitude)
             (java.net.URL(
-                "https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m&timezone=auto"
+                "https://api.open-meteo.com/v1/forecast?" + coordinateQuery + "&current=temperature_2m&timezone=auto"
             ).openConnection() as java.net.HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8000
