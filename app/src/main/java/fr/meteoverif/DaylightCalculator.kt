@@ -1,0 +1,82 @@
+package fr.meteoverif
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.acos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.tan
+import kotlin.math.asin
+import kotlin.math.toRadians
+import kotlin.math.toDegrees
+
+/**
+ * Approximate sunrise and sunset using the NOAA solar-position equations.
+ * This is used only to keep night hours out of suggested leisure outings;
+ * it is not a source of weather or safety information.
+ */
+internal object DaylightCalculator {
+    data class DaylightPeriod(val sunrise: Instant, val sunset: Instant)
+
+    fun period(date: LocalDate, latitude: Double, longitude: Double): DaylightPeriod? {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0) return null
+        if (!longitude.isFinite() || longitude !in -180.0..180.0) return null
+        val sunrise = solarEventUtc(date, latitude, longitude, sunrise = true) ?: return null
+        val sunset = solarEventUtc(date, latitude, longitude, sunrise = false) ?: return null
+        if (!sunrise.isBefore(sunset)) return null
+        return DaylightPeriod(sunrise, sunset)
+    }
+
+    fun isDaylight(
+        instant: Instant,
+        latitude: Double,
+        longitude: Double,
+        zone: ZoneId
+    ): Boolean? {
+        val date = instant.atZone(zone).toLocalDate()
+        val period = period(date, latitude, longitude) ?: return null
+        return !instant.isBefore(period.sunrise) && instant.isBefore(period.sunset)
+    }
+
+    private fun solarEventUtc(
+        date: LocalDate,
+        latitude: Double,
+        longitude: Double,
+        sunrise: Boolean
+    ): Instant? {
+        val dayOfYear = date.dayOfYear.toDouble()
+        val longitudeHour = longitude / 15.0
+        val approximateTime = dayOfYear + ((if (sunrise) 6.0 else 18.0) - longitudeHour) / 24.0
+        val meanAnomaly = 0.9856 * approximateTime - 3.289
+        val trueLongitude = normalizeDegrees(
+            meanAnomaly + 1.916 * sin(toRadians(meanAnomaly)) +
+                0.020 * sin(toRadians(2.0 * meanAnomaly)) + 282.634
+        )
+        var rightAscension = normalizeDegrees(
+            toDegrees(kotlin.math.atan(0.91764 * tan(toRadians(trueLongitude))))
+        )
+        val longitudeQuadrant = floor(trueLongitude / 90.0) * 90.0
+        val rightAscensionQuadrant = floor(rightAscension / 90.0) * 90.0
+        rightAscension = (rightAscension + longitudeQuadrant - rightAscensionQuadrant) / 15.0
+
+        val sinDeclination = 0.39782 * sin(toRadians(trueLongitude))
+        val cosDeclination = cos(asin(sinDeclination))
+        val denominator = cosDeclination * cos(toRadians(latitude))
+        if (denominator == 0.0) return null
+        val cosHourAngle = (
+            cos(toRadians(90.833)) - sinDeclination * sin(toRadians(latitude))
+        ) / denominator
+        if (cosHourAngle !in -1.0..1.0) return null
+
+        val hourAngleDegrees = toDegrees(acos(cosHourAngle))
+        val hourAngle = (if (sunrise) 360.0 - hourAngleDegrees else hourAngleDegrees) / 15.0
+        val localMeanTime = hourAngle + rightAscension - 0.06571 * approximateTime - 6.622
+        val utcHour = ((localMeanTime - longitudeHour) % 24.0 + 24.0) % 24.0
+        val seconds = (utcHour * 3600.0).toLong()
+        return date.atStartOfDay(ZoneId.of("UTC")).toInstant().plusSeconds(seconds)
+    }
+
+    private fun normalizeDegrees(value: Double): Double = ((value % 360.0) + 360.0) % 360.0
+}
