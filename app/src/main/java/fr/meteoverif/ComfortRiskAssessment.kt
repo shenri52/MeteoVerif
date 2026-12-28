@@ -86,9 +86,9 @@ internal data class ComfortRiskWindow(
 )
 
 /**
- * Pure Kotlin engine for the independent comfort and risk assessments.
- * The outing-advice layer reuses these results without averaging them or lowering
- * the official vigilance floor. Missing or incompatible inputs stay unevaluated.
+ * Pure Kotlin engine for comfort assessments and the official vigilance mapping.
+ * Model forecasts determine comfort only; the displayed risk is the official
+ * Météo-France department vigilance. Missing or incompatible inputs stay unevaluated.
  */
 internal object ComfortRiskAssessment {
     private const val HOUR_SECONDS = 3600L
