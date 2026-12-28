@@ -449,7 +449,7 @@ class MainActivity : Activity() {
         val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
             isVigilanceReadingUsable(cachedSuccessAt, now)
         val cacheIsFresh = cacheIsUsable &&
-            now - legacyCheckedAt in 0..15L * 60L * 1000L
+            now - cachedSuccessAt in 0..15L * 60L * 1000L
 
         // Show a valid cached reading immediately, even while refreshing an older
         // reading in the background. A reading older than 15 minutes is marked stale,
