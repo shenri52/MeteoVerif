@@ -109,6 +109,19 @@ internal object OutingAssessment {
         if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
             return OutingAdvice.AVOID
         }
+
+        // Preserve the strongest valid danger signals even when the official level
+        // is yellow: a severe local phenomenon must never be downgraded.
+        val severeRainFamilies = hour.modelSignals.filter { signal ->
+            signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 2.5 } == true
+        }.map { it.family }.distinct().size
+        val veryStrongGust = hour.modelSignals.any { signal ->
+            signal.gustKmh?.let { it.isFinite() && it >= 100.0 } == true
+        }
+        if (severeRainFamilies >= 2 || hour.thermalComfort?.rank == 4 ||
+            hour.dangerousPhenomenon || veryStrongGust
+        ) return OutingAdvice.AVOID
+
         // A known yellow official warning is already enough to advise caution,
         // even when forecast-family coverage is incomplete.
         if (vigilance == DepartmentVigilance.YELLOW) return OutingAdvice.WITH_PRECAUTIONS
@@ -138,19 +151,8 @@ internal object OutingAssessment {
                     signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
             }.map { it.family }.distinct().size
         }
-        val severeRainFamilies = hour.modelSignals.filter { signal ->
-            signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 2.5 } == true
-        }.map { it.family }.distinct().size
-
         // One isolated model may trigger precautions, but not a red outing advice.
         // Strong rain becomes "À éviter" only when at least two independent families agree.
-        val veryStrongGust = hour.modelSignals.any { signal ->
-            signal.gustKmh?.let { it.isFinite() && it >= 100.0 } == true
-        }
-        if (severeRainFamilies >= 2 || thermalComfortRank >= 4 ||
-            hour.dangerousPhenomenon || veryStrongGust
-        ) return OutingAdvice.AVOID
-
         if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
 
         if (wetFamilies >= 1 ||
