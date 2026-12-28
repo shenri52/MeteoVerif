@@ -2318,7 +2318,7 @@ class MainActivity : Activity() {
         // Reuse only a very recent cached fix, preferring the best reported accuracy.
         val recentLocation = providers.asSequence()
             .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-            .filter { System.currentTimeMillis() - it.time in 0..2 * 60 * 1000L }
+            .filter { System.currentTimeMillis() - it.time in 0..2 * 60 * 1000L && it.hasAccuracy() }
             .minByOrNull { it.accuracy }
         if (recentLocation != null) {
             finishWith(recentLocation)
