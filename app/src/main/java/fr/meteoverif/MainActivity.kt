@@ -426,7 +426,7 @@ class MainActivity : Activity() {
         if (cachedCode == departmentCode &&
             prefs.getString("vigilance_tomorrow_day_date", null) == currentVigilanceDate.toString() &&
             cachedTomorrowLevel != null &&
-            now - cachedTomorrowAt in 0..6L * 60L * 60L * 1000L
+            isVigilanceReadingUsable(cachedTomorrowAt, now)
         ) {
             prefs.edit()
                 .putString("vigilance_current_day_date", currentVigilanceDate.toString())
@@ -447,9 +447,9 @@ class MainActivity : Activity() {
             legacyCheckedAt
         )
         val tomorrowCacheWithinValidity = cachedTomorrowLevel == null ||
-            now - cachedTomorrowReadAt in 0..6L * 60L * 60L * 1000L
+            isVigilanceReadingUsable(cachedTomorrowReadAt, now)
         val cacheIsFresh = cacheMatchesDate && cachedLevel != null &&
-            now - cachedSuccessAt in 0..6L * 60L * 60L * 1000L &&
+            isVigilanceReadingUsable(cachedSuccessAt, now) &&
             tomorrowCacheWithinValidity &&
             prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
             now - legacyCheckedAt in 0..15L * 60L * 1000L
@@ -487,7 +487,7 @@ class MainActivity : Activity() {
                 val sameTomorrowDateCache = cachedCode == departmentCode &&
                     prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
                     tomorrowLevelName != null &&
-                    now - tomorrowSuccessAt in 0..6L * 60L * 60L * 1000L
+                    isVigilanceReadingUsable(tomorrowSuccessAt, now)
 
                 val editor = prefs.edit()
                     .putString("vigilance_level_department_code", departmentCode)
@@ -555,7 +555,7 @@ class MainActivity : Activity() {
             else -> null to 0L
         }
         val (levelName, readAt) = levelAndReadAt
-        if (levelName == null || now - readAt !in 0..6L * 60L * 60L * 1000L) return null
+        if (levelName == null || !isVigilanceReadingUsable(readAt, now)) return null
         return runCatching { DepartmentVigilance.valueOf(levelName) }.getOrNull()
     }
 
