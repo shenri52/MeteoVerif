@@ -491,6 +491,31 @@ class OutingAssessmentTest {
         assertTrue(text.contains("Humidex calculé : 39.0"))
     }
 
+    @Test fun twentyTwoKmhWindAloneDoesNotTriggerPrecautions() {
+        val assessment = hour(maxWind = 22.0)
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(assessment))
+        assertTrue(OutingAssessment.explanation(listOf(assessment), OutingAdvice.FAVORABLE)
+            .contains("conditions globalement favorables"))
+    }
+
+    @Test fun cumulativeRainOverOneMillimeterIsNamedAsTheReasonForPrecautions() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 22.0, true, true, 0.0, 0.6),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 21.0, true, true, 0.0, 0.0),
+            OutingModelSignal(WeatherModelFamily.DWD, false, 20.0, true, true, 0.0, 0.0),
+            OutingModelSignal(WeatherModelFamily.UKMO, false, 19.0, true, true, 0.0, 0.0)
+        )
+        val first = hour(at = start, maxWind = 22.0, signals = signals)
+        val second = hour(at = start.plusSeconds(3600L), maxWind = 22.0, signals = signals)
+        val window = OutingAssessment.windows(listOf(first, second)).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+        val explanation = OutingAssessment.explanation(window.hours, window.advice)
+        val details = OutingAssessment.details(window.hours, window.advice)
+        assertTrue(explanation.contains("cumul de pluie > 1 mm"))
+        assertTrue(details.contains("Cumul de pluie supérieur à 1 mm"))
+        assertTrue(details.contains("Vent maximal prévu : 22 km/h"))
+    }
+
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
         assertEquals(
             OutingAdvice.AVOID,
