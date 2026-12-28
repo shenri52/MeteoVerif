@@ -512,8 +512,57 @@ class OutingAssessmentTest {
         val explanation = OutingAssessment.explanation(window.hours, window.advice)
         val details = OutingAssessment.details(window.hours, window.advice)
         assertTrue(explanation.contains("cumul de pluie > 1 mm"))
-        assertTrue(details.contains("Cumul de pluie supérieur à 1 mm"))
-        assertTrue(details.contains("Vent maximal prévu : 22 km/h"))
+        assertTrue(details.contains("Cumul de pluie prévu sur la période"))
+        assertTrue(details.contains("Météo-France : 1,2 mm"))
+        assertFalse(details.contains("Vent moyen prévu"))
+        assertFalse(details.contains("22 km/h"))
+    }
+
+    @Test fun whyListsHeatAndHumidityEvidenceWhenThermalComfortTriggersPrecautions() {
+        val signals = listOf(
+            OutingModelSignal(
+                family = WeatherModelFamily.METEO_FRANCE,
+                rainExpected = false,
+                windKmh = 10.0,
+                temperatureAvailable = true,
+                thermalAvailable = true,
+                comfortNotes = listOf(
+                    "Température réelle : 32.0 °C ; humidité : 70 % ; Humidex calculé : 39.0."
+                )
+            )
+        )
+        val assessment = hour(
+            comfort = ComfortLevel.UNFAVORABLE,
+            thermalComfort = ComfortLevel.UNFAVORABLE,
+            signals = signals
+        )
+        val details = OutingAssessment.details(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertTrue(details.contains("Chaleur, humidité ou froid ressenti"))
+        assertTrue(details.contains("Température réelle : 32.0 °C"))
+        assertTrue(details.contains("humidité : 70 %"))
+        assertTrue(details.contains("Humidex calculé : 39.0"))
+        assertFalse(details.contains("Vent moyen prévu"))
+    }
+
+    @Test fun whyListsHourlyRainQuantityOnlyWhenRainContributesToDowngrade() {
+        val rainy = listOf(
+            OutingModelSignal(
+                WeatherModelFamily.METEO_FRANCE, true, 20.0, true, true,
+                rainIntensityMmPerHour = 0.8, rainAmountMm = 0.8
+            ),
+            OutingModelSignal(
+                WeatherModelFamily.ECMWF, false, 18.0, true, true,
+                rainIntensityMmPerHour = 0.0, rainAmountMm = 0.0
+            )
+        )
+        val assessment = hour(signals = rainy)
+        val details = OutingAssessment.details(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertTrue(details.contains("Pluie prévue : jusqu'à 0,8 mm/h"))
+        assertFalse(details.contains("Vent moyen prévu"))
     }
 
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
