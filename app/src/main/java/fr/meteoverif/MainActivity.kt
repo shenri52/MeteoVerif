@@ -824,7 +824,7 @@ class MainActivity : Activity() {
                     .maxByOrNull { it.rank },
                 modelSignals = modelSignals,
                 isDaylight = if (latitude != null && longitude != null) {
-                    DaylightCalculator.isDaylight(instant, latitude, longitude, zone) == true
+                    DaylightCalculator.coversDaylightInterval(instant, 3600L, latitude, longitude, zone) == true
                 } else false
             )
         }
