@@ -917,15 +917,21 @@ class MainActivity : Activity() {
         }
 
         if (windows.isEmpty()) {
-            val empty = card()
-            empty.addView(justifiedLabel(
-                if (latitude == null || longitude == null) {
+            val daylightHours = assessedHours.filter { it.isDaylight }
+            val allDaylightHoursUnevaluable = daylightHours.isEmpty() ||
+                daylightHours.all { OutingAssessment.evaluate(it) == OutingAdvice.NOT_EVALUABLE }
+            val emptyMessage = when {
+                latitude == null || longitude == null ->
                     "La position de la commune est indisponible : les horaires de jour ne peuvent pas être déterminés."
-                } else {
-                    "Aucun créneau de sortie en journée n'est proposé pour ces prévisions."
-                },
-                11f, muted
-            ))
+                daylightHours.isEmpty() ->
+                    "Aucun horaire entièrement compris entre le lever et le coucher du soleil n'est disponible."
+                allDaylightHoursUnevaluable ->
+                    "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles."
+                else ->
+                    "Aucun créneau continu d'au moins deux heures n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
+            }
+            val empty = card()
+            empty.addView(justifiedLabel(emptyMessage, 11f, muted))
             container.addView(empty)
         } else {
             if (outingWindows.isNotEmpty()) {
