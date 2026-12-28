@@ -242,7 +242,7 @@ internal object ComfortRiskAssessment {
                 val amount = input.precipitationMm
                 val start = input.precipitationStartAt
                 val end = input.precipitationEndAt
-                amount != null && amount.isFinite() && amount >= MIN_RAIN_MM &&
+                amount != null && amount.isFinite() && amount > 0.0 &&
                     start != null && end != null && end.isAfter(start)
             }.sortedBy { it.precipitationStartAt }
 
@@ -251,8 +251,10 @@ internal object ComfortRiskAssessment {
                 if (run.size >= 2) {
                     val first = run.first().precipitationStartAt
                     val last = run.last().precipitationEndAt
+                    val cumulativeMm = run.sumOf { it.precipitationMm ?: 0.0 }
                     if (first != null && last != null &&
-                        last.epochSecond - first.epochSecond >= 2L * HOUR_SECONDS
+                        last.epochSecond - first.epochSecond >= 2L * HOUR_SECONDS &&
+                        cumulativeMm > 1.0
                     ) {
                         run.forEach { persistentKeys += provider to it.validAt }
                     }
@@ -388,7 +390,7 @@ internal object ComfortRiskAssessment {
                 ?: return PhenomenonAssessment(null, null, true, listOf("Humidex non calculable avec les données disponibles."))
             val comfort = when {
                 humidex < 20.0 -> ComfortLevel.VERY_FAVORABLE
-                humidex < 30.0 -> ComfortLevel.FAVORABLE
+                humidex < 35.0 -> ComfortLevel.FAVORABLE
                 humidex < 40.0 -> ComfortLevel.UNFAVORABLE
                 else -> ComfortLevel.DISCOURAGED
             }
@@ -482,8 +484,8 @@ internal object ComfortRiskAssessment {
 
         val intensityComfort = when {
             amount == 0.0 -> ComfortLevel.VERY_FAVORABLE
-            rateMmPerHour < MIN_RAIN_MM -> ComfortLevel.VERY_FAVORABLE
-            rateMmPerHour <= 2.5 -> ComfortLevel.FAVORABLE
+            rateMmPerHour < 0.3 -> ComfortLevel.VERY_FAVORABLE
+            rateMmPerHour < 2.5 -> ComfortLevel.FAVORABLE
             rateMmPerHour < 7.6 -> ComfortLevel.UNFAVORABLE
             else -> ComfortLevel.DISCOURAGED
         }
