@@ -4,10 +4,9 @@ import java.time.Instant
 import java.util.Locale
 
 internal enum class OutingAdvice(val rank: Int, val label: String) {
-    FAVORABLE(1, "Favorable"),
-    POSSIBLE_WITH_PRECAUTIONS(2, "Possible avec précautions"),
-    UNFAVORABLE(3, "Peu favorable"),
-    DISCOURAGED(4, "Déconseillée"),
+    FAVORABLE(1, "Bonne sortie"),
+    WITH_PRECAUTIONS(2, "Avec précautions"),
+    AVOID(3, "À éviter"),
     NOT_EVALUABLE(0, "Avis non évaluable")
 }
 
@@ -25,7 +24,9 @@ internal data class OutingModelSignal(
     val rainExpected: Boolean?,
     val windKmh: Double?,
     val temperatureAvailable: Boolean,
-    val thermalAvailable: Boolean
+    val thermalAvailable: Boolean,
+    val rainIntensityMmPerHour: Double? = null,
+    val rainAmountMm: Double? = null
 )
 
 internal data class OutingHourInput(
@@ -106,9 +107,8 @@ internal object OutingAssessment {
     }
 
     fun evaluate(hour: OutingHourInput): OutingAdvice {
-        if (hour.officialVigilance == null || hour.comfort == null || hour.risk == null) {
-            return OutingAdvice.NOT_EVALUABLE
-        }
+        val vigilance = hour.officialVigilance ?: return OutingAdvice.NOT_EVALUABLE
+        if (hour.comfort == null) return OutingAdvice.NOT_EVALUABLE
 
         val rainVotes = rainFamilyVotes(hour)
         val windFamilies = familyCount(
@@ -119,42 +119,43 @@ internal object OutingAssessment {
         val thermalFamilies = familyCount(hour, { it.thermalAvailable }, hour.thermalModelCount)
         val windMaximum = maxWind(hour)
 
-        if (rainVotes.available < 3 || rainVotes.dry !in 0..rainVotes.available ||
-            windFamilies < 3 || temperatureFamilies < 3 ||
+        if (rainVotes.available < 2 || rainVotes.dry !in 0..rainVotes.available ||
+            windFamilies < 2 || temperatureFamilies < 2 ||
             windMaximum == null || !windMaximum.isFinite() || windMaximum < 0.0
         ) return OutingAdvice.NOT_EVALUABLE
 
-        val officialRiskFloor = when (hour.officialVigilance) {
-            DepartmentVigilance.GREEN -> 1
-            DepartmentVigilance.YELLOW -> 2
-            DepartmentVigilance.ORANGE -> 3
-            DepartmentVigilance.RED -> 4
+        // Official vigilance is the sole risk level. Yellow adds precautions;
+        // orange/red means avoid. Forecast models never create a second risk score.
+        if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
+            return OutingAdvice.AVOID
         }
-        if (hour.risk.rank < officialRiskFloor) return OutingAdvice.NOT_EVALUABLE
 
         val thermalComfortRank = hour.thermalComfort?.rank ?: return OutingAdvice.NOT_EVALUABLE
-        val thermalRiskRank = hour.thermalRisk?.rank ?: return OutingAdvice.NOT_EVALUABLE
-        val phenomenonRiskRank = hour.phenomenonRisk?.rank ?: 0
-        val dryRatio = rainVotes.dryRatio
+        if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
 
-        // A single severe thermal signal is retained conservatively; reassuring advice
-        // requires at least three independent model families with compatible thermal data.
-        if (thermalFamilies < 3 && thermalComfortRank < 3 && thermalRiskRank < 3) {
-            return OutingAdvice.NOT_EVALUABLE
+        val wetFamilies = if (hour.modelSignals.isEmpty()) {
+            if (rainVotes.dry < rainVotes.available) 1 else 0
+        } else {
+            hour.modelSignals.filter { signal ->
+                signal.rainExpected == true ||
+                    signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
+            }.map { it.family }.distinct().size
         }
+        val severeRainFamilies = hour.modelSignals.filter { signal ->
+            signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 2.5 } == true
+        }.map { it.family }.distinct().size
 
-        if (hour.comfort.rank >= 4 || hour.risk.rank >= 4 ||
-            thermalComfortRank >= 4 || thermalRiskRank >= 4 || phenomenonRiskRank >= 4
-        ) return OutingAdvice.DISCOURAGED
+        // One isolated model may trigger precautions, but not a red outing advice.
+        // Strong rain becomes "À éviter" only when at least two independent families agree.
+        if (severeRainFamilies >= 2 || thermalComfortRank >= 4 ||
+            (hour.phenomenonRisk?.rank ?: 0) >= RiskLevel.HIGH.rank
+        ) return OutingAdvice.AVOID
 
-        if (hour.comfort.rank >= 3 || hour.risk.rank >= 3 ||
-            thermalComfortRank >= 3 || thermalRiskRank >= 3 || phenomenonRiskRank >= 3 ||
-            windMaximum > OUTING_WIND_COMFORT_LIMIT_KMH || dryRatio < DRY_FAMILY_RATIO_REQUIRED
-        ) return OutingAdvice.UNFAVORABLE
-
-        if (hour.risk.rank >= 2 || dryRatio < 1.0) {
-            return OutingAdvice.POSSIBLE_WITH_PRECAUTIONS
-        }
+        if (vigilance == DepartmentVigilance.YELLOW ||
+            wetFamilies >= 1 ||
+            thermalComfortRank >= 3 ||
+            windMaximum > OUTING_WIND_COMFORT_LIMIT_KMH
+        ) return OutingAdvice.WITH_PRECAUTIONS
 
         return OutingAdvice.FAVORABLE
     }
@@ -174,7 +175,7 @@ internal object OutingAssessment {
             val hourlyAdvice = group.map(::evaluate)
             val worst = hourlyAdvice.maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
             val isolatedHazard = group.size == 1 &&
-                worst.rank >= OutingAdvice.UNFAVORABLE.rank
+                worst.rank >= OutingAdvice.AVOID.rank
             if (group.size >= 2 || isolatedHazard) {
                 result += OutingWindow(
                     start = group.first().validAt,
@@ -188,8 +189,8 @@ internal object OutingAssessment {
         }
 
         fun adviceClass(advice: OutingAdvice): Int = when {
-            advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.POSSIBLE_WITH_PRECAUTIONS.rank -> 1
-            advice.rank >= OutingAdvice.UNFAVORABLE.rank -> 2
+            advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.WITH_PRECAUTIONS.rank -> 1
+            advice.rank >= OutingAdvice.AVOID.rank -> 2
             else -> 0
         }
 
@@ -215,48 +216,43 @@ internal object OutingAssessment {
 
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
-            return "Avis indisponible : la vigilance officielle ou des prévisions essentielles manquent."
+            return "Avis indisponible : vigilance officielle ou prévisions essentielles manquantes."
         }
         if (hours.isEmpty()) return "Aucune prévision exploitable pour cette période."
 
-        val minimumDryRatio = hours.map { rainFamilyVotes(it).dryRatio }.minOrNull() ?: 0.0
+        val wetFamilies = hours.flatMap { hour ->
+            hour.modelSignals.filter { signal ->
+                signal.rainExpected == true ||
+                    signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
+            }.map { it.family }
+        }.distinct().size
         val maxWind = hours.mapNotNull(::maxWind).maxOrNull()
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
-        val riskWorst = hours.mapNotNull { it.risk }.maxByOrNull { it.rank }
+        val vigilance = hours.mapNotNull { it.officialVigilance }.maxByOrNull { it.ordinal }
         val reasons = mutableListOf<String>()
 
-        if (minimumDryRatio < DRY_FAMILY_RATIO_REQUIRED) {
-            reasons += "pluie prévue"
-        } else if (minimumDryRatio < 1.0) {
-            reasons += "risque de pluie"
+        if (vigilance == DepartmentVigilance.YELLOW) reasons += "vigilance jaune"
+        if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
+            reasons += "vigilance \${vigilance.label.lowercase(Locale.FRENCH)}"
         }
+        if (wetFamilies > 0) reasons += "pluie probable"
         if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
             reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind ?: 0.0)
         }
         if ((thermalWorst?.rank ?: 0) >= 3) reasons += "chaleur ou froid gênant"
-        if ((riskWorst?.rank ?: 0) >= 3) reasons += "risque météo élevé"
-        else if ((riskWorst?.rank ?: 0) == 2) reasons += "prudence recommandée"
-        if (hours.any { it.officialVigilance == DepartmentVigilance.YELLOW }) {
-            reasons += "vigilance jaune"
+        if (hours.any { (it.phenomenonRisk?.rank ?: 0) >= RiskLevel.HIGH.rank }) {
+            reasons += "phénomène météo dangereux"
         }
-        if (hours.any {
-                it.officialVigilance == DepartmentVigilance.ORANGE ||
-                    it.officialVigilance == DepartmentVigilance.RED
-            }
-        ) reasons += "vigilance officielle renforcée"
 
-        val reason = reasons.distinct().take(2).joinToString(" et ")
+        val reason = reasons.distinct().take(1).joinToString()
         return when (advice) {
-            OutingAdvice.FAVORABLE -> "Les conditions sont favorables pour sortir."
-            OutingAdvice.POSSIBLE_WITH_PRECAUTIONS ->
-                if (reason.isBlank()) "Sortie possible, en restant attentif." else "Sortie possible avec précautions : $reason."
-            OutingAdvice.UNFAVORABLE ->
-                if (reason.isBlank()) "Les conditions sont peu favorables." else "Sortie déconseillée : $reason."
-            OutingAdvice.DISCOURAGED ->
-                if (reason.isBlank()) "Mieux vaut éviter de sortir." else "Mieux vaut éviter de sortir : $reason."
+            OutingAdvice.FAVORABLE -> "Bonne sortie : conditions globalement favorables."
+            OutingAdvice.WITH_PRECAUTIONS ->
+                if (reason.isBlank()) "Sortie possible avec précautions." else "Avec précautions : $reason."
+            OutingAdvice.AVOID ->
+                if (reason.isBlank()) "Mieux vaut éviter de sortir." else "À éviter : $reason."
             OutingAdvice.NOT_EVALUABLE ->
-                "Avis indisponible : la vigilance officielle ou des prévisions essentielles manquent."
+                "Avis indisponible : vigilance officielle ou prévisions essentielles manquantes."
         }
     }
-
 }
