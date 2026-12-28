@@ -2263,9 +2263,8 @@ class MainActivity : Activity() {
         val locationPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
         val precisionPrompted = locationPrefs.getBoolean("precise_location_permission_prompted", false)
         if (!hasFinePermission && !precisionPrompted) {
-            // Ask once for precise access, including after an upgrade from the old coarse-only version.
-            // Android lets the user choose precise or approximate location in this foreground prompt.
-            locationPrefs.edit().putBoolean("precise_location_permission_prompted", true).apply()
+            // Ask for precise access once, including after an upgrade from the old coarse-only version.
+            // Record the choice only after Android returns a granted location permission.
             requestPermissions(
                 arrayOf(
                     Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -2308,8 +2307,10 @@ class MainActivity : Activity() {
             } else {
                 val fallback = providers.asSequence()
                     .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-                    .filter { System.currentTimeMillis() - it.time <= 30 * 60 * 1000L }
-                    .maxByOrNull { it.time }
+                    .filter {
+                        System.currentTimeMillis() - it.time in 0..10 * 60 * 1000L && it.hasAccuracy()
+                    }
+                    .minByOrNull { it.accuracy }
                 if (fallback != null) saveCurrentLocation(fallback)
                 else weatherStatus.text = "Position indisponible. Vérifiez la localisation Android et réessayez."
             }
@@ -2450,8 +2451,14 @@ class MainActivity : Activity() {
             val hasLocationPermission =
                 checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (hasLocationPermission) locateMe()
-            else weatherStatus.text = "Autorisation refusée. Choisissez une ville manuellement."
+            if (hasLocationPermission) {
+                getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
+                    .putBoolean("precise_location_permission_prompted", true)
+                    .apply()
+                locateMe()
+            } else {
+                weatherStatus.text = "Autorisation refusée. Choisissez une ville manuellement ou activez la localisation dans les paramètres Android."
+            }
         }
     }
 
