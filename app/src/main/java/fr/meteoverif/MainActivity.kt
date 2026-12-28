@@ -30,6 +30,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.content.Context
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
@@ -184,12 +185,9 @@ class MainActivity : Activity() {
         rootLayout.addView(mainScrollView)
         setContentView(rootLayout)
         val updateFilter = android.content.IntentFilter(android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(updateReceiver, updateFilter)
-        }
+        ContextCompat.registerReceiver(
+            this, updateReceiver, updateFilter, ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         updateReceiverRegistered = true
 
         val header = card().apply {
@@ -1357,7 +1355,7 @@ class MainActivity : Activity() {
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
             // Les paragraphes ne contiennent plus d'URL longues : les liens sont affichés séparément.
-            breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+            breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
             hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
         }
         val sourceLinks = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1476,7 +1474,7 @@ class MainActivity : Activity() {
         fun excludedDescription(value: String) = justifiedLabel(value, 12f, ink).apply {
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
-            breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+            breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
             hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
         }
         excludedModels.addView(label("Abandonnés", 13f, blue, true).apply { setPadding(0, dp(2), 0, dp(3)) })
