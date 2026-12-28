@@ -39,7 +39,7 @@ class OutingAssessmentTest {
         assertEquals(null, OutingAssessment.familyForProvider("Source inconnue"))
     }
 
-    @Test fun favourableRequiresDryCalmMildConditionsAndVeryLowRisk() {
+    @Test fun favourableRequiresDryCalmMildConditionsUnderGreenVigilance() {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.FAVORABLE)))
     }
 
