@@ -236,6 +236,50 @@ internal object OutingAssessment {
         return result
     }
 
+    /** Expanded evidence shown only when the user opens "Pourquoi ?". */
+    fun details(hours: List<OutingHourInput>, advice: OutingAdvice): String {
+        if (hours.isEmpty()) return "Aucune donnée exploitable pour cette période."
+        val lines = mutableListOf<String>()
+        val vigilance = hours.map { it.officialVigilance }.distinct()
+        if (vigilance.size == 1 && vigilance.single() != null) {
+            lines += "Vigilance officielle Météo-France : ${vigilance.single()!!.label.lowercase(Locale.FRENCH)}."
+        } else if (vigilance.any { it == null }) {
+            lines += "Vigilance officielle : certaines heures n'ont pas pu être vérifiées."
+        } else {
+            lines += "La vigilance officielle varie au cours de cette période."
+        }
+
+        val rainSignals = hours.flatMap { it.modelSignals }
+            .filter { signal ->
+                signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
+            }
+        val wetFamilies = rainSignals.map { it.family }.distinct().size
+        val peakRain = rainSignals.mapNotNull { it.rainIntensityMmPerHour }.maxOrNull()
+        if (wetFamilies > 0 && peakRain != null) {
+            lines += "Pluie significative : jusqu'à %.1f mm/h, signalée par %d famille(s) météo.".format(
+                Locale.FRANCE, peakRain, wetFamilies
+            )
+        }
+
+        val peakWind = hours.mapNotNull(::maxWind).maxOrNull()
+        if (peakWind != null) {
+            lines += "Vent maximal prévu : %.0f km/h.".format(Locale.FRANCE, peakWind)
+        }
+
+        val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
+        if (thermalWorst != null && thermalWorst.rank >= ComfortLevel.UNFAVORABLE.rank) {
+            lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
+        }
+
+        if (hours.any { it.dangerousPhenomenon }) {
+            lines += "Un phénomène potentiellement dangereux est signalé par au moins une prévision."
+        }
+        if (advice == OutingAdvice.NOT_EVALUABLE) {
+            lines += "Les données météo essentielles ou la vigilance officielle sont insuffisantes."
+        }
+        return lines.distinct().joinToString("\\n")
+    }
+
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
             return "Avis indisponible : vigilance officielle ou prévisions essentielles manquantes."
