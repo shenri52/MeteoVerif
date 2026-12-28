@@ -2256,16 +2256,39 @@ class MainActivity : Activity() {
     }
 
     private fun locateMe() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 4102)
+        val hasCoarsePermission =
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasFinePermission =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val locationPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val precisionPrompted = locationPrefs.getBoolean("precise_location_permission_prompted", false)
+        if (!hasFinePermission && !precisionPrompted) {
+            // Ask for precise access once, including after an upgrade from the old coarse-only version.
+            // Record the choice only after Android returns a granted location permission.
+            requestPermissions(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ),
+                4102
+            )
+            return
+        }
+        if (!hasCoarsePermission && !hasFinePermission) {
+            weatherStatus.text = "Autorisation refusée. Choisissez une ville manuellement ou activez la localisation dans les paramètres Android."
             return
         }
 
         val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-            .filter { provider ->
-                try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
-            }
+        // Prefer GPS when precise permission is granted; network remains the fallback.
+        val requestedProviders = if (hasFinePermission) {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        } else {
+            listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        }
+        val providers = requestedProviders.filter { provider ->
+            try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
+        }
         if (providers.isEmpty()) {
             weatherStatus.text = "Activez la localisation Android pour utiliser Ma position."
             return
@@ -2284,29 +2307,32 @@ class MainActivity : Activity() {
             } else {
                 val fallback = providers.asSequence()
                     .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-                    .filter { System.currentTimeMillis() - it.time <= 30 * 60 * 1000L }
-                    .maxByOrNull { it.time }
+                    .filter {
+                        System.currentTimeMillis() - it.time in 0..10 * 60 * 1000L && it.hasAccuracy()
+                    }
+                    .minByOrNull { it.accuracy }
                 if (fallback != null) saveCurrentLocation(fallback)
                 else weatherStatus.text = "Position indisponible. Vérifiez la localisation Android et réessayez."
             }
         }
 
-        // A recent cached position avoids a needless wait when Android already knows the location.
+        // Reuse only a very recent cached fix, preferring the best reported accuracy.
         val recentLocation = providers.asSequence()
             .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-            .filter { System.currentTimeMillis() - it.time in 0..10 * 60 * 1000L }
-            .maxByOrNull { it.time }
+            .filter { System.currentTimeMillis() - it.time in 0..2 * 60 * 1000L && it.hasAccuracy() }
+            .minByOrNull { it.accuracy }
         if (recentLocation != null) {
             finishWith(recentLocation)
             return
         }
 
-        // Some devices do not return a result from NETWORK_PROVIDER. Try all coarse-location
-        // providers and fall back to a recent cached position instead of leaving the button stuck.
+        // Try GPS first when precise permission is available, then network/passive providers.
+        // Fall back to a recent cached position instead of leaving the button stuck.
         mainHandler.postDelayed({ finishWith(null) }, 20_000L)
         if (Build.VERSION.SDK_INT >= 30) {
+            val requestedProviderIndexes = mutableSetOf<Int>()
             fun requestProvider(index: Int) {
-                if (completed) return
+                if (completed || !requestedProviderIndexes.add(index)) return
                 if (index >= providers.size) {
                     finishWith(null)
                     return
@@ -2316,12 +2342,16 @@ class MainActivity : Activity() {
                         if (location != null) finishWith(location) else requestProvider(index + 1)
                     }
                 } catch (_: SecurityException) {
-                    finishWith(null)
+                    requestProvider(index + 1)
                 } catch (_: IllegalArgumentException) {
                     requestProvider(index + 1)
                 }
             }
             requestProvider(0)
+            // Do not wait indefinitely for a GPS fix indoors; let the network provider try too.
+            if (providers.size > 1) {
+                mainHandler.postDelayed({ requestProvider(1) }, 8_000L)
+            }
         } else {
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) = finishWith(location)
@@ -2417,7 +2447,19 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==4102){if(grantResults.any{it==PackageManager.PERMISSION_GRANTED})locateMe()else weatherStatus.text="Autorisation refusée. Choisissez une ville manuellement."}
+        if (requestCode == 4102) {
+            val hasLocationPermission =
+                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasLocationPermission) {
+                getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
+                    .putBoolean("precise_location_permission_prompted", true)
+                    .apply()
+                locateMe()
+            } else {
+                weatherStatus.text = "Autorisation refusée. Choisissez une ville manuellement ou activez la localisation dans les paramètres Android."
+            }
+        }
     }
 
     // Une quantité source est validée une seule fois dans ForecastCardData, puis
