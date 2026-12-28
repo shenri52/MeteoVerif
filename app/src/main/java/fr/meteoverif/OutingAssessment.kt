@@ -105,13 +105,13 @@ internal object OutingAssessment {
     }
 
     fun evaluate(hour: OutingHourInput): OutingAdvice {
-        val vigilance = hour.officialVigilance ?: return OutingAdvice.NOT_EVALUABLE
+        val vigilance = hour.officialVigilance
         if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
             return OutingAdvice.AVOID
         }
 
         // Preserve the strongest valid danger signals even when the official level
-        // is yellow: a severe local phenomenon must never be downgraded.
+        // is yellow or unavailable: missing vigilance must not hide a clear danger.
         val severeRainFamilies = hour.modelSignals.filter { signal ->
             signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 2.5 } == true
         }.map { it.family }.distinct().size
@@ -121,6 +121,10 @@ internal object OutingAssessment {
         if (severeRainFamilies >= 2 || hour.thermalComfort?.rank == 4 ||
             hour.dangerousPhenomenon || veryStrongGust
         ) return OutingAdvice.AVOID
+
+        // Without verified official vigilance, ordinary outing advice cannot be evaluated.
+        // This does not cancel the explicit dangerous signals checked above.
+        if (vigilance == null) return OutingAdvice.NOT_EVALUABLE
 
         // A known yellow official warning is already enough to advise caution,
         // even when forecast-family coverage is incomplete.

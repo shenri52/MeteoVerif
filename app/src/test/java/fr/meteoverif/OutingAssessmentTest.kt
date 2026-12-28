@@ -57,6 +57,39 @@ class OutingAssessmentTest {
         assertTrue(details.contains("Vent maximal prévu"))
     }
 
+    @Test fun confirmedDangerousPhenomenonIsNotHiddenWhenVigilanceIsUnavailable() {
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(
+                hour(official = null, dangerousPhenomenon = true)
+            )
+        )
+    }
+
+    @Test fun veryStrongGustIsNotHiddenWhenVigilanceIsUnavailable() {
+        val gustOnly = listOf(
+            OutingModelSignal(
+                WeatherModelFamily.METEO_FRANCE,
+                rainExpected = null,
+                windKmh = null,
+                temperatureAvailable = false,
+                thermalAvailable = false,
+                gustKmh = 100.0
+            )
+        )
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(hour(official = null, signals = gustOnly))
+        )
+    }
+
+    @Test fun missingVigilanceStillMakesOrdinaryOutingAdviceUnevaluable() {
+        assertEquals(
+            OutingAdvice.NOT_EVALUABLE,
+            OutingAssessment.evaluate(hour(official = null))
+        )
+    }
+
     @Test fun yellowOfficialVigilanceMeansPrecautions() {
         assertEquals(
             OutingAdvice.WITH_PRECAUTIONS,
