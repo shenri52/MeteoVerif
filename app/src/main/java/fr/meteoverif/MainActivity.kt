@@ -810,7 +810,6 @@ class MainActivity : Activity() {
             OutingHourInput(
                 validAt = instant,
                 comfort = modelHour.comfort,
-                risk = modelHour.risk,
                 officialVigilance = modelHour.officialVigilance,
                 rainModelCount = rainSignals.size,
                 dryModelCount = rainSignals.count { !it },
@@ -820,10 +819,9 @@ class MainActivity : Activity() {
                 thermalModelCount = thermalModels.size,
                 thermalComfort = modelHour.models.mapNotNull { it.temperature.comfort }
                     .maxByOrNull { it.rank },
-                thermalRisk = modelHour.models.mapNotNull { it.temperature.risk }
-                    .maxByOrNull { it.rank },
-                phenomenonRisk = modelHour.models.mapNotNull { it.phenomena.risk }
-                    .maxByOrNull { it.rank },
+                dangerousPhenomenon = modelHour.models.any {
+                    it.phenomena.comfort?.rank == ComfortLevel.DISCOURAGED.rank
+                },
                 modelSignals = modelSignals,
                 isDaylight = if (latitude != null && longitude != null) {
                     DaylightCalculator.coversDaylightInterval(instant, 3600L, latitude, longitude, zone) == true
@@ -923,9 +921,14 @@ class MainActivity : Activity() {
                 addWindowCards(null, outingWindows)
             }
             if (discouragedWindows.isNotEmpty() || discouragedHours.isNotEmpty()) {
-                container.addView(sectionTitle("À éviter"))
-                addWindowCards("Plages déconseillées", discouragedWindows)
-                addWindowCards("Heures déconseillées", discouragedHours)
+                if (discouragedWindows.isNotEmpty()) {
+                    container.addView(sectionTitle("Plages déconseillées"))
+                    addWindowCards(null, discouragedWindows)
+                }
+                if (discouragedHours.isNotEmpty()) {
+                    container.addView(sectionTitle("Heures à éviter"))
+                    addWindowCards(null, discouragedHours)
+                }
             }
         }
 
@@ -1191,7 +1194,7 @@ class MainActivity : Activity() {
         val comfortRiskMethod = card()
         comfortRiskMethod.addView(title("Confort et risque : méthode d’évaluation", 14f).apply { setTextColor(blue) })
         comfortRiskMethod.addView(justifiedLabel(
-            "Le confort et le risque sont évalués séparément à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. Pour chaque période, MeteoVerif retient les conditions de confort les moins favorables et le risque le plus élevé ; un signal défavorable crédible n'est pas effacé par la moyenne des autres modèles. Les explications affichées sous les niveaux sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France constitue un plancher obligatoire pour le risque. Le risque MeteoVerif peut être supérieur, jamais inférieur. Si la vigilance applicable à une date ne peut pas être vérifiée, le risque et l'avis de sortie ne sont pas présentés comme rassurants. Un bon confort ne compense jamais un risque. Ces deux évaluations sont présentées ensemble dans chaque avis de sortie, et non dans une rubrique séparée.",
+            "Le confort et le risque sont évalués séparément à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. Pour chaque période, MeteoVerif retient les conditions de confort les moins favorables et le risque le plus élevé ; un signal défavorable crédible n'est pas effacé par la moyenne des autres modèles. Les explications affichées sous les niveaux sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France détermine directement le risque affiché. Aucun score calculé à partir des modèles ne peut le modifier. Si la vigilance applicable à une date ne peut pas être vérifiée, le risque et l'avis de sortie ne sont pas présentés comme rassurants. Un bon confort ne compense jamais un risque. Ces deux évaluations sont présentées ensemble dans chaque avis de sortie, et non dans une rubrique séparée.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(comfortRiskMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1199,7 +1202,7 @@ class MainActivity : Activity() {
         val slotsMethod = card()
         slotsMethod.addView(title("Avis de sortie et créneaux", 14f).apply { setTextColor(blue) })
         slotsMethod.addView(justifiedLabel(
-            "L'avis de sortie est associé à chaque période continue d'au moins deux heures. Il combine les niveaux de confort et de risque avec les signaux horaires de pluie, le vent maximal, les températures ressenties et la vigilance officielle. Les quatre niveaux sont : Favorable, Possible avec précautions, Peu favorable et Déconseillée.\n\nUn créneau favorable suppose notamment tous les modèles horaires disponibles sans pluie, un vent maximal ne dépassant pas 28 km/h (bascule dès 29 km/h), l'absence d'extrême thermique détecté, un confort favorable et un risque très faible. Une pluie prévue par une part importante des modèles, un vent supérieur à 28 km/h, une chaleur ou une sensation de froid marquée, ou un risque plus élevé dégrade l'avis. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid déjà utilisés par le moteur Confort/Risque.\n\nLes créneaux nocturnes ne sont pas proposés. Chaque heure utilise la vigilance officielle correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé. Les périodes sont présentées selon leur niveau d'avis et leur durée.",
+            "L'avis de sortie est associé à chaque période continue d'au moins deux heures. Il combine les niveaux de confort et de risque avec les signaux horaires de pluie, le vent maximal, les températures ressenties et la vigilance officielle. Les trois niveaux sont : Bonne sortie, Avec précautions et À éviter, plus Avis non évaluable.\n\nUne bonne sortie suppose des conditions globalement favorables, un vent maximal ne dépassant pas 28 km/h (bascule dès 29 km/h) et l'absence de signal météo défavorable significatif. Une pluie prévue par une part importante des modèles, un vent supérieur à 28 km/h, une chaleur ou une sensation de froid marquée, ou un phénomène dangereux signalé dégrade l'avis. La vigilance officielle jaune impose au minimum des précautions ; orange ou rouge conduit à éviter la sortie. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid déjà utilisés par le moteur Confort/Risque.\n\nLes créneaux nocturnes ne sont pas proposés. Chaque heure utilise la vigilance officielle correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé. Les périodes sont présentées selon leur niveau d'avis et leur durée.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         slotsMethod.addView(justifiedLabel(
