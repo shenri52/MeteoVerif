@@ -50,8 +50,13 @@ class OutingAssessmentTest {
         )
     }
 
-    @Test fun windAboveThirtyOrFamilyRainConsensusFailureMeansUnfavourable() {
-        assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(maxWind = 31.0)))
+    @Test fun outingWindComfortChangesAtTwentyNineKmh() {
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(maxWind = 28.0)))
+        assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(maxWind = 29.0)))
+    }
+
+    @Test fun familyRainConsensusFailureMeansUnfavourable() {
+        assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(dryCount = 3)))
         assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(dryCount = 3)))
     }
 
