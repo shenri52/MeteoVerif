@@ -50,6 +50,25 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun yellowOfficialVigilanceMeansPrecautionsEvenWithMissingForecastCoverage() {
+        assertEquals(
+            OutingAdvice.WITH_PRECAUTIONS,
+            OutingAssessment.evaluate(
+                hour(
+                    comfort = null,
+                    official = DepartmentVigilance.YELLOW,
+                    rainCount = 0,
+                    dryCount = 0,
+                    windCount = 0,
+                    maxWind = null,
+                    temperatureCount = 0,
+                    thermalCount = 0,
+                    thermalComfort = null
+                )
+            )
+        )
+    }
+
     @Test fun outingWindComfortChangesAtTwentyNineKmh() {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(maxWind = 28.0)))
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(hour(maxWind = 29.0)))
