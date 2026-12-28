@@ -52,7 +52,7 @@ class OutingAssessmentTest {
         val short = OutingAssessment.explanation(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
         val details = OutingAssessment.details(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
         assertTrue(short.split(Regex("\\s+")).size <= 20)
-        assertTrue(details.contains("Vigilance officielle Météo-France"))
+        assertFalse(details.contains("Vigilance officielle"))
         assertTrue(details.contains("Pluie prévue"))
         assertTrue(details.contains("Vent moyen prévu : 35 km/h"))
     }
