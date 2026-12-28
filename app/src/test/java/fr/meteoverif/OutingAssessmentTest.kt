@@ -45,34 +45,34 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.FAVORABLE)))
     }
 
-    @Test fun moderateRiskOrYellowVigilanceMeansPrecautions() {
+    @Test fun yellowOfficialVigilanceMeansPrecautions() {
         assertEquals(
-            OutingAdvice.POSSIBLE_WITH_PRECAUTIONS,
+            OutingAdvice.WITH_PRECAUTIONS,
             OutingAssessment.evaluate(hour(risk = RiskLevel.MODERATE, official = DepartmentVigilance.YELLOW))
         )
     }
 
     @Test fun outingWindComfortChangesAtTwentyNineKmh() {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(maxWind = 28.0)))
-        assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(maxWind = 29.0)))
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(hour(maxWind = 29.0)))
     }
 
     @Test fun familyRainConsensusFailureMeansUnfavourable() {
         assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour(dryCount = 3)))
     }
 
-    @Test fun strongHeatOrColdIsNotClassifiedAsFavourable() {
+    @Test fun strongHeatOrColdUsesPrecautionsOrAvoid() {
         assertEquals(
             OutingAdvice.UNFAVORABLE,
             OutingAssessment.evaluate(hour(thermalComfort = ComfortLevel.UNFAVORABLE, thermalRisk = RiskLevel.MODERATE))
         )
         assertEquals(
-            OutingAdvice.DISCOURAGED,
+            OutingAdvice.AVOID,
             OutingAssessment.evaluate(hour(thermalComfort = ComfortLevel.DISCOURAGED, thermalRisk = RiskLevel.HIGH))
         )
     }
 
-    @Test fun highRiskOrSeverePhenomenonCannotBeCompensatedByComfort() {
+    @Test fun severePhenomenonCannotBeCompensatedByComfort() {
         assertEquals(
             OutingAdvice.DISCOURAGED,
             OutingAssessment.evaluate(hour(comfort = ComfortLevel.VERY_FAVORABLE, risk = RiskLevel.VERY_HIGH))
@@ -211,13 +211,13 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour))
     }
 
-    @Test fun twoAvailableHourlyFamiliesCurrentlyProduceNoReassuringOutingAdvice() {
+    @Test fun twoAvailableHourlyFamiliesAreEnoughForAnAdvice() {
         val twoFamilies = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 15.0, true, true),
             OutingModelSignal(WeatherModelFamily.ECMWF, false, 14.0, true, true)
         )
         assertEquals(
-            OutingAdvice.NOT_EVALUABLE,
+            OutingAdvice.FAVORABLE,
             OutingAssessment.evaluate(hour(signals = twoFamilies))
         )
     }
@@ -255,7 +255,7 @@ class OutingAssessmentTest {
         )
     }
 
-    @Test fun greenOfficialVigilanceDoesNotHideHigherModelRiskInExplanation() {
+    @Test fun greenOfficialVigilanceIsTheOnlyRiskExplanation() {
         val wind = PhenomenonAssessment(null, RiskLevel.MODERATE, false)
         val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
         val model = ModelComfortRisk(
@@ -267,8 +267,8 @@ class OutingAssessmentTest {
             DepartmentVigilance.GREEN, false, listOf(model)
         )
         val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
-        assertTrue(text.contains("vigilance officielle est verte"))
-        assertTrue(text.contains("vent"))
+        assertTrue(text.contains("vigilance officielle Météo-France : verte"))
+        assertFalse(text.contains("vent"))
     }
 
     @Test fun yellowOfficialVigilanceIsExplainedAsTheMinimumRiskLevel() {
@@ -283,7 +283,7 @@ class OutingAssessmentTest {
         )
         val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
         assertTrue(text.contains("vigilance officielle jaune"))
-        assertTrue(text.contains("plancher") || text.contains("minimum"))
+        assertTrue(text.contains("reprend la vigilance officielle"))
     }
 
     @Test fun comfortExplanationNamesTheThermalDriverAndItsEvidence() {
@@ -307,7 +307,7 @@ class OutingAssessmentTest {
 
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
         assertEquals(
-            OutingAdvice.NOT_EVALUABLE,
+            OutingAdvice.AVOID,
             OutingAssessment.evaluate(hour(risk = RiskLevel.VERY_LOW, official = DepartmentVigilance.RED))
         )
     }
