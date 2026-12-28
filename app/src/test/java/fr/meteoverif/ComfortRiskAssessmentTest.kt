@@ -158,10 +158,25 @@ class ComfortRiskAssessmentTest {
                 weatherDescription = "Ciel dégagé"
             )
         )
-        // Characterization of the current rule; this expected comfort level is
-        // deliberately explicit so a later approved threshold change is testable.
-        assertEquals(ComfortLevel.UNFAVORABLE, assessment.temperature.comfort)
+        // The approved 35/40 Humidex comfort thresholds keep this case favourable.
+        assertEquals(ComfortLevel.FAVORABLE, assessment.temperature.comfort)
         assertEquals(RiskLevel.MODERATE, assessment.temperature.risk)
+    }
+
+    @Test
+    fun humidexComfortThresholdsUseThirtyFiveAndForty() {
+        val belowOrange = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 28.0, humidityPercent = 50.0)
+        )
+        val orange = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 30.0, humidityPercent = humidityForHumidex(30.0, 35.0))
+        )
+        val red = ComfortRiskAssessment.assessModel(
+            input(temperatureC = 30.0, humidityPercent = humidityForHumidex(30.0, 40.0))
+        )
+        assertEquals(ComfortLevel.FAVORABLE, belowOrange.temperature.comfort)
+        assertEquals(ComfortLevel.UNFAVORABLE, orange.temperature.comfort)
+        assertEquals(ComfortLevel.DISCOURAGED, red.temperature.comfort)
     }
 
     @Test
@@ -221,11 +236,11 @@ class ComfortRiskAssessmentTest {
             precipitationEndAt = t0.plusSeconds(7200L)
         )
         val marked = ComfortRiskAssessment.markPersistentRain(listOf(first, second))
-        assertTrue(marked.all { it.rainPersistent })
+        assertFalse(marked.any { it.rainPersistent })
 
         val singleThreeHourTotal = input(
             provider = "Infoclimat",
-            precipitationMm = 0.6,
+            precipitationMm = 1.2,
             precipitationIntervalSeconds = 3L * 3600L,
             precipitationStartAt = t0.minusSeconds(3L * 3600L),
             precipitationEndAt = t0
