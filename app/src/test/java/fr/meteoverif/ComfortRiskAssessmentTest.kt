@@ -652,7 +652,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun unknownPrecipitationTypeKeepsTheRainSignalButMarksItIncomplete() {
+    fun unknownPrecipitationTypeBelowPointThreeDoesNotDowngradeComfortButRemainsIncomplete() {
         val assessment = ComfortRiskAssessment.assessModel(
             input(
                 precipitationMm = 0.2,
@@ -660,7 +660,19 @@ class ComfortRiskAssessmentTest {
             )
         )
         assertNull(assessment.rain.risk)
-        assertEquals(ComfortLevel.UNFAVORABLE, assessment.rain.comfort)
+        assertEquals(ComfortLevel.VERY_FAVORABLE, assessment.rain.comfort)
+        assertTrue(assessment.rain.incomplete)
+    }
+
+    @Test
+    fun unknownPrecipitationTypeAtPointThreeUsesTheNormalIntensityThreshold() {
+        val assessment = ComfortRiskAssessment.assessModel(
+            input(
+                precipitationMm = 0.3,
+                weatherDescription = "Ciel couvert"
+            )
+        )
+        assertEquals(ComfortLevel.FAVORABLE, assessment.rain.comfort)
         assertTrue(assessment.rain.incomplete)
     }
 

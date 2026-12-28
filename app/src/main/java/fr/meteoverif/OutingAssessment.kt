@@ -108,6 +108,20 @@ internal object OutingAssessment {
         return familyMaximum ?: hour.maxWindKmh
     }
 
+    /**
+     * A known hourly intensity takes precedence over a generic rain-expected flag:
+     * a measured/forecast rate below 0.3 mm/h is not enough on its own to downgrade
+     * an outing. If intensity is unavailable, retain the provider's rain signal.
+     */
+    private fun isSignificantRain(signal: OutingModelSignal): Boolean {
+        val intensity = signal.rainIntensityMmPerHour
+        return if (intensity != null && intensity.isFinite() && intensity >= 0.0) {
+            intensity >= 0.3
+        } else {
+            signal.rainExpected == true
+        }
+    }
+
     fun evaluate(hour: OutingHourInput): OutingAdvice {
         val vigilance = hour.officialVigilance
         if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
@@ -154,10 +168,7 @@ internal object OutingAssessment {
         val wetFamilies = if (hour.modelSignals.isEmpty()) {
             if (rainVotes.dry < rainVotes.available) 1 else 0
         } else {
-            hour.modelSignals.filter { signal ->
-                signal.rainExpected == true ||
-                    signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
-            }.map { it.family }.distinct().size
+            hour.modelSignals.filter(::isSignificantRain).map { it.family }.distinct().size
         }
         // One isolated model may trigger precautions, but not a red outing advice.
         // Strong rain becomes "À éviter" only when at least two independent families agree.
@@ -246,6 +257,66 @@ internal object OutingAssessment {
         return result
     }
 
+    /**
+     * Consolidates evidence by indicator, then by provider. The formatter adapts
+     * the details to each indicator while keeping exactly one line per indicator.
+     */
+    private fun consolidateEvidence(
+        evidence: List<String>,
+        indicatorPrefix: String,
+        indicatorLabel: String,
+        formatDetails: (List<String>) -> String = { it.distinct().joinToString(" ") }
+    ): String? {
+        val providerEvidence = evidence
+            .filter { it.startsWith("$indicatorPrefix —") }
+            .groupBy { it.substringBefore(" : ") }
+        if (providerEvidence.isEmpty()) return null
+
+        val providers = providerEvidence.mapNotNull { (providerLabel, entries) ->
+            val provider = providerLabel.removePrefix("$indicatorPrefix —").trim()
+            val details = entries.map { it.substringAfter(" : ", "") }
+                .filter { it.isNotBlank() }
+            val formatted = formatDetails(details)
+            formatted.takeIf { it.isNotBlank() }?.let { "$provider — $it" }
+        }
+        return providers.takeIf { it.isNotEmpty() }
+            ?.joinToString("; ", prefix="$indicatorLabel : ")
+    }
+
+    private fun formatRainEvidence(details: List<String>): String {
+        val intensityPattern = Regex(
+            "Intensité moyenne sur ([0-9]+(?:[.,][0-9]+)?) h : ([0-9]+(?:[.,][0-9]+)?) mm/h\\."
+        )
+        val intensitiesByDuration = mutableMapOf<Double, MutableSet<Double>>()
+        val otherNotes = mutableListOf<String>()
+        details.forEach { detail ->
+            intensityPattern.findAll(detail).forEach { match ->
+                val duration = match.groupValues[1].replace(',', '.').toDouble()
+                val intensity = match.groupValues[2].replace(',', '.').toDouble()
+                intensitiesByDuration.getOrPut(duration) { linkedSetOf() }.add(intensity)
+            }
+            val remainder = intensityPattern.replace(detail, "").trim()
+            if (remainder.isNotBlank()) otherNotes += remainder
+        }
+
+        val formatted = mutableListOf<String>()
+        intensitiesByDuration.toSortedMap().forEach { (duration, values) ->
+            val sorted = values.sorted()
+            val durationLabel = if (duration == 1.0) "1 h"
+                else "%.1f h".format(Locale.FRANCE, duration)
+            val intensityLabel = if (sorted.size == 1) {
+                "%.1f mm/h".format(Locale.FRANCE, sorted.single())
+            } else {
+                "de %.1f à %.1f mm/h selon les heures".format(
+                    Locale.FRANCE, sorted.first(), sorted.last()
+                )
+            }
+            formatted += "Intensité moyenne sur $durationLabel : $intensityLabel."
+        }
+        formatted += otherNotes.distinct()
+        return formatted.joinToString(" ")
+    }
+
     /** Lists only the measured indicators that actually contributed to the advice downgrade. */
     fun details(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (hours.isEmpty()) return "Aucune donnée exploitable pour cette période."
@@ -288,28 +359,35 @@ internal object OutingAssessment {
         val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
             originalHourlyWorst == OutingAdvice.FAVORABLE &&
             cumulativeRainByFamily.values.any { it > 1.0 }
+        val hasAdverseComfortEvidence = hours.any { hour ->
+            (hour.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank &&
+                hour.comfortEvidence.isNotEmpty()
+        }
         val weatherFactorsContributed =
-            weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank || cumulativeRainTriggered
+            weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank ||
+                cumulativeRainTriggered || hasAdverseComfortEvidence
 
         if (weatherFactorsContributed) {
-            val rainSignals = weatherOnlyHours.flatMap { it.modelSignals }.filter { signal ->
-                signal.rainExpected == true ||
-                    signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
-            }
+            val comfortEvidence = weatherOnlyHours.flatMap { it.comfortEvidence }.distinct()
+            val rainSignals = weatherOnlyHours.flatMap { it.modelSignals }
+                .filter(::isSignificantRain)
             val wetFamilies = rainSignals.map { it.family }.distinct().size
             val peakRain = rainSignals.mapNotNull { it.rainIntensityMmPerHour }
                 .filter { it.isFinite() && it >= 0.3 }.maxOrNull()
-            if (wetFamilies > 0) {
-                lines += if (peakRain != null) {
+
+            val rainEvidence = consolidateEvidence(
+                comfortEvidence, "Pluie", "Pluie", ::formatRainEvidence
+            )
+            val rainSummary = if (rainEvidence == null && wetFamilies > 0) {
+                if (peakRain != null) {
                     "Pluie prévue : jusqu'à %.1f mm/h, signalée par %d famille(s) météo.".format(
                         Locale.FRANCE, peakRain, wetFamilies
                     )
                 } else {
                     "Pluie prévue par $wetFamilies famille(s) météo ; quantité horaire non disponible."
                 }
-            }
-
-            if (cumulativeRainTriggered) {
+            } else null
+            val cumulativeRainSummary = if (cumulativeRainTriggered) {
                 val totals = cumulativeRainByFamily.filterValues { it > 1.0 }
                     .entries.sortedByDescending { it.value }
                     .joinToString(", ") { (family, amount) ->
@@ -322,8 +400,11 @@ internal object OutingAssessment {
                         }
                         "$name : %.1f mm".format(Locale.FRANCE, amount)
                     }
-                lines += "Cumul de pluie prévu sur la période : $totals."
-            }
+                "Cumul de pluie prévu sur la période : $totals."
+            } else null
+            listOfNotNull(rainEvidence, rainSummary, cumulativeRainSummary)
+                .takeIf { it.isNotEmpty() }
+                ?.joinToString(" ")?.let { lines += it }
 
             val peakWind = weatherOnlyHours.mapNotNull(::maxWind).maxOrNull()
             if (peakWind != null && peakWind > OUTING_WIND_COMFORT_LIMIT_KMH) {
@@ -339,26 +420,32 @@ internal object OutingAssessment {
                 lines += "Rafales très fortes prévues : %.0f km/h.".format(Locale.FRANCE, peakGust)
             }
 
-            val comfortEvidence = weatherOnlyHours.flatMap { it.comfortEvidence }.distinct()
             val thermalWorst = weatherOnlyHours.mapNotNull { it.thermalComfort }
                 .maxByOrNull { it.rank }
-            val thermalEvidence = comfortEvidence.filter { it.startsWith("Thermique —") }
-            if (thermalEvidence.isNotEmpty()) {
-                lines += "Chaleur, humidité ou froid ressenti : ${thermalEvidence.joinToString(" ")}"
+            val thermalEvidence = consolidateEvidence(
+                comfortEvidence, "Thermique", "Confort thermique"
+            )
+            if (thermalEvidence != null) {
+                lines += thermalEvidence
             } else if (thermalWorst != null &&
                 thermalWorst.rank >= ComfortLevel.UNFAVORABLE.rank
             ) {
                 lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
             }
 
-            // Includes every contributing model category, including providers excluded
-            // from the hourly family vote. The caller filters out neutral/non-contributing
-            // signals and technical notes that add no useful explanation.
-            lines += comfortEvidence.filterNot { it.startsWith("Thermique —") }
+            val phenomenonEvidence = consolidateEvidence(
+                comfortEvidence, "Phénomène", "Phénomènes météo"
+            )
+            if (phenomenonEvidence != null) lines += phenomenonEvidence
 
-            if (weatherOnlyHours.any { it.dangerousPhenomenon } &&
-                comfortEvidence.none { it.startsWith("Phénomène —") }
-            ) {
+            // Evidence for each indicator is now represented by one consolidated line.
+            lines += comfortEvidence.filterNot {
+                it.startsWith("Thermique —") ||
+                    it.startsWith("Pluie —") ||
+                    it.startsWith("Phénomène —")
+            }
+
+            if (weatherOnlyHours.any { it.dangerousPhenomenon } && phenomenonEvidence == null) {
                 lines += "Phénomène météo potentiellement dangereux signalé."
             }
         }
@@ -379,10 +466,7 @@ internal object OutingAssessment {
         if (hours.isEmpty()) return "Aucune prévision exploitable pour cette période."
 
         val wetFamilies = hours.flatMap { hour ->
-            hour.modelSignals.filter { signal ->
-                signal.rainExpected == true ||
-                    signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
-            }.map { it.family }
+            hour.modelSignals.filter(::isSignificantRain).map { it.family }
         }.distinct().size
         val maxWind = hours.mapNotNull(::maxWind).maxOrNull()
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }

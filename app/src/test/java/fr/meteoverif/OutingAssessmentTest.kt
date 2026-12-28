@@ -348,6 +348,30 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour))
     }
 
+    @Test fun knownRainIntensityBelowPointThreeDoesNotDowngradeTheOuting() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 0.2, 0.2),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 12.0, true, true, 0.0, 0.0)
+        )
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(signals = signals)))
+    }
+
+    @Test fun rainIntensityAtPointThreeTriggersPrecautions() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 0.3, 0.3),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 12.0, true, true, 0.0, 0.0)
+        )
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(hour(signals = signals)))
+    }
+
+    @Test fun missingRainIntensityKeepsTheConservativeRainExpectedFallback() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 12.0, true, true)
+        )
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(hour(signals = signals)))
+    }
+
     @Test fun twoAvailableHourlyFamiliesAreEnoughForAnAdvice() {
         val twoFamilies = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 15.0, true, true),
@@ -580,7 +604,7 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Chaleur, humidité ou froid ressenti"))
+        assertTrue(details.contains("Confort thermique :"))
         assertTrue(details.contains("Température réelle : 32.0 °C"))
         assertTrue(details.contains("humidité : 70 %"))
         assertTrue(details.contains("Humidex calculé : 39.0"))
@@ -630,10 +654,60 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie prévue"))
-        assertTrue(details.contains(persistentRainNote))
+        assertTrue(details.contains("Pluie : Météo-France"))
+        assertFalse(details.contains("Pluie prévue :"))
+        assertTrue("Preuve de persistance absente : $details", details.contains(persistentRainNote))
         assertFalse(details.contains("Type de précipitation non identifié"))
         assertFalse(details.contains("Autres indicateurs"))
+    }
+
+    @Test fun whyConsolidatesRainEvidenceFromSameProviderAcrossHours() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 0.4, 0.4),
+            OutingModelSignal(WeatherModelFamily.ECMWF, true, 12.0, true, true, 0.5, 0.5)
+        )
+        val assessment = hour(
+            comfort = ComfortLevel.UNFAVORABLE,
+            thermalComfort = ComfortLevel.FAVORABLE,
+            signals = signals,
+            comfortEvidence = listOf(
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.4 mm/h.",
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.5 mm/h.",
+                "Pluie — ECMWF : Intensité moyenne sur 1.0 h : 0.5 mm/h."
+            )
+        )
+        val details = OutingAssessment.details(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertTrue(details.contains("Pluie : Météo-France"))
+        assertTrue(details.contains("ECMWF — Intensité moyenne sur 1 h : 0,5 mm/h."))
+        assertTrue(details.contains("de 0,4 à 0,5 mm/h selon les heures"))
+        assertFalse(details.contains("Pluie prévue :"))
+        assertEquals(1, Regex("Pluie").findAll(details).count())
+    }
+
+    @Test fun whyConsolidatesThermalAndPhenomenonEvidenceIntoOneLineEach() {
+        val assessment = hour(
+            comfort = ComfortLevel.UNFAVORABLE,
+            thermalComfort = ComfortLevel.UNFAVORABLE,
+            signals = listOf(
+                OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
+                OutingModelSignal(WeatherModelFamily.ECMWF, false, 12.0, true, true)
+            ),
+            comfortEvidence = listOf(
+                "Thermique — Météo-France : Humidex calculé : 36.0.",
+                "Thermique — Météo-France : Humidex calculé : 38.0.",
+                "Thermique — ECMWF : Humidex calculé : 37.0.",
+                "Phénomène — Météo-France : Orage signalé.",
+                "Phénomène — Météo-France : Grêle signalée."
+            )
+        )
+        val details = OutingAssessment.details(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
+        assertEquals(1, Regex("Confort thermique :").findAll(details).count())
+        assertEquals(1, Regex("Phénomènes météo :").findAll(details).count())
+        assertTrue(details.contains("Humidex calculé : 36.0."))
+        assertTrue(details.contains("Humidex calculé : 38.0."))
+        assertTrue(details.contains("Orage signalé. Grêle signalée."))
     }
 
     @Test fun whyIncludesComfortEvidenceFromInfoclimatWithoutAddingAnHourlyFamilyVote() {
@@ -652,7 +726,7 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie — Infoclimat"))
+        assertTrue(details.contains("Pluie : Infoclimat"))
         assertTrue(details.contains("0,2 mm/h"))
         assertFalse(details.contains("Type de précipitation non identifié"))
     }
