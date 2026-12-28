@@ -766,7 +766,7 @@ class MainActivity : Activity() {
                 if (forecast.precipitationMmForDisplay == null &&
                     forecast.precipitationProbabilityForDisplay == null
                 ) return@mapNotNull null
-                displayInstant to forecast.rainExpected
+                displayInstant to forecast.rainIntensityMmPerHour?.let { it >= 0.3 }
             }.toMap()
         }
 
