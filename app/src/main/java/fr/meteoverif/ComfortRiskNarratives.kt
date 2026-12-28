@@ -2,7 +2,7 @@ package fr.meteoverif
 
 /** Builds short, evidence-based French explanations from the same assessments shown in the UI. */
 internal object ComfortRiskNarratives {
-    private fun evidenceFor(models: List<ModelComfortRisk>, category: String, rank: Int, forRisk: Boolean = false): List<String> {
+    private fun evidenceFor(models: List<ModelComfortRisk>, category: String, rank: Int): List<String> {
         val notes = models.filter { model ->
             val assessment = when (category) {
                 "wind" -> model.wind
@@ -10,7 +10,7 @@ internal object ComfortRiskNarratives {
                 "rain" -> model.rain
                 else -> model.phenomena
             }
-            if (forRisk) assessment.risk?.rank == rank else assessment.comfort?.rank == rank
+            assessment.comfort?.rank == rank
         }.flatMap { model ->
             when (category) {
                 "wind" -> model.wind.notes
