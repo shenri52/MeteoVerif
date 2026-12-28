@@ -787,7 +787,7 @@ class MainActivity : Activity() {
                 val wind = forecast?.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
                 val temperatureAvailable = forecast?.temperature?.isFinite() == true
                 val thermalAvailable = modelAssessment?.temperature?.let {
-                    it.comfort != null && it.risk != null
+                    it.comfort != null
                 } == true
                 if (rainExpected == null && wind == null && !temperatureAvailable && !thermalAvailable) {
                     null
@@ -799,7 +799,8 @@ class MainActivity : Activity() {
                         temperatureAvailable = temperatureAvailable,
                         thermalAvailable = thermalAvailable,
                         rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
-                        rainAmountMm = forecast?.precipitationMmValidated
+                        rainAmountMm = forecast?.precipitationMmValidated,
+                        gustKmh = forecast?.gustKmh
                     )
                 }
             }
