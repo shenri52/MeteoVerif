@@ -1,6 +1,7 @@
 package fr.meteoverif
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -1305,7 +1306,7 @@ class MainActivity : Activity() {
         privacy.addView(title("Confidentialité", 15f).apply { setTextColor(blue) })
         privacy.addView(label("Pour calculer les prévisions, les coordonnées de la ville choisie (ou de votre position si vous utilisez cette fonction) sont transmises aux services météo interrogés : Open-Meteo (AROME, ARPEGE, ICON et UKMO), Infoclimat et MET Norway. Ces services reçoivent également les informations techniques habituelles de connexion, notamment votre adresse IP. Aucune position n’est collectée en arrière-plan.", 12f, ink).apply {
             gravity = Gravity.START
-            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
+            applyInterWordJustification()
         })
         pageContent.addView(privacy, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val developer = card()
@@ -1355,8 +1356,7 @@ class MainActivity : Activity() {
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
             // Les paragraphes ne contiennent plus d'URL longues : les liens sont affichés séparément.
-            breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
-            hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+            applySimpleBreakStrategy()
         }
         val sourceLinks = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val sourcePanel = card()
@@ -2434,6 +2434,19 @@ class MainActivity : Activity() {
         }
         worker.shutdownNow()
         super.onDestroy()
+    }
+
+    // These are compile-time integer constants. The TextView APIs themselves are available
+    // from minSdk 26; suppress InlinedApi because the constants' declaring class is API 29.
+    @SuppressLint("InlinedApi")
+    private fun TextView.applyInterWordJustification() {
+        justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
+    }
+
+    @SuppressLint("InlinedApi")
+    private fun TextView.applySimpleBreakStrategy() {
+        breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
+        hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
     }
 
     private fun justifiedLabel(value: String, size: Float, color: Int, bold: Boolean = false) =
