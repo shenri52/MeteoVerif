@@ -2329,8 +2329,9 @@ class MainActivity : Activity() {
         // Fall back to a recent cached position instead of leaving the button stuck.
         mainHandler.postDelayed({ finishWith(null) }, 20_000L)
         if (Build.VERSION.SDK_INT >= 30) {
+            val requestedProviderIndexes = mutableSetOf<Int>()
             fun requestProvider(index: Int) {
-                if (completed) return
+                if (completed || !requestedProviderIndexes.add(index)) return
                 if (index >= providers.size) {
                     finishWith(null)
                     return
@@ -2340,12 +2341,16 @@ class MainActivity : Activity() {
                         if (location != null) finishWith(location) else requestProvider(index + 1)
                     }
                 } catch (_: SecurityException) {
-                    finishWith(null)
+                    requestProvider(index + 1)
                 } catch (_: IllegalArgumentException) {
                     requestProvider(index + 1)
                 }
             }
             requestProvider(0)
+            // Do not wait indefinitely for a GPS fix indoors; let the network provider try too.
+            if (providers.size > 1) {
+                mainHandler.postDelayed({ requestProvider(1) }, 8_000L)
+            }
         } else {
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) = finishWith(location)
