@@ -105,18 +105,9 @@ L'Humidex combine température de l'air et humidité (via le point de rosée). L
 - e = 6,11 × exp(5417,753 × (1/273,15 − 1/Td))
 - T est la température de l'air en °C ; Td est le point de rosée en kelvins ; e est la pression de vapeur en hPa.
 
-Le point de rosée peut être calculé à partir de la température et de l'humidité relative disponibles. L'implémentation peut calculer directement la pression de vapeur par l'approximation de Magnus : e = (HR / 100) × 6,112 × exp(17,62 × T / (243,12 + T)), avec HR en pourcentage et T en °C. Cette approximation est ensuite injectée dans la formule Humidex ci-dessus. L'Humidex ne prend pas en compte le rayonnement solaire ni le vent. Il sert donc d'indicateur de chaleur humide, pas de mesure complète du stress thermique. Les catégories canadiennes grand public fournissent les repères suivants :
+Le point de rosée peut être calculé à partir de la température et de l'humidité relative disponibles. L'implémentation peut calculer directement la pression de vapeur par l'approximation de Magnus : e = (HR / 100) × 6,112 × exp(17,62 × T / (243,12 + T)), avec HR en pourcentage et T en °C. Cette approximation est ensuite injectée dans la formule Humidex ci-dessus. L'Humidex ne prend pas en compte le rayonnement solaire ni le vent. Il sert donc d'indicateur de chaleur humide, pas de mesure complète du stress thermique. Les catégories canadiennes d'Humidex décrivent des effets possibles de la chaleur humide, mais elles ne sont pas utilisées pour calculer le risque dans MeteoVerif. Le risque affiché est exclusivement la vigilance officielle Météo-France.
 
-| Niveau | Humidex | Interprétation |
-|---|---:|---|
-| Repère de risque | Humidex | Interprétation |
-|---|---:|---|
-| 1 — très faible | Moins de 30 | Peu ou pas de risque identifié par cet indice |
-| 2 — modéré | 30 à 39 | Inconfort lié à la chaleur humide |
-| 3 — élevé | 40 à 45 | Grand inconfort ; efforts à limiter |
-| 4 — très élevé | 46 et plus | Danger possible lié à la chaleur |
-
-Pour le confort, MeteoVerif distingue davantage les niveaux : moins de 20 = Très favorable ; de 20 à moins de 30 = Favorable ; de 30 à moins de 40 = Peu favorable ; 40 et plus = Déconseillé. Cette graduation décrit l'inconfort et ne modifie pas séparément les catégories de risque ci-dessus.
+Pour le confort, MeteoVerif applique les seuils suivants : moins de 20 = Très favorable ; de 20 à moins de 35 = Favorable ; de 35 à moins de 40 = Peu favorable ; 40 et plus = Déconseillé. Cette graduation décrit uniquement l'inconfort.
 
 Ces repères proviennent d'Environnement Canada ; ils ne sont pas les seuils de vigilance canicule français. Ils ne remplacent pas les seuils biométéorologiques départementaux de Météo-France.
 
@@ -130,23 +121,16 @@ Pour un vent supérieur à 0 et inférieur à 5 km/h, Environnement Canada docum
 
 W = T + [(-1,59 + 0,1345 × T) / 5] × V
 
-Par vent nul, W = T. T est la température de l'air en °C ; V est la vitesse du vent à 10 m en km/h. Le résultat est un indice sans unité, exprimé sur une échelle comparable à des degrés Celsius. Ne pas appliquer les formules hors de leur domaine documenté. Les catégories canadiennes de risque d'exposition au froid donnent les repères suivants :
+Par vent nul, W = T. T est la température de l'air en °C ; V est la vitesse du vent à 10 m en km/h. Le résultat est un indice sans unité, exprimé sur une échelle comparable à des degrés Celsius. Ne pas appliquer les formules hors de leur domaine documenté. Les catégories canadiennes de Windchill décrivent le risque d'exposition au froid, mais elles ne sont pas utilisées pour calculer le risque dans MeteoVerif. Le risque affiché est exclusivement la vigilance officielle Météo-France.
 
-| Niveau de risque | Windchill |
-|---|---:|
-| 1 — faible | −9 et plus |
-| 2 — modéré | −10 à −27 |
-| 3 — élevé | −28 à −39 |
-| 4 — très élevé ou plus | −40 et moins |
-
-Ces catégories concernent le risque d'exposition au froid, notamment pour la peau exposée ; elles ne sont pas une vigilance française et ne remplacent pas les protections adaptées à la durée d'exposition. Pour le seul classement du confort, utiliser les repères plus progressifs suivants : niveau 1 au-dessus de 0 ; niveau 2 de −1 à −9 ; niveau 3 de −10 à −27 ; niveau 4 à −28 et moins. Cette transposition décrit l'inconfort thermique, pas le niveau de risque sanitaire. Entre 0 °C et 15 °C inclus à la borne haute (0 °C exclu), faute d'un indice froid ou chaud adapté dans cette méthode, la contribution thermique reste Favorable (confort 2, risque 1). Au-dessus de 15 °C, l'Humidex est calculé si l'humidité est valide ; sous 15 °C, aucun indice de chaleur n'est appliqué. Cette limite de calcul s'appuie sur l'indication de Météo-France selon laquelle l'Humidex est affiché au-dessus de 15 °C. Cette convention n'est pas un seuil de vigilance et ne signifie pas que les autres phénomènes sont sans danger.
+Ces catégories concernent le risque d'exposition au froid, notamment pour la peau exposée ; elles ne sont pas une vigilance française et ne remplacent pas les protections adaptées à la durée d'exposition. Pour le seul classement du confort, utiliser les repères plus progressifs suivants : niveau 1 au-dessus de 0 ; niveau 2 de −1 à −9 ; niveau 3 de −10 à −27 ; niveau 4 à −28 et moins. Cette transposition décrit uniquement l'inconfort thermique. Entre 0 °C et 15 °C inclus à la borne haute (0 °C exclu), faute d'un indice froid ou chaud adapté dans cette méthode, la contribution thermique reste Favorable. Au-dessus de 15 °C, l'Humidex est calculé si l'humidité est valide ; sous 15 °C, aucun indice de chaleur n'est appliqué. Cette limite de calcul s'appuie sur l'indication de Météo-France selon laquelle l'Humidex est affiché au-dessus de 15 °C. Cette convention n'est pas un seuil de vigilance et ne signifie pas que les autres phénomènes sont sans danger.
 
 **Application dans MeteoVerif :**
 
 - Calculer Humidex strictement au-dessus de 15 °C lorsque les données nécessaires sont disponibles, conformément au domaine d'affichage indiqué par Météo-France ; la formule et les catégories de référence restent celles documentées par Environnement et Changement climatique Canada.
 - Calculer Windchill uniquement dans son domaine documenté et uniquement avec une vitesse du vent à 10 m dont la définition temporelle est compatible avec la formule. Utiliser la formule standard à partir de 5 km/h, la formule basse vitesse entre 0 et 5 km/h et la température de l'air par vent nul. Dans l'intégration actuelle, la variable MET Norway est compatible ; la vitesse instantanée Open-Meteo ne doit pas être utilisée directement dans cette formule. Vérifier la sémantique Infoclimat avant utilisation. Ne jamais utiliser les rafales à la place du vent moyen.
 - Pour les sources sans vent moyen compatible, ne pas inventer de Windchill numérique. La température apparente Open-Meteo reste un signal de contrôle, mais ses seuils ne sont pas ceux du Windchill ; si elle diverge fortement des autres indicateurs, signaler l'incertitude sans la convertir arbitrairement en niveau.
-- Évaluer séparément chaleur et froid ; retenir le signal thermique le plus défavorable pour le niveau de confort et le plus élevé pour le risque.
+- Évaluer séparément chaleur et froid ; retenir le signal thermique le plus défavorable pour le niveau de confort.
 - Les sources Open-Meteo fournissent aussi une température apparente, mais cet indice n'est pas interchangeable avec Humidex ou Windchill. Le conserver comme information de contrôle, sans lui appliquer directement les seuils de ces deux indices ni additionner leurs effets.
 - MET Norway et Infoclimat ne fournissent pas actuellement de température apparente dans l'intégration. L'absence de cette variable ne vaut pas absence de risque ; les indices calculables à partir des autres variables disponibles restent évalués.
 - La vigilance canicule et grand froid est départementale et prend en compte la durée, le climat local et les conséquences sanitaires. La vigilance officielle reste le plancher obligatoire.
@@ -186,24 +170,24 @@ Les valeurs de 50 mm/h et 100 mm en une heure correspondent à des épisodes tr�
 **Proposition de classement MeteoVerif pour la pluie :**
 
 - Confort : niveau 1 sans pluie notable ; niveau 2 pour une pluie faible ; niveau 3 pour une pluie modérée ; niveau 4 pour une pluie forte. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts indiquent chacun au moins 0,1 mm et couvrent ensemble au moins deux heures ; un seul cumul sur trois heures ne prouve pas une pluie continue.
-- Risque : niveau 1 jusqu'à 2,5 mm/h ; niveau 2 de plus de 2,5 à moins de 7,6 mm/h ; niveau 3 de 7,6 à moins de 50 mm/h ; niveau 4 à partir de 50 mm/h. Appliquer ce classement à l'intensité réellement documentée pour l'intervalle et conserver le cumul de période comme signal distinct.
-- Un épisode intense isolé peut relever le risque même s'il est bref. Une pluie faible persistante dégrade le confort d'un niveau ; une pluie persistante relève aussi le risque au minimum au niveau 2. Intensité, cumul réel et durée restent trois informations distinctes. Les pistes de 0,5 mm/h et 2 mm ont été étudiées mais ne sont pas retenues comme seuils nouveaux. Cela signale une persistance météorologique, pas un risque d'inondation.
+- Aucun niveau de risque n'est calculé à partir de l'intensité de pluie. Ces valeurs servent uniquement à décrire l'intensité et à évaluer le confort de sortie. Le risque affiché reste celui de la vigilance officielle.
+- Une pluie faible persistante dégrade le confort d'un niveau. Intensité, cumul réel et durée restent trois informations distinctes. La persistance n'est pas assimilée à un risque d'inondation et ne modifie jamais la vigilance officielle.
 - Ne jamais traduire directement ces seuils en « risque d'inondation ». Seule la vigilance officielle fournit le contexte territorial et hydrologique dont MeteoVerif ne dispose pas.
 **Phénomènes distincts identifiés par la description météo :**
 
 Les descriptions des fournisseurs peuvent signaler un phénomène dangereux même lorsque le cumul de pluie est faible ou absent. MeteoVerif conserve ces signaux séparément du calcul de pluie :
 
-| Phénomène signalé | Confort minimal | Risque minimal | Limite et prudence |
-|---|---:|---:|---|
-| Orage | 4 — Déconseillé | 3 — Élevé | Phénomène localisé ; intensité, trajectoire et activité électrique ne sont pas quantifiées. |
-| Grêle ou grésil | 4 — Déconseillé | 3 — Élevé | Taille des grêlons et intensité non connues. |
-| Pluie ou bruine verglaçante | 4 — Déconseillé | 4 — Très élevé | Température de la chaussée et formation réelle du verglas non disponibles. |
-| Neige | 3 — Peu favorable | 2 — Modéré | Quantité de neige, tenue au sol et état des routes non disponibles. |
-| Pluie et neige mêlées | 3 — Peu favorable | 2 — Modéré | Le cumul total n'est pas ventilé par type de précipitation ; il n'est pas assimilé à un cumul de pluie. |
+| Phénomène signalé | Confort minimal | Limite et prudence |
+|---|---:|---|
+| Orage | 4 — Déconseillé | Phénomène localisé ; intensité, trajectoire et activité électrique ne sont pas quantifiées. |
+| Grêle ou grésil | 4 — Déconseillé | Taille des grêlons et intensité non connues. |
+| Pluie ou bruine verglaçante | 4 — Déconseillé | Température de la chaussée et formation réelle du verglas non disponibles. |
+| Neige | 3 — Peu favorable | Quantité de neige, tenue au sol et état des routes non disponibles. |
+| Pluie et neige mêlées | 3 — Peu favorable | Le cumul total n'est pas ventilé par type de précipitation ; il n'est pas assimilé à un cumul de pluie. |
 
-Ces niveaux sont des **marqueurs qualitatifs prudents proposés par MeteoVerif**, pas des seuils officiels de vigilance ni une localisation certaine du phénomène. Ils sont déclenchés uniquement lorsque la description d'un fournisseur identifie explicitement le phénomène. Le niveau officiel Météo-France reste le plancher obligatoire.
+Ces niveaux sont des marqueurs de confort prudents, pas des seuils officiels de vigilance ni une localisation certaine du phénomène. Ils sont déclenchés uniquement lorsque la description d'un fournisseur identifie explicitement le phénomène. Le niveau de risque affiché reste exclusivement la vigilance officielle Météo-France.
 
-Lorsqu'une description identifie de la neige ou un mélange pluie-neige, le cumul total n'est pas évalué avec les seuils de pluie. Faute de quantité de neige et de données sur le sol, le niveau reste incomplet. Si le cumul est positif mais que son type n'est pas identifiable, il reste évalué à titre de pluie avec un indicateur d'évaluation incomplète ; par prudence, le confort ne peut pas être meilleur que le niveau 3 et le risque ne peut pas être inférieur au niveau 2. Il ne doit pas être présenté comme une certitude sur la nature des précipitations.
+Lorsqu'une description identifie de la neige ou un mélange pluie-neige, le cumul total n'est pas évalué avec les seuils de pluie. Faute de quantité de neige et de données sur le sol, l'évaluation du confort reste incomplète. Si le cumul est positif mais que son type n'est pas identifiable, il reste évalué à titre de pluie avec un indicateur d'évaluation incomplète ; par prudence, le confort ne peut pas être meilleur que le niveau 3. Il ne doit pas être présenté comme une certitude sur la nature des précipitations.
 
 Sources phénomènes :
 - Vigilance Météo-France, « Dangers météorologiques Orages » : https://vigilance.meteofrance.fr/fr/dangers-meteorologiques-orages
@@ -223,22 +207,22 @@ Sources pluie :
 
 Pour chaque heure locale, appliquer les règles dans cet ordre :
 
-1. Calculer séparément les niveaux de confort et de risque pour chaque phénomène et chaque source, uniquement lorsque les variables d'entrée sont valides et compatibles avec les seuils documentés.
-2. Pour une même source et une même heure, retenir le **niveau de confort le moins favorable** parmi les phénomènes évaluables (numéro le plus élevé) et le **niveau de risque le plus élevé**.
-3. Entre les sources, retenir le signal crédible le plus défavorable pour le confort et le risque. Ne pas faire de moyenne, de vote majoritaire ni de compensation entre modèles.
-4. Appliquer ensuite le plancher de vigilance Météo-France à chaque heure et à sa date locale.
-5. Si une variable manque ou si sa définition n'est pas compatible avec le seuil, ne pas lui attribuer le niveau 1. Marquer l'évaluation de ce phénomène/source comme incomplète ; les autres signaux valides restent utilisables. Si un phénomène entier ne peut être évalué par aucune source, signaler une couverture incomplète. Si la vigilance officielle est indisponible, aucun niveau de risque numérique ne peut être affiché. Si la vigilance est verte et qu'aucun modèle ne fournit de signal de risque exploitable, ne pas afficher artificiellement le risque 1 ; le risque reste non évaluable.
+1. Calculer le confort séparément pour chaque phénomène et chaque source, uniquement lorsque les variables d'entrée sont valides et compatibles avec les seuils documentés.
+2. Pour une même source et une même heure, retenir le **niveau de confort le moins favorable** parmi les phénomènes évaluables (numéro le plus élevé).
+3. Entre les sources, retenir le signal crédible le plus défavorable pour le confort. Ne pas faire de moyenne qui effacerait un signal défavorable.
+4. Le risque affiché reprend directement la vigilance officielle Météo-France correspondant au département et à la date locale ; aucun calcul de risque à partir des modèles n'est effectué.
+5. Si une variable manque ou si sa définition n'est pas compatible avec le seuil, marquer l'évaluation du confort comme incomplète ; les autres signaux valides restent utilisables. Si la vigilance officielle est indisponible, le risque reste non évaluable.
 
-La règle est donc : **confort final = niveau le moins favorable ; risque final = vigilance officielle Météo-France**. Les niveaux de confort et de risque restent indépendants.
+La règle est donc : **confort final = niveau le moins favorable ; risque final = vigilance officielle Météo-France**. Les deux évaluations restent indépendantes.
 
 ## Créneaux
 
 - Horizon : prochaines 24 heures, en heure locale ; calcul interne sur les instants UTC.
 - Durée minimale : deux heures continues.
 - Confort du créneau : retenir la condition la moins favorable rencontrée pendant la fenêtre.
-- Risque du créneau : retenir le niveau le plus élevé rencontré pendant la fenêtre, puis appliquer le plancher officiel correspondant à chaque date couverte.
-- Un risque élevé ou très élevé ne peut pas être compensé par un confort favorable.
-- Un phénomène bref dangereux (rafale, pluie très intense, orage identifié) ne doit pas être éliminé au motif qu'il ne dure pas deux heures ; il peut relever le risque du créneau concerné, même si le créneau de confort exige deux heures.
+- Risque du créneau : reprendre la vigilance officielle de chaque heure couverte ; aucune agrégation ni aucun ajustement par les modèles n'est effectué.
+- Un bon confort ne peut jamais modifier la vigilance officielle.
+- Un phénomène bref dangereux (rafale, pluie intense, orage identifié) reste pris en compte dans l'avis de sortie, même s'il ne dure pas deux heures.
 
 ## Données actuellement disponibles dans l'application
 
