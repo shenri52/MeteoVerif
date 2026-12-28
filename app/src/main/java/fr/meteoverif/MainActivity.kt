@@ -871,7 +871,17 @@ class MainActivity : Activity() {
                         thermalAvailable = thermalAvailable,
                         rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
                         rainAmountMm = forecast?.precipitationMmValidated,
-                        gustKmh = gust
+                        gustKmh = gust,
+                        comfortNotes = buildList {
+                            modelAssessment?.wind?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.let { addAll(it.notes) }
+                            modelAssessment?.temperature?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.let { addAll(it.notes) }
+                            modelAssessment?.rain?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.let { addAll(it.notes) }
+                            modelAssessment?.phenomena?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.let { addAll(it.notes) }
+                        }
                     )
                 }
             }
@@ -1925,7 +1935,7 @@ class MainActivity : Activity() {
                 }
                 table.addView(line, LinearLayout.LayoutParams(-1, -2))
             }
-            addRow(listOf("Prévisions", "Min période", "Max période", "Écart modèles"), header = true)
+            addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode", "Écart modèles"), header = true)
             addRow(listOf("Température", temp.first, temp.second, temperatureSpread?.let { String.format(Locale.FRANCE, "%.1f °C", it) } ?: "—"), shaded = true)
             addRow(listOf("Pluie", rain.first, rain.second, rainSpread?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"))
             addRow(listOf("Vent", wind.first, wind.second, windSpread?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"), shaded = true)
