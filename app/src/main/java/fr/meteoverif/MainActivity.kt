@@ -739,7 +739,7 @@ class MainActivity : Activity() {
         // hourly rain vote; its real interval remains assessed by the shared engine.
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
         val availableFamilies = hourlySources.mapNotNull { OutingAssessment.familyForProvider(it.first) }.distinct()
-        if (availableFamilies.size < 3) {
+        if (availableFamilies.size < 2) {
             container.addView(label(
                 "Prévisions insuffisantes pour proposer un avis de sortie fiable.",
                 12f, muted
