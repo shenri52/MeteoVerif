@@ -93,8 +93,16 @@ internal object DaylightCalculator {
         val localMeanTime = hourAngle + rightAscension - 0.06571 * approximateTime - 6.622
         val utcHour = ((localMeanTime - longitudeHour) % 24.0 + 24.0) % 24.0
         val seconds = (utcHour * 3600.0).toLong()
-        val utcDate = date.atStartOfDay(zone).toInstant().atZone(ZoneId.of("UTC")).toLocalDate()
-        return utcDate.atStartOfDay(ZoneId.of("UTC")).toInstant().plusSeconds(seconds)
+        val utcZone = ZoneId.of("UTC")
+        val localMidnightUtc = date.atStartOfDay(zone).toInstant()
+        val utcDateAtLocalMidnight = localMidnightUtc.atZone(utcZone).toLocalDate()
+        val utcHourAtLocalMidnight = localMidnightUtc.atZone(utcZone).toLocalTime().toSecondOfDay() / 3600.0
+        val eventUtcDate = if (utcHour < utcHourAtLocalMidnight) {
+            utcDateAtLocalMidnight.plusDays(1)
+        } else {
+            utcDateAtLocalMidnight
+        }
+        return eventUtcDate.atStartOfDay(utcZone).toInstant().plusSeconds(seconds)
     }
 
     private fun normalizeDegrees(value: Double): Double = ((value % 360.0) + 360.0) % 360.0
