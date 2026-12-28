@@ -134,25 +134,25 @@ class OutingAssessmentTest {
 
     @Test fun adjacentFavourableAndPossibleHoursAreGroupedAndLabelledByWorstHour() {
         val favourable = hour(at = start)
-        val possible = hour(at = start.plusSeconds(3600), )
+        val possible = hour(at = start.plusSeconds(3600L), official = DepartmentVigilance.YELLOW)
         val window = OutingAssessment.windows(listOf(favourable, possible)).single()
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
         assertEquals(2, window.hours.size)
     }
 
-    @Test fun isolatedUnfavourableHourIsPreservedAsHazardAlert() {
-        val hazard = hour(comfort = ComfortLevel.UNFAVORABLE)
+    @Test fun isolatedOrangeVigilanceHourIsPreservedAsHourToAvoid() {
+        val hazard = hour(official = DepartmentVigilance.ORANGE)
         val windows = OutingAssessment.windows(listOf(hazard))
         assertEquals(1, windows.size)
         assertTrue(windows.single().isIsolatedHazard)
-        assertEquals(OutingAdvice.WITH_PRECAUTIONS, windows.single().advice)
+        assertEquals(OutingAdvice.AVOID, windows.single().advice)
     }
 
     @Test fun isolatedHazardSplitsOtherwiseFavourableRangesAndRemainsVisible() {
         val first = hour(at = start)
         val hazard = hour(
             at = start.plusSeconds(2 * 3600L),
-            comfort = ComfortLevel.UNFAVORABLE
+            official = DepartmentVigilance.ORANGE
         )
         val last = hour(at = start.plusSeconds(3 * 3600L))
         val windows = OutingAssessment.windows(
@@ -162,7 +162,7 @@ class OutingAssessmentTest {
         assertFalse(windows[0].isIsolatedHazard)
         assertTrue(windows[1].isIsolatedHazard)
         assertFalse(windows[2].isIsolatedHazard)
-        assertEquals(OutingAdvice.WITH_PRECAUTIONS, windows[1].advice)
+        assertEquals(OutingAdvice.AVOID, windows[1].advice)
     }
 
     @Test fun nightHoursAreExcludedAndCannotBridgeTwoDaytimePeriods() {
