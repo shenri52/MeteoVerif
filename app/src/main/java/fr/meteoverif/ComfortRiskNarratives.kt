@@ -109,7 +109,7 @@ internal object ComfortRiskNarratives {
             }
         }
         return if (labels.size == 1) {
-            "Vigilance officielle Météo-France : ${labels.single()}."
+            "La vigilance officielle Météo-France : ${labels.single()}."
         } else {
             "Vigilance officielle Météo-France variable sur la période : ${labels.joinToString(" puis ")}."
         }
