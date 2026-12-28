@@ -18,11 +18,16 @@ import kotlin.math.asin
 internal object DaylightCalculator {
     data class DaylightPeriod(val sunrise: Instant, val sunset: Instant)
 
-    fun period(date: LocalDate, latitude: Double, longitude: Double): DaylightPeriod? {
+    fun period(
+        date: LocalDate,
+        latitude: Double,
+        longitude: Double,
+        zone: ZoneId = ZoneId.of("Europe/Paris")
+    ): DaylightPeriod? {
         if (!latitude.isFinite() || latitude !in -90.0..90.0) return null
         if (!longitude.isFinite() || longitude !in -180.0..180.0) return null
-        val sunrise = solarEventUtc(date, latitude, longitude, sunrise = true) ?: return null
-        val sunset = solarEventUtc(date, latitude, longitude, sunrise = false) ?: return null
+        val sunrise = solarEventUtc(date, latitude, longitude, zone, sunrise = true) ?: return null
+        val sunset = solarEventUtc(date, latitude, longitude, zone, sunrise = false) ?: return null
         if (!sunrise.isBefore(sunset)) return null
         return DaylightPeriod(sunrise, sunset)
     }
@@ -34,7 +39,7 @@ internal object DaylightCalculator {
         zone: ZoneId
     ): Boolean? {
         val date = instant.atZone(zone).toLocalDate()
-        val period = period(date, latitude, longitude) ?: return null
+        val period = period(date, latitude, longitude, zone) ?: return null
         return !instant.isBefore(period.sunrise) && instant.isBefore(period.sunset)
     }
 
@@ -56,6 +61,7 @@ internal object DaylightCalculator {
         date: LocalDate,
         latitude: Double,
         longitude: Double,
+        zone: ZoneId,
         sunrise: Boolean
     ): Instant? {
         val dayOfYear = date.dayOfYear.toDouble()
@@ -87,7 +93,8 @@ internal object DaylightCalculator {
         val localMeanTime = hourAngle + rightAscension - 0.06571 * approximateTime - 6.622
         val utcHour = ((localMeanTime - longitudeHour) % 24.0 + 24.0) % 24.0
         val seconds = (utcHour * 3600.0).toLong()
-        return date.atStartOfDay(ZoneId.of("UTC")).toInstant().plusSeconds(seconds)
+        val utcDate = date.atStartOfDay(zone).toInstant().atZone(ZoneId.of("UTC")).toLocalDate()
+        return utcDate.atStartOfDay(ZoneId.of("UTC")).toInstant().plusSeconds(seconds)
     }
 
     private fun normalizeDegrees(value: Double): Double = ((value % 360.0) + 360.0) % 360.0
