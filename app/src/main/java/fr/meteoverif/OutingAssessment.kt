@@ -280,8 +280,10 @@ internal object OutingAssessment {
                 }
             }
         }
+        val originalHourlyWorst = hours.map(::evaluate)
+            .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
         val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
-            weatherOnlyWorst != OutingAdvice.NOT_EVALUABLE &&
+            originalHourlyWorst == OutingAdvice.FAVORABLE &&
             cumulativeRainByFamily.values.any { it > 1.0 }
         val weatherFactorsContributed =
             weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank || cumulativeRainTriggered
@@ -438,7 +440,11 @@ internal object OutingAssessment {
                     }
                 }
             }
-            if (cumulativeRainByFamily.values.any { it > 1.0 }) {
+            val hourlyWorst = hours.map(::evaluate)
+                .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
+            if (hourlyWorst == OutingAdvice.FAVORABLE &&
+                cumulativeRainByFamily.values.any { it > 1.0 }
+            ) {
                 reasons += "cumul de pluie > 1 mm sur le créneau"
             }
             if (hours.any { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank } &&
