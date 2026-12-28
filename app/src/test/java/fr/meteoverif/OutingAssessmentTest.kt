@@ -77,7 +77,7 @@ class OutingAssessmentTest {
         )
         assertEquals(
             OutingAdvice.AVOID,
-            OutingAssessment.evaluate(hour(phenomenonRisk = RiskLevel.VERY_HIGH))
+            OutingAssessment.evaluate(hour(dangerousPhenomenon = true))
         )
     }
 
