@@ -747,7 +747,8 @@ class MainActivity : Activity() {
             val vigilanceButton = Button(this).apply {
                 text = "Ouvrir la vigilance officielle du département $departmentCode"
                 isAllCaps = false
-                textSize = 13f
+                textSize = 12f
+                maxLines = 2
                 setTextColor(Color.WHITE)
                 background = rounded(blue, 12)
                 setOnClickListener {
@@ -767,7 +768,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            panel.addView(vigilanceButton, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            panel.addView(vigilanceButton, LinearLayout.LayoutParams(-1, dp(56)).apply {
                 topMargin = dp(8)
             })
             updateOfficialVigilanceButton(departmentCode, vigilanceButton, prefs)
