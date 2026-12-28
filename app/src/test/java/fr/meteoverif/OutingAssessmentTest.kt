@@ -636,6 +636,28 @@ class OutingAssessmentTest {
         assertFalse(details.contains("Autres indicateurs"))
     }
 
+    @Test fun whyConsolidatesRainEvidenceFromSameProviderAcrossHours() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 0.4, 0.4),
+            OutingModelSignal(WeatherModelFamily.ECMWF, true, 12.0, true, true, 0.4, 0.4)
+        )
+        val assessment = hour(
+            comfort = ComfortLevel.UNFAVORABLE,
+            thermalComfort = ComfortLevel.FAVORABLE,
+            signals = signals,
+            comfortEvidence = listOf(
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.1 mm/h.",
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.2 mm/h."
+            )
+        )
+        val details = OutingAssessment.details(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertTrue(details.contains("Pluie prévue : jusqu'à 0,4 mm/h"))
+        assertTrue(details.contains("Pluie — Météo-France : Intensité moyenne sur 1 h : de 0,1 à 0,2 mm/h selon les heures."))
+        assertEquals(1, Regex("Pluie — Météo-France").findAll(details).count())
+    }
+
     @Test fun whyIncludesComfortEvidenceFromInfoclimatWithoutAddingAnHourlyFamilyVote() {
         val hourlyFamilies = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
