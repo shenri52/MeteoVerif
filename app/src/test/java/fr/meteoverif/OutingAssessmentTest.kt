@@ -91,15 +91,16 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(thermalCount = 2)))
     }
 
-    @Test fun windowsCanCrossMidnightAndRequireTwoConsecutiveHours() {
-        val first = hour(at = start)
-        val second = hour(at = start.plusSeconds(3600))
+    @Test fun windowsRequireTwoConsecutiveDaylightHours() {
+        val daytimeStart = Instant.parse("2026-12-26T10:00:00Z")
+        val first = hour(at = daytimeStart)
+        val second = hour(at = daytimeStart.plusSeconds(3600L))
         val single = OutingAssessment.windows(listOf(first))
-        val crossing = OutingAssessment.windows(listOf(first, second))
+        val daytimeWindow = OutingAssessment.windows(listOf(first, second))
         assertTrue(single.isEmpty())
-        assertEquals(1, crossing.size)
-        assertEquals(start, crossing.single().start)
-        assertEquals(start.plusSeconds(7200), crossing.single().endExclusive)
+        assertEquals(1, daytimeWindow.size)
+        assertEquals(daytimeStart, daytimeWindow.single().start)
+        assertEquals(daytimeStart.plusSeconds(7200L), daytimeWindow.single().endExclusive)
     }
 
     @Test fun adjacentFavourableAndPossibleHoursAreGroupedAndLabelledByWorstHour() {
