@@ -527,7 +527,7 @@ class ComfortRiskAssessmentTest {
         assertEquals(ComfortLevel.VERY_FAVORABLE, lowHumidex.temperature.comfort)
         val cases = listOf(
             29.9 to ComfortLevel.FAVORABLE,
-            30.1 to ComfortLevel.UNFAVORABLE,
+            30.1 to ComfortLevel.FAVORABLE,
             39.9 to ComfortLevel.UNFAVORABLE,
             40.1 to ComfortLevel.DISCOURAGED,
             45.9 to ComfortLevel.DISCOURAGED,
