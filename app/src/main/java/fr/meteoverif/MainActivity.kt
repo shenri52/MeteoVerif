@@ -708,7 +708,7 @@ class MainActivity : Activity() {
             }
             val todayDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris"))), 12f, ink, true)
             val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
-            fun createVigilanceButton(): Button = Button(this).apply {
+            fun createVigilanceButton(forTomorrow: Boolean): Button = Button(this).apply {
                 isAllCaps = false
                 textSize = 13f
                 maxLines = 2
@@ -719,7 +719,8 @@ class MainActivity : Activity() {
                     val departmentSlug = prefs.getString("vigilance_department_page_slug", null)
                         ?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
                     val officialPageUrl = departmentSlug?.let {
-                        "https://vigilance.meteofrance.fr/fr/$it"
+                        val dayPath = if (forTomorrow) "/demain" else ""
+                        "https://vigilance.meteofrance.fr/fr/$it$dayPath"
                     } ?: "https://vigilance.meteofrance.fr/"
                     runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(officialPageUrl)))
@@ -732,8 +733,8 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            val todayButton = createVigilanceButton()
-            val tomorrowButton = createVigilanceButton()
+            val todayButton = createVigilanceButton(forTomorrow = false)
+            val tomorrowButton = createVigilanceButton(forTomorrow = true)
             fun dayColumn(dateLabel: TextView, button: Button): LinearLayout =
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
