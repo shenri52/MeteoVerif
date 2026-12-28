@@ -873,13 +873,17 @@ class MainActivity : Activity() {
                         rainAmountMm = forecast?.precipitationMmValidated,
                         gustKmh = gust,
                         comfortNotes = buildList {
-                            modelAssessment?.wind?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                            modelAssessment?.temperature
+                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
                                 ?.let { addAll(it.notes) }
-                            modelAssessment?.temperature?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
-                                ?.let { addAll(it.notes) }
-                            modelAssessment?.rain?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
-                                ?.let { addAll(it.notes) }
-                            modelAssessment?.phenomena?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                            modelAssessment?.rain
+                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
+                                ?.notes?.filter {
+                                    it.contains("Pluie mesurable continue") ||
+                                        it.contains("Type de précipitation non identifié")
+                                }?.let { addAll(it) }
+                            modelAssessment?.phenomena
+                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
                                 ?.let { addAll(it.notes) }
                         }
                     )
