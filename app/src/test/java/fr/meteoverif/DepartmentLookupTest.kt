@@ -22,6 +22,13 @@ class DepartmentLookupTest {
     }
 
     @Test
+    fun parsesDepartmentNamesWithoutLosingAccentsOrHyphens() {
+        assertEquals("Haute-Marne", DepartmentLookup.parseDepartmentName("""{"nom":"Haute-Marne"}"""))
+        assertEquals("Côtes-d'Armor", DepartmentLookup.parseDepartmentName("""{"nom":"Côtes-d'Armor"}"""))
+        assertNull(DepartmentLookup.parseDepartmentName("""{"name":"Haute-Marne"}"""))
+    }
+
+    @Test
     fun createsDepartmentPageSlugsFromOfficialNames() {
         assertEquals("haute-marne", DepartmentLookup.parseDepartmentPageSlug("""{"nom":"Haute-Marne"}"""))
         assertEquals("cotes-d-armor", DepartmentLookup.parseDepartmentPageSlug("""{"nom":"Côtes-d'Armor"}"""))

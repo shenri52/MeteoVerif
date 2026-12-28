@@ -421,102 +421,116 @@ class MainActivity : Activity() {
         vigilanceReloadOnResume = false
     }
 
-    private fun updateOfficialVigilanceButton(
+    private fun updateOfficialVigilanceButtons(
         departmentCode: String,
-        button: Button,
+        todayButton: Button,
+        tomorrowButton: Button,
+        updatedLabel: TextView,
         prefs: android.content.SharedPreferences
     ) {
         val now = System.currentTimeMillis()
-        val currentVigilanceDate = java.time.LocalDate.now(ZoneId.of("Europe/Paris"))
-        val tomorrowVigilanceDate = currentVigilanceDate.plusDays(1)
+        val today = java.time.LocalDate.now(ZoneId.of("Europe/Paris"))
+        val tomorrow = today.plusDays(1)
         val cachedCode = prefs.getString("vigilance_level_department_code", null)
 
         // At midnight, yesterday's bulletin for tomorrow becomes today's latest valid reading.
-        val cachedTomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
-        val cachedTomorrowAt = prefs.getLong(
+        val previousTomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
+        val previousTomorrowAt = prefs.getLong(
             "vigilance_tomorrow_day_success_at",
             prefs.getLong("vigilance_current_day_checked_at", 0L)
         )
         if (cachedCode == departmentCode &&
-            prefs.getString("vigilance_tomorrow_day_date", null) == currentVigilanceDate.toString() &&
-            cachedTomorrowLevel != null &&
-            isVigilanceReadingUsable(cachedTomorrowAt, now)
+            prefs.getString("vigilance_tomorrow_day_date", null) == today.toString() &&
+            previousTomorrowLevel != null &&
+            isVigilanceReadingUsable(previousTomorrowAt, now)
         ) {
             prefs.edit()
-                .putString("vigilance_current_day_date", currentVigilanceDate.toString())
-                .putString("vigilance_current_day_level", cachedTomorrowLevel)
-                .putLong("vigilance_current_day_success_at", cachedTomorrowAt)
+                .putString("vigilance_current_day_date", today.toString())
+                .putString("vigilance_current_day_level", previousTomorrowLevel)
+                .putLong("vigilance_current_day_success_at", previousTomorrowAt)
                 .apply()
         }
 
-        val cachedLevel = prefs.getString("vigilance_current_day_level", null)
+        val currentLevel = prefs.getString("vigilance_current_day_level", null)
             ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
-        val legacyCheckedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
-        val cachedSuccessAt = prefs.getLong("vigilance_current_day_success_at", legacyCheckedAt)
-        val cachedDate = prefs.getString("vigilance_current_day_date", null)
-        val cacheMatchesDate = cachedCode == departmentCode &&
-            cachedDate == currentVigilanceDate.toString()
-        val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
-            isVigilanceReadingUsable(cachedSuccessAt, now)
-        // Throttle page requests from the last attempt, not the last successful
-        // reading. This also avoids retrying continuously when one date has no bulletin.
-        val cacheIsFresh = cacheMatchesDate &&
-            now - legacyCheckedAt in 0..15L * 60L * 1000L
+        val currentCheckedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
+        val currentSuccessAt = prefs.getLong("vigilance_current_day_success_at", currentCheckedAt)
+        val currentMatchesDate = cachedCode == departmentCode &&
+            prefs.getString("vigilance_current_day_date", null) == today.toString()
+        val currentUsable = currentMatchesDate && currentLevel != null &&
+            isVigilanceReadingUsable(currentSuccessAt, now)
 
-        // Show a valid cached reading immediately, even while refreshing an older
-        // reading in the background. A reading older than 15 minutes is marked stale,
-        // but remains usable for up to six hours if the official page is unavailable.
-        if (cacheIsUsable) {
-            applyOfficialVigilanceButton(
-                button, departmentCode, cachedLevel!!, cachedSuccessAt,
-                stale = now - cachedSuccessAt > 15L * 60L * 1000L
-            )
-            outingAdvicePanel?.let { renderOutingAdviceSection(it) }
-            if (cacheIsFresh) return
-        } else if (cacheIsFresh) {
-            applyOfficialVigilanceUnavailableButton(button, departmentCode)
+        val tomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
+            ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
+        val tomorrowSuccessAt = prefs.getLong("vigilance_tomorrow_day_success_at", currentCheckedAt)
+        val tomorrowMatchesDate = cachedCode == departmentCode &&
+            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrow.toString()
+        val tomorrowUsable = tomorrowMatchesDate && tomorrowLevel != null &&
+            isVigilanceReadingUsable(tomorrowSuccessAt, now)
+
+        fun renderCachedButtons() {
+            if (currentUsable) {
+                applyOfficialVigilanceButton(
+                    todayButton, "Aujourd'hui", currentLevel!!, currentSuccessAt,
+                    stale = now - currentSuccessAt > 15L * 60L * 1000L
+                )
+            } else {
+                applyOfficialVigilanceUnavailableButton(todayButton, "Aujourd'hui")
+            }
+            if (tomorrowUsable) {
+                applyOfficialVigilanceButton(
+                    tomorrowButton, "Demain", tomorrowLevel!!, tomorrowSuccessAt,
+                    stale = now - tomorrowSuccessAt > 15L * 60L * 1000L
+                )
+            } else {
+                applyOfficialVigilanceUnavailableButton(tomorrowButton, "Demain")
+            }
+            val latestReadAt = listOfNotNull(
+                currentSuccessAt.takeIf { currentUsable },
+                tomorrowSuccessAt.takeIf { tomorrowUsable }
+            ).maxOrNull()
+            updatedLabel.text = latestReadAt?.let { readAt ->
+                val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
+                    .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+                "Actualisé à $time"
+            } ?: "Actualisation indisponible"
+        }
+
+        renderCachedButtons()
+        // Throttle requests from the last attempt, including when a bulletin is unavailable.
+        val cacheIsFresh = currentMatchesDate &&
+            now - currentCheckedAt in 0..15L * 60L * 1000L
+        if (cacheIsFresh) {
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
         }
 
         worker.execute {
             val levels = runCatching {
-                MeteoFranceVigilanceClient.fetchCurrentAndNextDayLevels(
-                    departmentCode,
-                    currentVigilanceDate
-                )
+                MeteoFranceVigilanceClient.fetchCurrentAndNextDayLevels(departmentCode, today)
             }.getOrNull()
             mainHandler.post {
                 if (isFinishing || isDestroyed ||
                     prefs.getString("vigilance_department_code", null) != departmentCode ||
-                    button.parent == null
+                    todayButton.parent == null || tomorrowButton.parent == null
                 ) return@post
 
                 val checkedAt = System.currentTimeMillis()
-                val sameCurrentDateCache = cacheMatchesDate && cachedLevel != null &&
-                    checkedAt - cachedSuccessAt in 0..6L * 60L * 60L * 1000L
-                val tomorrowLevelName = prefs.getString("vigilance_tomorrow_day_level", null)
-                val tomorrowSuccessAt = prefs.getLong(
-                    "vigilance_tomorrow_day_success_at",
-                    legacyCheckedAt
-                )
-                val sameTomorrowDateCache = cachedCode == departmentCode &&
-                    prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
-                    tomorrowLevelName != null &&
-                    isVigilanceReadingUsable(tomorrowSuccessAt, checkedAt)
+                val sameCurrentCache = currentMatchesDate && currentLevel != null &&
+                    checkedAt - currentSuccessAt in 0..6L * 60L * 60L * 1000L
+                val sameTomorrowCache = tomorrowMatchesDate && tomorrowLevel != null &&
+                    checkedAt - tomorrowSuccessAt in 0..6L * 60L * 60L * 1000L
 
                 val editor = prefs.edit()
                     .putString("vigilance_level_department_code", departmentCode)
-                    .putString("vigilance_current_day_date", currentVigilanceDate.toString())
-                    .putString("vigilance_tomorrow_day_date", tomorrowVigilanceDate.toString())
+                    .putString("vigilance_current_day_date", today.toString())
+                    .putString("vigilance_tomorrow_day_date", tomorrow.toString())
                     .putLong("vigilance_current_day_checked_at", checkedAt)
                 if (levels?.today != null) {
                     editor.putString("vigilance_current_day_level", levels.today.name)
                         .putLong("vigilance_current_day_success_at", checkedAt)
-                } else if (sameCurrentDateCache) {
-                    // Migrate legacy cache timestamps so failed refreshes cannot extend
-                    // the six-hour validity window by updating the last-attempt time.
-                    editor.putLong("vigilance_current_day_success_at", cachedSuccessAt)
+                } else if (sameCurrentCache) {
+                    editor.putLong("vigilance_current_day_success_at", currentSuccessAt)
                 } else {
                     editor.remove("vigilance_current_day_level")
                         .remove("vigilance_current_day_success_at")
@@ -524,7 +538,7 @@ class MainActivity : Activity() {
                 if (levels?.tomorrow != null) {
                     editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
                         .putLong("vigilance_tomorrow_day_success_at", checkedAt)
-                } else if (sameTomorrowDateCache) {
+                } else if (sameTomorrowCache) {
                     editor.putLong("vigilance_tomorrow_day_success_at", tomorrowSuccessAt)
                 } else {
                     editor.remove("vigilance_tomorrow_day_level")
@@ -532,22 +546,44 @@ class MainActivity : Activity() {
                 }
                 editor.apply()
 
-                val displayedLevel = levels?.today ?: if (sameCurrentDateCache) cachedLevel else null
-                val displayedAt = if (levels?.today != null) checkedAt else cachedSuccessAt
-                if (displayedLevel != null) {
+                val displayedToday = levels?.today ?: if (sameCurrentCache) currentLevel else null
+                val displayedTomorrow = levels?.tomorrow ?: if (sameTomorrowCache) tomorrowLevel else null
+                val todayReadAt = if (levels?.today != null) checkedAt else currentSuccessAt
+                val tomorrowReadAt = if (levels?.tomorrow != null) checkedAt else tomorrowSuccessAt
+
+                if (displayedToday != null) {
                     applyOfficialVigilanceButton(
-                        button, departmentCode, displayedLevel, displayedAt, stale = levels?.today == null
+                        todayButton, "Aujourd'hui", displayedToday, todayReadAt,
+                        stale = levels?.today == null
                     )
                 } else {
-                    applyOfficialVigilanceUnavailableButton(button, departmentCode)
+                    applyOfficialVigilanceUnavailableButton(todayButton, "Aujourd'hui")
                 }
+                if (displayedTomorrow != null) {
+                    applyOfficialVigilanceButton(
+                        tomorrowButton, "Demain", displayedTomorrow, tomorrowReadAt,
+                        stale = levels?.tomorrow == null
+                    )
+                } else {
+                    applyOfficialVigilanceUnavailableButton(tomorrowButton, "Demain")
+                }
+
+                val latestReadAt = listOfNotNull(
+                    todayReadAt.takeIf { displayedToday != null },
+                    tomorrowReadAt.takeIf { displayedTomorrow != null }
+                ).maxOrNull()
+                updatedLabel.text = latestReadAt?.let { readAt ->
+                    val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+                    "Actualisé à $time"
+                } ?: "Actualisation indisponible"
                 outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
     }
 
-    private fun applyOfficialVigilanceUnavailableButton(button: Button, departmentCode: String) {
-        button.text = "Niveau officiel indisponible · ouvrir la page du département $departmentCode"
+    private fun applyOfficialVigilanceUnavailableButton(button: Button, dayLabel: String) {
+        button.text = "$dayLabel\nIndisponible"
         button.setTextColor(Color.WHITE)
         button.background = rounded(Color.rgb(105, 112, 124), 12)
     }
@@ -588,7 +624,7 @@ class MainActivity : Activity() {
 
     private fun applyOfficialVigilanceButton(
         button: Button,
-        departmentCode: String,
+        dayLabel: String,
         level: DepartmentVigilance,
         readAt: Long,
         stale: Boolean
@@ -606,7 +642,8 @@ class MainActivity : Activity() {
             .atZone(ZoneId.of("Europe/Paris"))
             .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
         val readDescription = if (stale) "dernière lecture $readTime" else "lue à $readTime"
-        button.text = "Vigilance : ${level.label} · département $departmentCode · $readDescription"
+        button.text = "$dayLabel\n${level.label}"
+        button.contentDescription = "$dayLabel, vigilance ${level.label}, $readDescription"
         button.setTextColor(foregroundColor)
         button.background = rounded(backgroundColor, 12)
     }
@@ -630,155 +667,89 @@ class MainActivity : Activity() {
 
             if (latitude == null || longitude == null) {
                 status.text = "Sélectionnez une commune française pour afficher sa vigilance départementale."
-            } else {
-                if (!departmentLookupInProgress) {
-                    departmentLookupInProgress = true
-                    worker.execute {
-                        val resolvedCode = runCatching {
-                            DepartmentLookup.findDepartmentCode(latitude, longitude)
-                        }.getOrNull()
-                        val resolvedPageSlug = resolvedCode?.let { code ->
-                            runCatching { DepartmentLookup.findDepartmentPageSlug(code) }.getOrNull()
-                        }
-                        mainHandler.post {
-                            departmentLookupInProgress = false
-                            if (isFinishing || isDestroyed) return@post
-                            val currentLatitude = prefs.getString("latitude", null)?.toDoubleOrNull()
-                            val currentLongitude = prefs.getString("longitude", null)?.toDoubleOrNull()
-                            val sameSelectedLocation = currentLatitude == latitude && currentLongitude == longitude
-                            if (!sameSelectedLocation) {
-                                if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
-                                return@post
-                            }
-                            if (!resolvedCode.isNullOrBlank()) {
-                                prefs.edit()
-                                    .putString("vigilance_department_code", resolvedCode)
-                                    .putString("vigilance_department_page_slug", resolvedPageSlug)
-                                    .apply()
-                                if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
-                            } else {
-                                status.text = "Département indisponible. Vérifiez la connexion puis réessayez."
-                            }
-                        }
+            } else if (!departmentLookupInProgress) {
+                departmentLookupInProgress = true
+                worker.execute {
+                    val resolvedCode = runCatching {
+                        DepartmentLookup.findDepartmentCode(latitude, longitude)
+                    }.getOrNull()
+                    val resolvedDetails = resolvedCode?.let { code ->
+                        runCatching { DepartmentLookup.findDepartmentDetails(code) }.getOrNull()
                     }
-                }
-                panel.addView(Button(this).apply {
-                    text = "Réessayer la recherche du département"
-                    isAllCaps = false
-                    textSize = 12f
-                    setOnClickListener {
-                        if (!departmentLookupInProgress && !isFinishing && !isDestroyed) {
-                            renderOutingAdviceContent()
+                    val resolvedName = resolvedDetails?.first
+                    val resolvedPageSlug = resolvedDetails?.second
+                    mainHandler.post {
+                        departmentLookupInProgress = false
+                        if (isFinishing || isDestroyed) return@post
+                        val sameLocation =
+                            prefs.getString("latitude", null)?.toDoubleOrNull() == latitude &&
+                            prefs.getString("longitude", null)?.toDoubleOrNull() == longitude
+                        if (!sameLocation) {
+                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                            return@post
                         }
-                    }
-                }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-            }
-        } else {
-            val widgetPath = meteoFranceWidgetPath(departmentCode)
-            if (widgetPath == null) {
-                panel.addView(label("Code départemental non pris en charge par le widget Météo-France.", 12f, muted))
-                outingsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(8)
-                })
-                return
-            }
-            val widgetUrl = "https://vigilance.meteofrance.fr/fr/widget-vigilance/$widgetPath"
-            val widgetFrame = android.widget.FrameLayout(this)
-            val widgetLoading = label(
-                "Chargement de la vigilance officielle Météo-France…",
-                12f, muted
-            ).apply {
-                gravity = Gravity.CENTER
-                background = rounded(surface, 12)
-                setPadding(dp(8), dp(18), dp(8), dp(18))
-            }
-            val webView = WebView(this).apply {
-                visibility = View.VISIBLE
-                setBackgroundColor(Color.TRANSPARENT)
-                isVerticalScrollBarEnabled = false
-                isHorizontalScrollBarEnabled = false
-                settings.apply {
-                    javaScriptEnabled = true
-                    javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(false)
-                    domStorageEnabled = true
-                    allowFileAccess = false
-                    allowContentAccess = false
-                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
-                    loadWithOverviewMode = true
-                    useWideViewPort = true
-                }
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?, request: WebResourceRequest
-                    ): Boolean = !isAllowedVigilanceWidgetUrl(request.url.toString())
-
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        super.onPageFinished(view, url)
-                        if (url?.startsWith("https://vigilance.meteofrance.fr/") == true) {
-                            val loadedView = view ?: return
-                            loadedView.postVisualStateCallback(
-                                0L,
-                                object : WebView.VisualStateCallback() {
-                                    override fun onComplete(requestId: Long) {
-                                        widgetLoading.visibility = View.GONE
-                                        loadedView.visibility = View.VISIBLE
-                                    }
-                                }
-                            )
-                        }
-                    }
-
-                    override fun onReceivedError(
-                        view: WebView?,
-                        request: WebResourceRequest?,
-                        error: android.webkit.WebResourceError?
-                    ) {
-                        super.onReceivedError(view, request, error)
-                        if (request?.isForMainFrame == true) {
-                            widgetLoading.text = "La vigilance officielle n'a pas pu être chargée. Vérifiez la connexion puis rouvrez Sorties."
-                            widgetLoading.visibility = View.VISIBLE
-                            view?.visibility = View.GONE
-                        }
-                    }
-
-                    override fun onReceivedHttpError(
-                        view: WebView?,
-                        request: WebResourceRequest?,
-                        errorResponse: android.webkit.WebResourceResponse?
-                    ) {
-                        super.onReceivedHttpError(view, request, errorResponse)
-                        if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
-                            widgetLoading.text = "La vigilance officielle est momentanément indisponible. Réessayez en rouvrant Sorties."
-                            widgetLoading.visibility = View.VISIBLE
-                            view?.visibility = View.GONE
+                        if (!resolvedCode.isNullOrBlank()) {
+                            prefs.edit()
+                                .putString("vigilance_department_code", resolvedCode)
+                                .putString("vigilance_department_name", resolvedName)
+                                .putString("vigilance_department_page_slug", resolvedPageSlug)
+                                .apply()
+                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                        } else {
+                            status.text = "Département indisponible. Vérifiez la connexion puis réessayez."
                         }
                     }
                 }
             }
-            vigilanceWebView = webView
-            widgetFrame.addView(webView, android.widget.FrameLayout.LayoutParams(-1, -1))
-            widgetFrame.addView(
-                widgetLoading,
-                android.widget.FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)
-            )
-            panel.addView(widgetFrame, LinearLayout.LayoutParams(-1, dp(142)))
-            webView.loadUrl(widgetUrl)
-
-            val vigilanceButton = Button(this).apply {
-                text = "Ouvrir la vigilance officielle du département $departmentCode"
+            panel.addView(Button(this).apply {
+                text = "Réessayer la recherche du département"
                 isAllCaps = false
                 textSize = 12f
+                setOnClickListener {
+                    if (!departmentLookupInProgress && !isFinishing && !isDestroyed) {
+                        renderOutingAdviceContent()
+                    }
+                }
+            }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+        } else {
+            val departmentName = prefs.getString("vigilance_department_name", null)
+                ?.takeIf { it.isNotBlank() } ?: "Département $departmentCode"
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            header.addView(label("$departmentName ($departmentCode)", 13f, ink, true), 
+                LinearLayout.LayoutParams(0, -2, 1f))
+            val updatedLabel = label("Actualisation…", 11f, muted).apply {
+                gravity = Gravity.END
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+                maxLines = 1
+            }
+            header.addView(updatedLabel, LinearLayout.LayoutParams(-2, -2))
+            panel.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(10)
+            })
+
+            val buttons = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            fun createVigilanceButton(): Button = Button(this).apply {
+                isAllCaps = false
+                textSize = 13f
                 maxLines = 2
-                setTextColor(Color.WHITE)
-                background = rounded(blue, 12)
+                minHeight = dp(54)
+                minimumHeight = dp(54)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
                 setOnClickListener {
                     val departmentSlug = prefs.getString("vigilance_department_page_slug", null)
                         ?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
+                    val widgetPath = meteoFranceWidgetPath(departmentCode)
                     val officialPageUrl = departmentSlug?.let {
                         "https://vigilance.meteofrance.fr/fr/$it"
-                    } ?: widgetUrl
+                    } ?: widgetPath?.let {
+                        "https://vigilance.meteofrance.fr/fr/widget-vigilance/$it"
+                    } ?: "https://vigilance.meteofrance.fr/"
                     runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(officialPageUrl)))
                     }.onFailure {
@@ -790,15 +761,45 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            panel.addView(vigilanceButton, LinearLayout.LayoutParams(-1, dp(56)).apply {
-                topMargin = dp(8)
+            val todayButton = createVigilanceButton()
+            val tomorrowButton = createVigilanceButton()
+            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                marginEnd = dp(4)
             })
-            updateOfficialVigilanceButton(departmentCode, vigilanceButton, prefs)
+            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                marginStart = dp(4)
+            })
+            panel.addView(buttons)
+            updateOfficialVigilanceButtons(
+                departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
+            )
 
-            panel.addView(justifiedLabel(
-                "Vignette officielle actualisée automatiquement. La couleur du bouton reprend le niveau départemental maximal annoncé pour aujourd'hui par Météo-France ; si ce niveau ne peut pas être vérifié, le bouton conserve une couleur neutre. La vigilance affichée reprend exclusivement le bulletin officiel Météo-France.",
+            panel.addView(label(
+                "Si le niveau de vigilance ne peut être vérifié, le bouton conserve une couleur neutre.",
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
+
+            // Older installations may already have the department code but not its display name.
+            if (prefs.getString("vigilance_department_name", null).isNullOrBlank() &&
+                !departmentLookupInProgress
+            ) {
+                departmentLookupInProgress = true
+                worker.execute {
+                    val resolvedName = runCatching {
+                        DepartmentLookup.findDepartmentName(departmentCode)
+                    }.getOrNull()
+                    mainHandler.post {
+                        departmentLookupInProgress = false
+                        if (!isFinishing && !isDestroyed &&
+                            prefs.getString("vigilance_department_code", null) == departmentCode &&
+                            !resolvedName.isNullOrBlank()
+                        ) {
+                            prefs.edit().putString("vigilance_department_name", resolvedName).apply()
+                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                        }
+                    }
+                }
+            }
         }
 
         outingsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1563,7 +1564,8 @@ class MainActivity : Activity() {
             .putString("city", city.displayName()).putLong("geonames_id", city.id)
             .putString("latitude", city.latitude.toString()).putString("longitude", city.longitude.toString())
             .putString("timezone", city.timezone).putString("country", city.country)
-            .remove("vigilance_department_code").remove("vigilance_department_page_slug").apply()
+            .remove("vigilance_department_code").remove("vigilance_department_name")
+            .remove("vigilance_department_page_slug").apply()
         selectedCity.text = city.displayName()
         cityInput.setText(city.name)
         cityInput.clearFocus()
@@ -1990,8 +1992,8 @@ class MainActivity : Activity() {
             addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode"), header = true)
             addRow(listOf("Température", temp.first, temp.second), shaded = true)
             addRow(listOf("Pluie", rain.first, rain.second))
-            addRow(listOf("Vent moyen (MET Norway)", tenMinuteWind.first, tenMinuteWind.second), shaded = true)
-            addRow(listOf("Vent instantané (Open-Meteo)", instantaneousWind.first, instantaneousWind.second))
+            addRow(listOf("Vent moyen\nMET Norway", tenMinuteWind.first, tenMinuteWind.second), shaded = true)
+            addRow(listOf("Vent instantané\nOpen-Meteo", instantaneousWind.first, instantaneousWind.second))
             addRow(listOf("Rafales max", "—", gustMax), shaded = true)
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
@@ -2463,6 +2465,7 @@ class MainActivity : Activity() {
                     .putString("country", locationInfo.second)
                     .putString("country_code", locationInfo.third)
                     .remove("vigilance_department_code")
+                    .remove("vigilance_department_name")
                     .remove("vigilance_department_page_slug")
                     .apply()
                 selectedCity.text = locationInfo.first
