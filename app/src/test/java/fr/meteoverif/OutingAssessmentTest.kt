@@ -176,6 +176,41 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun twentyEightCelsiusAndFiftyPercentHumidityCurrentlyProducesUnfavourableOutingAdvice() {
+        val model = ComfortRiskAssessment.assessModel(
+            ForecastAssessmentInput(
+                provider = "MET Norway",
+                validAt = start,
+                temperatureC = 28.0,
+                humidityPercent = 50.0,
+                windKmh = 10.0,
+                windDefinition = WindMeanDefinition.TEN_MINUTE_MEAN_AT_10M,
+                gustKmh = 10.0,
+                gustDefinition = GustDefinition.THREE_SECOND_MAX_AT_10M,
+                precipitationMm = 0.0,
+                precipitationIntervalSeconds = 3600L,
+                precipitationProbabilityPercent = 0,
+                weatherDescription = "Ciel dégagé",
+                precipitationStartAt = start,
+                precipitationEndAt = start.plusSeconds(3600L)
+            )
+        )
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 10.0, true, true),
+            OutingModelSignal(WeatherModelFamily.DWD, false, 10.0, true, true)
+        )
+        val hour = hour(
+            comfort = model.comfort,
+            risk = model.risk,
+            thermalComfort = model.temperature.comfort,
+            thermalRisk = model.temperature.risk,
+            signals = signals
+        )
+        assertEquals(ComfortLevel.UNFAVORABLE, model.temperature.comfort)
+        assertEquals(OutingAdvice.UNFAVORABLE, OutingAssessment.evaluate(hour))
+    }
+
     @Test fun twoAvailableHourlyFamiliesCurrentlyProduceNoReassuringOutingAdvice() {
         val twoFamilies = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 15.0, true, true),
