@@ -122,7 +122,7 @@ class MeteoFranceVigilanceClientTest {
     @Test
     fun confirmedRedAlertIsNotHiddenByAnInconsistentYellowListCount() {
         val inconsistent = page(redToday = "Haute-Marne (52)")
-            .replace("0 département en Jaune", "1 département en Jaune")
+            .replace("0 départements en Jaune", "1 département en Jaune")
         assertEquals(
             DepartmentVigilance.RED,
             MeteoFranceVigilanceClient.parseCurrentDayLevel(
