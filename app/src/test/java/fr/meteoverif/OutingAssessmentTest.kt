@@ -654,7 +654,8 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie prévue"))
+        assertTrue(details.contains("Pluie : Météo-France"))
+        assertFalse(details.contains("Pluie prévue :"))
         assertTrue(details.contains(persistentRainNote))
         assertFalse(details.contains("Type de précipitation non identifié"))
         assertFalse(details.contains("Autres indicateurs"))
@@ -663,21 +664,21 @@ class OutingAssessmentTest {
     @Test fun whyConsolidatesRainEvidenceFromSameProviderAcrossHours() {
         val signals = listOf(
             OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 0.4, 0.4),
-            OutingModelSignal(WeatherModelFamily.ECMWF, true, 12.0, true, true, 0.4, 0.4)
+            OutingModelSignal(WeatherModelFamily.ECMWF, true, 12.0, true, true, 0.5, 0.5)
         )
         val assessment = hour(
             comfort = ComfortLevel.UNFAVORABLE,
             thermalComfort = ComfortLevel.FAVORABLE,
             signals = signals,
             comfortEvidence = listOf(
-                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.1 mm/h.",
-                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.2 mm/h."
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.4 mm/h.",
+                "Pluie — Météo-France : Intensité moyenne sur 1.0 h : 0.5 mm/h."
             )
         )
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie : Météo-France — Intensité moyenne sur 1 h : de 0,1 à 0,2 mm/h selon les heures."))
+        assertTrue(details.contains("Pluie : Météo-France — Intensité moyenne sur 1 h : de 0,4 à 0,5 mm/h selon les heures."))
         assertFalse(details.contains("Pluie prévue :"))
         assertEquals(1, Regex("Pluie").findAll(details).count())
     }
@@ -722,7 +723,7 @@ class OutingAssessmentTest {
         val details = OutingAssessment.details(
             listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
         )
-        assertTrue(details.contains("Pluie — Infoclimat"))
+        assertTrue(details.contains("Pluie : Infoclimat"))
         assertTrue(details.contains("0,2 mm/h"))
         assertFalse(details.contains("Type de précipitation non identifié"))
     }
