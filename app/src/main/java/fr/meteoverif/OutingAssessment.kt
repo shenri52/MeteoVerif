@@ -273,7 +273,7 @@ internal object OutingAssessment {
         if (providerEvidence.isEmpty()) return null
 
         val providers = providerEvidence.mapNotNull { (providerLabel, entries) ->
-            val provider = providerLabel.removePrefix("$indicatorPrefix —")
+            val provider = providerLabel.removePrefix("$indicatorPrefix —").trim()
             val details = entries.map { it.substringAfter(" : ", "") }
                 .filter { it.isNotBlank() }
             val formatted = formatDetails(details)
