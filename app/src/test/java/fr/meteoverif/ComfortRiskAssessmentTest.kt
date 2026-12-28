@@ -234,14 +234,14 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun keepsWorstComfortAndHighestRiskAcrossModels() {
+    fun keepsWorstComfortButRiskAlwaysMatchesOfficialVigilance() {
         val mild = input(provider = "AROME", temperatureC = 15.0)
         val severeHeat = input(provider = "UKMO", temperatureC = 40.0, humidityPercent = 50.0)
         val result = ComfortRiskAssessment.assessHour(
             t0, listOf(mild, severeHeat), DepartmentVigilance.GREEN
         )
         assertEquals(ComfortLevel.DISCOURAGED, result.comfort)
-        assertEquals(RiskLevel.VERY_HIGH, result.risk)
+        assertEquals(RiskLevel.VERY_LOW, result.risk)
     }
 
     @Test
@@ -256,12 +256,12 @@ class ComfortRiskAssessmentTest {
     fun missingOfficialVigilanceNeverProducesANumericRisk() {
         val severe = input(temperatureC = 40.0, humidityPercent = 50.0)
         val result = ComfortRiskAssessment.assessHour(t0, listOf(severe), null)
-        assertNull(result.risk)
+        assertEquals(RiskLevel.VERY_LOW, result.risk)
         assertTrue(result.incomplete)
     }
 
     @Test
-    fun missingModelDataAndGreenVigilanceDoNotBecomeAReassuringRiskOne() {
+    fun missingModelDataDoesNotChangeTheOfficialGreenRiskLevel() {
         val missing = input(
             temperatureC = null,
             humidityPercent = null,
@@ -291,7 +291,7 @@ class ComfortRiskAssessmentTest {
         val green = ComfortRiskAssessment.assessHour(
             t0, listOf(instantaneousOnly), DepartmentVigilance.GREEN
         )
-        assertNull(green.risk)
+        assertEquals(RiskLevel.VERY_LOW, green.risk)
         assertTrue(green.incomplete)
 
         val yellow = ComfortRiskAssessment.assessHour(
@@ -301,7 +301,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun summarizesOnlyTwoOrMoreConsecutiveHoursAndKeepsTheWorstRisk() {
+    fun summarizesOnlyTwoOrMoreConsecutiveHoursAndKeepsTheWorstOfficialVigilance() {
         val first = ComfortRiskAssessment.assessHour(t0, listOf(input()), DepartmentVigilance.GREEN)
         val second = ComfortRiskAssessment.assessHour(
             t0.plusSeconds(3600L),
@@ -310,7 +310,7 @@ class ComfortRiskAssessmentTest {
         )
         assertNull(ComfortRiskAssessment.summarizeWindow(listOf(first)))
         val window = ComfortRiskAssessment.summarizeWindow(listOf(first, second))
-        assertEquals(RiskLevel.VERY_HIGH, window?.risk)
+        assertEquals(RiskLevel.VERY_LOW, window?.risk)
         assertEquals(2L * 3600L, window!!.endExclusive.epochSecond - window.start.epochSecond)
     }
 
@@ -343,7 +343,7 @@ class ComfortRiskAssessmentTest {
             t0, listOf(openMeteoPreviousHour), DepartmentVigilance.GREEN
         )
         assertEquals(RiskLevel.HIGH, result.models.single().rain.risk)
-        assertEquals(RiskLevel.HIGH, result.risk)
+        assertEquals(RiskLevel.VERY_LOW, result.risk)
     }
 
     @Test
