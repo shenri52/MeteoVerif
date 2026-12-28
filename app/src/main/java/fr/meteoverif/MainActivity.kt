@@ -1307,7 +1307,7 @@ class MainActivity : Activity() {
         privacy.addView(title("Confidentialité", 15f).apply { setTextColor(blue) })
         privacy.addView(label("Pour calculer les prévisions, les coordonnées de la ville choisie (ou de votre position si vous utilisez cette fonction) sont transmises aux services météo interrogés : Open-Meteo (AROME, ARPEGE, ICON et UKMO), Infoclimat et MET Norway. Ces services reçoivent également les informations techniques habituelles de connexion, notamment votre adresse IP. Aucune position n’est collectée en arrière-plan.", 12f, ink).apply {
             gravity = Gravity.START
-            justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
         })
         pageContent.addView(privacy, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val developer = card()
@@ -1353,7 +1353,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
             gravity = Gravity.START
             textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-            justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
             // Les paragraphes ne contiennent plus d'URL longues : les liens sont affichés séparément.
@@ -2442,7 +2442,7 @@ class MainActivity : Activity() {
         label(value, size, color, bold).apply {
             gravity = Gravity.START
             textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-            justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
         }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
