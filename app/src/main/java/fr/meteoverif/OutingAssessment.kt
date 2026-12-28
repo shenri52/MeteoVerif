@@ -154,6 +154,7 @@ internal object OutingAssessment {
         if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
 
         if (wetFamilies >= 1 ||
+            (hour.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank ||
             thermalComfortRank >= 3 ||
             windMaximum > OUTING_WIND_COMFORT_LIMIT_KMH
         ) return OutingAdvice.WITH_PRECAUTIONS
