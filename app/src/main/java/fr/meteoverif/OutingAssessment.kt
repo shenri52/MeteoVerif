@@ -160,9 +160,9 @@ internal object OutingAssessment {
     }
 
     /**
-     * Group consecutive evaluable hours even when their individual advice differs.
-     * The whole period receives its least favourable hourly advice. A one-hour
-     * unfavourable or discouraged signal is retained as an isolated hazard alert.
+     * Group consecutive evaluable daylight hours even when their individual advice differs.
+     * Night hours are excluded and split periods. A one-hour unfavourable or discouraged
+     * daytime signal is retained as an isolated hazard alert.
      */
     fun windows(hours: List<OutingHourInput>): List<OutingWindow> {
         val sorted = hours.filter { it.isDaylight }.sortedBy { it.validAt }
