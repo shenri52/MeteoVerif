@@ -14,22 +14,6 @@ internal enum class DepartmentVigilance(val label: String) {
     RED("Rouge")
 }
 
-internal fun meteoFranceWidgetPath(departmentCode: String): String? {
-    if (!departmentCode.matches(Regex("(?:[0-9]{2,3}|2A|2B)"))) return null
-    return when (departmentCode) {
-        "974" -> "vigilance/reunion"
-        "976" -> "vigilance/mayotte"
-        else -> "vigilance-departement/$departmentCode"
-    }
-}
-
-internal fun isAllowedVigilanceWidgetUrl(url: String): Boolean {
-    val parsed = runCatching { java.net.URI(url) }.getOrNull() ?: return false
-    return parsed.scheme.equals("https", ignoreCase = true) &&
-        parsed.host.equals("vigilance.meteofrance.fr", ignoreCase = true) &&
-        (parsed.port == -1 || parsed.port == 443)
-}
-
 internal fun isVigilanceReadingUsable(readAtMillis: Long, nowMillis: Long): Boolean =
     nowMillis - readAtMillis in 0..6L * 60L * 60L * 1000L
 

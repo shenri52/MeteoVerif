@@ -127,22 +127,6 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
-    fun vigilanceWidgetOnlyAllowsHttpsOnTheOfficialHost() {
-        assertEquals(true, isAllowedVigilanceWidgetUrl("https://vigilance.meteofrance.fr/fr/widget-vigilance/test"))
-        assertEquals(false, isAllowedVigilanceWidgetUrl("http://vigilance.meteofrance.fr/fr/widget-vigilance/test"))
-        assertEquals(false, isAllowedVigilanceWidgetUrl("https://example.com/fr/widget-vigilance/test"))
-        assertEquals(false, isAllowedVigilanceWidgetUrl("https://vigilance.meteofrance.fr:8443/fr/widget-vigilance/test"))
-    }
-
-    @Test
-    fun usesOfficialSpecialWidgetRoutesForReunionAndMayotte() {
-        assertEquals("vigilance/reunion", meteoFranceWidgetPath("974"))
-        assertEquals("vigilance/mayotte", meteoFranceWidgetPath("976"))
-        assertEquals("vigilance-departement/52", meteoFranceWidgetPath("52"))
-        assertNull(meteoFranceWidgetPath("XX"))
-    }
-
-    @Test
     fun returnsNullWhenPageCannotBeReliablyParsed() {
         assertNull(MeteoFranceVigilanceClient.parseCurrentDayLevel("Page indisponible", "52", LocalDate.of(2026, 12, 26)))
         assertNull(MeteoFranceVigilanceClient.parseCurrentDayLevel(page(), "XX", LocalDate.of(2026, 12, 26)))

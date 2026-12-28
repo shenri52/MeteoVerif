@@ -26,10 +26,6 @@ import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.view.inputmethod.InputMethodManager
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.content.Context
 import androidx.core.content.ContextCompat
 import android.content.Intent
@@ -80,10 +76,8 @@ class MainActivity : Activity() {
     private lateinit var refreshButton: Button
     private var refreshInProgress = false
     private var departmentLookupInProgress = false
-    private var vigilanceWebView: WebView? = null
     private var outingAdvicePanel: LinearLayout? = null
     private var lastRenderedOutingVigilanceSignature: String? = null
-    private var vigilanceReloadOnResume = false
     private var firstResume = true
     private var searchVisible = false
     private var updateReceiverRegistered = false
@@ -327,26 +321,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        vigilanceWebView?.let { webView ->
-            webView.resumeTimers()
-            webView.onResume()
-            if (vigilanceReloadOnResume) {
-                vigilanceReloadOnResume = false
-                webView.reload()
-            }
-        }
         if (firstResume) firstResume = false else if (::providersContainer.isInitialized) refreshWeather()
         installPendingUpdateIfAllowed()
         maybeCheckForUpdates()
     }
 
     override fun onPause() {
-        vigilanceWebView?.let { webView ->
-            webView.stopLoading()
-            vigilanceReloadOnResume = true
-            webView.onPause()
-            webView.pauseTimers()
-        }
         super.onPause()
     }
 
@@ -386,7 +366,6 @@ class MainActivity : Activity() {
     }
 
     private fun showSummary() {
-        disposeVigilanceWebView()
         comparisonContainer.visibility = View.VISIBLE
         providersContainer.visibility = View.GONE
         outingsContainer.visibility = View.GONE
@@ -394,7 +373,6 @@ class MainActivity : Activity() {
     }
 
     private fun showHourlyDetail() {
-        disposeVigilanceWebView()
         comparisonContainer.visibility = View.GONE
         providersContainer.visibility = View.VISIBLE
         outingsContainer.visibility = View.GONE
@@ -409,17 +387,6 @@ class MainActivity : Activity() {
         renderOutingAdviceContent()
     }
 
-
-    private fun disposeVigilanceWebView() {
-        vigilanceWebView?.let { webView ->
-            runCatching { webView.stopLoading() }
-            runCatching { webView.loadUrl("about:blank") }
-            (webView.parent as? android.view.ViewGroup)?.removeView(webView)
-            runCatching { webView.destroy() }
-        }
-        vigilanceWebView = null
-        vigilanceReloadOnResume = false
-    }
 
     private fun updateOfficialVigilanceButtons(
         departmentCode: String,
@@ -471,19 +438,19 @@ class MainActivity : Activity() {
         fun renderCachedButtons() {
             if (currentUsable) {
                 applyOfficialVigilanceButton(
-                    todayButton, "Aujourd'hui", currentLevel!!, currentSuccessAt,
+                    todayButton, formatVigilanceDate(today), currentLevel!!, currentSuccessAt,
                     stale = now - currentSuccessAt > 15L * 60L * 1000L
                 )
             } else {
-                applyOfficialVigilanceUnavailableButton(todayButton, "Aujourd'hui")
+                applyOfficialVigilanceUnavailableButton(todayButton, formatVigilanceDate(today))
             }
             if (tomorrowUsable) {
                 applyOfficialVigilanceButton(
-                    tomorrowButton, "Demain", tomorrowLevel!!, tomorrowSuccessAt,
+                    tomorrowButton, formatVigilanceDate(tomorrow), tomorrowLevel!!, tomorrowSuccessAt,
                     stale = now - tomorrowSuccessAt > 15L * 60L * 1000L
                 )
             } else {
-                applyOfficialVigilanceUnavailableButton(tomorrowButton, "Demain")
+                applyOfficialVigilanceUnavailableButton(tomorrowButton, formatVigilanceDate(tomorrow))
             }
             val latestReadAt = listOfNotNull(
                 currentSuccessAt.takeIf { currentUsable },
@@ -553,19 +520,19 @@ class MainActivity : Activity() {
 
                 if (displayedToday != null) {
                     applyOfficialVigilanceButton(
-                        todayButton, "Aujourd'hui", displayedToday, todayReadAt,
+                        todayButton, formatVigilanceDate(today), displayedToday, todayReadAt,
                         stale = levels?.today == null
                     )
                 } else {
-                    applyOfficialVigilanceUnavailableButton(todayButton, "Aujourd'hui")
+                    applyOfficialVigilanceUnavailableButton(todayButton, formatVigilanceDate(today))
                 }
                 if (displayedTomorrow != null) {
                     applyOfficialVigilanceButton(
-                        tomorrowButton, "Demain", displayedTomorrow, tomorrowReadAt,
+                        tomorrowButton, formatVigilanceDate(tomorrow), displayedTomorrow, tomorrowReadAt,
                         stale = levels?.tomorrow == null
                     )
                 } else {
-                    applyOfficialVigilanceUnavailableButton(tomorrowButton, "Demain")
+                    applyOfficialVigilanceUnavailableButton(tomorrowButton, formatVigilanceDate(tomorrow))
                 }
 
                 val latestReadAt = listOfNotNull(
@@ -582,8 +549,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun formatVigilanceDate(date: java.time.LocalDate): String =
+        date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRANCE))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.FRANCE) else it.toString() }
+
     private fun applyOfficialVigilanceUnavailableButton(button: Button, dayLabel: String) {
-        button.text = "$dayLabel\nIndisponible"
+        button.text = "Indisponible"
+        button.contentDescription = "$dayLabel, vigilance indisponible"
         button.setTextColor(Color.WHITE)
         button.background = rounded(Color.rgb(105, 112, 124), 12)
     }
@@ -642,7 +614,7 @@ class MainActivity : Activity() {
             .atZone(ZoneId.of("Europe/Paris"))
             .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
         val readDescription = if (stale) "dernière lecture $readTime" else "lue à $readTime"
-        button.text = "$dayLabel\n${level.label}"
+        button.text = level.label
         button.contentDescription = "$dayLabel, vigilance ${level.label}, $readDescription"
         button.setTextColor(foregroundColor)
         button.background = rounded(backgroundColor, 12)
@@ -732,8 +704,10 @@ class MainActivity : Activity() {
 
             val buttons = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                gravity = Gravity.TOP
             }
+            val todayDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris"))), 12f, ink, true)
+            val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
             fun createVigilanceButton(): Button = Button(this).apply {
                 isAllCaps = false
                 textSize = 13f
@@ -744,11 +718,8 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     val departmentSlug = prefs.getString("vigilance_department_page_slug", null)
                         ?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
-                    val widgetPath = meteoFranceWidgetPath(departmentCode)
                     val officialPageUrl = departmentSlug?.let {
                         "https://vigilance.meteofrance.fr/fr/$it"
-                    } ?: widgetPath?.let {
-                        "https://vigilance.meteofrance.fr/fr/widget-vigilance/$it"
                     } ?: "https://vigilance.meteofrance.fr/"
                     runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(officialPageUrl)))
@@ -763,10 +734,17 @@ class MainActivity : Activity() {
             }
             val todayButton = createVigilanceButton()
             val tomorrowButton = createVigilanceButton()
-            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+            fun dayColumn(dateLabel: TextView, button: Button): LinearLayout =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    addView(dateLabel, LinearLayout.LayoutParams(-1, dp(30)))
+                    addView(button, LinearLayout.LayoutParams(-1, dp(52)))
+                }
+            buttons.addView(dayColumn(todayDate, todayButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
             })
-            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+            buttons.addView(dayColumn(tomorrowDate, tomorrowButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = dp(4)
             })
             panel.addView(buttons)
@@ -809,7 +787,6 @@ class MainActivity : Activity() {
 
     private fun renderOutingAdviceContent() {
         lastRenderedOutingVigilanceSignature = null
-        disposeVigilanceWebView()
         outingsContainer.removeAllViews()
         outingAdvicePanel = null
         addOfficialVigilanceCard()
@@ -2511,7 +2488,6 @@ class MainActivity : Activity() {
             .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(timestamp))
 
     override fun onDestroy() {
-        disposeVigilanceWebView()
         if (updateReceiverRegistered) {
             try { unregisterReceiver(updateReceiver) } catch (_: IllegalArgumentException) {}
             updateReceiverRegistered = false
