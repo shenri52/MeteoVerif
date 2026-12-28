@@ -672,12 +672,11 @@ class MainActivity : Activity() {
                     val resolvedCode = runCatching {
                         DepartmentLookup.findDepartmentCode(latitude, longitude)
                     }.getOrNull()
-                    val resolvedName = resolvedCode?.let { code ->
-                        runCatching { DepartmentLookup.findDepartmentName(code) }.getOrNull()
+                    val resolvedDetails = resolvedCode?.let { code ->
+                        runCatching { DepartmentLookup.findDepartmentDetails(code) }.getOrNull()
                     }
-                    val resolvedPageSlug = resolvedCode?.let { code ->
-                        runCatching { DepartmentLookup.findDepartmentPageSlug(code) }.getOrNull()
-                    }
+                    val resolvedName = resolvedDetails?.first
+                    val resolvedPageSlug = resolvedDetails?.second
                     mainHandler.post {
                         departmentLookupInProgress = false
                         if (isFinishing || isDestroyed) return@post
