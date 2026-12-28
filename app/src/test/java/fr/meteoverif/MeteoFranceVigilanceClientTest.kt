@@ -20,7 +20,7 @@ class MeteoFranceVigilanceClientTest {
         Définition de la vigilance orange
         Nom des départements en vigilance orange:
         $orangeToday
-        1 département en Jaune
+        ${if (yellowToday.isBlank()) 0 else yellowToday.lineSequence().count { it.contains("(") }} département(s) en Jaune
         Définition de la vigilance jaune
         Nom des départements en vigilance jaune:
         $yellowToday
@@ -31,7 +31,7 @@ class MeteoFranceVigilanceClientTest {
         Définition de la vigilance orange
         Nom des départements en vigilance orange:
         Définition de la vigilance jaune
-        1 département en Jaune
+        ${if (yellowTomorrow.isBlank()) 0 else yellowTomorrow.lineSequence().count { it.contains("(") }} département(s) en Jaune
         Nom des départements en vigilance jaune:
         $yellowTomorrow
     """.trimIndent()
@@ -136,6 +136,24 @@ class MeteoFranceVigilanceClientTest {
             malformed, "52", LocalDate.of(2026, 12, 26)
         )
         assertNull(levels?.tomorrow)
+    }
+
+    @Test
+    fun parsesAisneDepartmentTwoAndKeepsBothGreenDaysWhenItIsAbsentFromLists() {
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            page(), "02", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(DepartmentVigilance.GREEN, levels?.today)
+        assertEquals(DepartmentVigilance.GREEN, levels?.tomorrow)
+    }
+
+    @Test
+    fun departmentTwoIsYellowOnlyWhenItAppearsInTheExactYellowList() {
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            page(yellowToday = "Aisne (02)"), "02", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(DepartmentVigilance.YELLOW, levels?.today)
+        assertEquals(DepartmentVigilance.GREEN, levels?.tomorrow)
     }
 
     @Test
