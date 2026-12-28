@@ -266,6 +266,22 @@ internal object OutingAssessment {
                 Locale.FRANCE, peakRain, wetFamilies
             )
         }
+        val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
+        hours.forEach { hour ->
+            hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
+                val hourlyAmount = signals.mapNotNull {
+                    it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
+                }.maxOrNull()
+                if (hourlyAmount != null) {
+                    cumulativeRainByFamily[family] =
+                        (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
+                }
+            }
+        }
+        val cumulativeRainFamilies = cumulativeRainByFamily.values.count { it > 1.0 }
+        if (cumulativeRainFamilies > 0) {
+            lines += "Cumul de pluie supérieur à 1 mm sur le créneau pour $cumulativeRainFamilies famille(s) météo."
+        }
 
         val peakWind = hours.mapNotNull(::maxWind).maxOrNull()
         if (peakWind != null) {
@@ -331,7 +347,30 @@ internal object OutingAssessment {
             if (dangerousPhenomenon) reasons += "phénomène météo dangereux"
         }
 
-        val reason = reasons.distinct().take(1).joinToString()
+        if (advice == OutingAdvice.WITH_PRECAUTIONS) {
+            val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
+            hours.forEach { hour ->
+                hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
+                    val hourlyAmount = signals.mapNotNull {
+                        it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
+                    }.maxOrNull()
+                    if (hourlyAmount != null) {
+                        cumulativeRainByFamily[family] =
+                            (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
+                    }
+                }
+            }
+            if (cumulativeRainByFamily.values.any { it > 1.0 }) {
+                reasons += "cumul de pluie > 1 mm sur le créneau"
+            }
+            if (hours.any { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank } &&
+                reasons.isEmpty()
+            ) {
+                reasons += "confort global peu favorable selon les modèles"
+            }
+        }
+
+        val reason = reasons.distinct().take(2).joinToString(" et ")
         return when (advice) {
             OutingAdvice.FAVORABLE -> "Bonne sortie : conditions globalement favorables."
             OutingAdvice.WITH_PRECAUTIONS ->
