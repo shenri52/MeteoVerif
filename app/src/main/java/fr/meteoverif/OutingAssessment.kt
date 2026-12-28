@@ -56,6 +56,7 @@ internal data class OutingWindow(
 internal object OutingAssessment {
     private const val HOUR_SECONDS = 3600L
     private const val DRY_FAMILY_RATIO_REQUIRED = 0.75
+    private const val OUTING_WIND_COMFORT_LIMIT_KMH = 28.0
 
     fun familyForProvider(provider: String): WeatherModelFamily? = when {
         provider.startsWith("Météo-France", ignoreCase = true) ||
@@ -147,7 +148,7 @@ internal object OutingAssessment {
 
         if (hour.comfort.rank >= 3 || hour.risk.rank >= 3 ||
             thermalComfortRank >= 3 || thermalRiskRank >= 3 || phenomenonRiskRank >= 3 ||
-            windMaximum > 30.0 || dryRatio < DRY_FAMILY_RATIO_REQUIRED
+            windMaximum > OUTING_WIND_COMFORT_LIMIT_KMH || dryRatio < DRY_FAMILY_RATIO_REQUIRED
         ) return OutingAdvice.UNFAVORABLE
 
         if (hour.risk.rank >= 2 || dryRatio < 1.0) {
@@ -230,8 +231,8 @@ internal object OutingAssessment {
         } else if (minimumDryRatio < 1.0) {
             reasons += "au moins une famille de modèles prévoit de la pluie"
         }
-        if ((maxWind ?: 0.0) > 30.0) {
-            reasons += "le vent maximal prévu atteint %.0f km/h (repère de confort de 30 km/h)".format(
+        if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
+            reasons += "le vent maximal prévu atteint %.0f km/h (repère de confort dépassé dès 29 km/h)".format(
                 Locale.FRANCE, maxWind
             )
         }
