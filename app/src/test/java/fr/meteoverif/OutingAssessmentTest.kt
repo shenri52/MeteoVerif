@@ -617,6 +617,37 @@ class OutingAssessmentTest {
         assertFalse(details.contains("Vent moyen prévu"))
     }
 
+    @Test fun whyDoesNotShowUnknownPrecipitationTypeOrGenericOtherIndicators() {
+        val persistentRainNote =
+            "Pluie mesurable continue sur au moins deux intervalles : la durée dégrade le confort d'un niveau."
+        val signals = listOf(
+            OutingModelSignal(
+                WeatherModelFamily.METEO_FRANCE, true, 20.0, true, true,
+                rainIntensityMmPerHour = 0.8, rainAmountMm = 0.8,
+                comfortNotes = listOf(
+                    persistentRainNote,
+                    "Type de précipitation non identifié : niveau prudent et évaluation incomplète."
+                )
+            ),
+            OutingModelSignal(
+                WeatherModelFamily.ECMWF, false, 18.0, true, true,
+                rainIntensityMmPerHour = 0.0, rainAmountMm = 0.0
+            )
+        )
+        val assessment = hour(
+            comfort = ComfortLevel.UNFAVORABLE,
+            thermalComfort = ComfortLevel.FAVORABLE,
+            signals = signals
+        )
+        val details = OutingAssessment.details(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertTrue(details.contains("Pluie prévue"))
+        assertTrue(details.contains(persistentRainNote))
+        assertFalse(details.contains("Type de précipitation non identifié"))
+        assertFalse(details.contains("Autres indicateurs"))
+    }
+
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
         assertEquals(
             OutingAdvice.AVOID,
