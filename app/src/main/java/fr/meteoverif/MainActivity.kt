@@ -701,7 +701,7 @@ class MainActivity : Activity() {
             updateOfficialVigilanceButton(departmentCode, vigilanceButton, prefs)
 
             panel.addView(justifiedLabel(
-                "Vignette officielle actualisée automatiquement. La couleur du bouton reprend le niveau départemental maximal annoncé pour aujourd'hui par Météo-France ; si ce niveau ne peut pas être vérifié, le bouton conserve une couleur neutre. Les niveaux officiels restent distincts des évaluations de risque de MeteoVerif.",
+                "Vignette officielle actualisée automatiquement. La couleur du bouton reprend le niveau départemental maximal annoncé pour aujourd'hui par Météo-France ; si ce niveau ne peut pas être vérifié, le bouton conserve une couleur neutre. Le risque affiché reprend exclusivement la vigilance officielle Météo-France.",
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
         }
