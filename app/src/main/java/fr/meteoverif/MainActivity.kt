@@ -729,9 +729,9 @@ class MainActivity : Activity() {
      */
     private fun renderOutingAdviceSection(container: LinearLayout) {
         container.removeAllViews()
-        container.addView(sectionTitle("Avis de sortie · créneaux sur 24 h"))
+        container.addView(sectionTitle("Avis de sortie"))
         container.addView(justifiedLabel(
-            "Les heures consécutives sont regroupées en plages d'au moins deux heures, même si leur avis horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Une heure isolée défavorable ou déconseillée reste affichée comme alerte « Heure à éviter ». Les votes de pluie sont comptés par familles indépendantes de modèles, pas par fournisseur. Un créneau peut traverser minuit : la vigilance officielle est vérifiée séparément pour chaque date.",
+            "☀️ Les créneaux proposés sont en journée. 🌙 La nuit n'est pas proposée.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
@@ -751,6 +751,8 @@ class MainActivity : Activity() {
         val departmentCode = prefs.getString("vigilance_department_code", null)
         val timezone = SafeTimeZone.from(prefs.getString("timezone", "Europe/Paris")).id
         val zone = SafeTimeZone.from(timezone)
+        val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
+        val longitude = prefs.getString("longitude", null)?.toDoubleOrNull()
         val periodStart = java.time.ZonedDateTime.now(zone)
             .withMinute(0).withSecond(0).withNano(0).toInstant()
         val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
@@ -820,7 +822,10 @@ class MainActivity : Activity() {
                     .maxByOrNull { it.rank },
                 phenomenonRisk = modelHour.models.mapNotNull { it.phenomena.risk }
                     .maxByOrNull { it.rank },
-                modelSignals = modelSignals
+                modelSignals = modelSignals,
+                isDaylight = if (latitude != null && longitude != null) {
+                    DaylightCalculator.isDaylight(instant, latitude, longitude, zone) == true
+                } else false
             )
         }
 
@@ -832,15 +837,12 @@ class MainActivity : Activity() {
             )
             
 
-        if (windows.isEmpty()) {
-            val empty = card()
-            empty.addView(justifiedLabel(
-                "Aucun créneau continu d'au moins deux heures ne peut actuellement recevoir un avis fiable. Cela peut venir de conditions défavorables ou de données météo/vigilance insuffisantes ; l'absence de créneau ne signifie pas qu'il est impossible de sortir.",
-                11f, muted
-            ))
-            container.addView(empty)
-        } else {
-            windows.forEach { window ->
+        fun addWindowCards(sectionLabel: String, selectedWindows: List<OutingWindow>) {
+            if (selectedWindows.isEmpty()) return
+            container.addView(label(sectionLabel, 13f, ink, true).apply {
+                setPadding(0, dp(8), 0, dp(5))
+            })
+            selectedWindows.forEach { window ->
                 val relatedHours = window.hours.mapNotNull { modelHoursByInstant[it.validAt] }
                 val comfort = relatedHours.mapNotNull { it.comfort }.maxByOrNull { it.rank }
                 val risk = if (relatedHours.any { it.risk == null }) null
@@ -854,11 +856,7 @@ class MainActivity : Activity() {
                     }
                 }
                 panel.addView(title(
-                    (when {
-                        window.isIsolatedHazard -> "Heure à éviter · "
-                        window.advice.rank >= OutingAdvice.UNFAVORABLE.rank -> "Période à éviter · "
-                        else -> "Plage de sortie · "
-                    }) + "${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
+                    "☀️ ${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
                 ).apply {
                     setTextColor(
@@ -882,17 +880,9 @@ class MainActivity : Activity() {
                     }
                 })
                 panel.addView(label(
-                    "Confort : ${comfort?.let { "${it.rank} · ${it.label}" } ?: "Non évaluable"}  |  Risque : ${risk?.let { "${it.rank} · ${it.label}" } ?: "Non évaluable"}",
+                    "Confort : ${comfort?.label ?: "Non évalué"}  |  Risque : ${risk?.label ?: "Non évalué"}",
                     11f, ink, true
                 ))
-                panel.addView(justifiedLabel(
-                    "Confort : ${ComfortRiskNarratives.comfort(relatedHours, comfort)}",
-                    10f, muted
-                ).apply { setPadding(0, dp(4), 0, 0) })
-                panel.addView(justifiedLabel(
-                    "Risques : ${ComfortRiskNarratives.risk(relatedHours, risk)}",
-                    10f, muted
-                ).apply { setPadding(0, dp(4), 0, 0) })
                 panel.addView(justifiedLabel(
                     OutingAssessment.explanation(window.hours, window.advice),
                     10f, muted
@@ -903,25 +893,43 @@ class MainActivity : Activity() {
             }
         }
 
-        val criteria = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
-        criteria.addView(label("Comment lire l'avis :", 11f, ink, true))
-        val adviceGuidance = listOf(
-            "Favorable : confort favorable, risque très faible, aucune famille de modèles disponible ne prévoit de pluie, vent maximal au plus égal à 30 km/h et absence d'extrême thermique.",
-            "Possible avec précautions : les conditions restent globalement acceptables, mais un signal appelle à la prudence (risque modéré, pluie signalée par une ou plusieurs familles, ou vigilance jaune).",
-            "Peu favorable : moins de 75 % des familles disponibles écartent la pluie, vent supérieur à 30 km/h, confort dégradé ou risque élevé.",
-            "Déconseillée : confort ou risque très défavorable, ou phénomène météo particulièrement préoccupant.",
-            "Heure à éviter : alerte horaire défavorable isolée conservée même si elle ne forme pas une plage de deux heures.",
-            "Avis non évaluable : vigilance officielle ou données météo essentielles indisponibles ; aucun avis rassurant n'est alors calculé."
-        )
-        adviceGuidance.forEach { item ->
-            criteria.addView(justifiedLabel("• $item", 10f, muted).apply {
-                setPadding(0, dp(5), 0, 0)
-            })
+        val outingWindows = windows.filter {
+            it.advice.rank in OutingAdvice.FAVORABLE.rank..OutingAdvice.POSSIBLE_WITH_PRECAUTIONS.rank
         }
-        container.addView(criteria, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(8)
-            bottomMargin = dp(12)
-        })
+        val discouragedWindows = windows.filter {
+            it.advice.rank >= OutingAdvice.UNFAVORABLE.rank && !it.isIsolatedHazard
+        }
+        val discouragedHours = windows.filter {
+            it.advice.rank >= OutingAdvice.UNFAVORABLE.rank && it.isIsolatedHazard
+        }
+
+        if (windows.isEmpty()) {
+            val empty = card()
+            empty.addView(justifiedLabel(
+                if (latitude == null || longitude == null) {
+                    "La position de la commune est indisponible : les horaires de jour ne peuvent pas être déterminés."
+                } else {
+                    "Aucun créneau de sortie en journée n'est proposé pour ces prévisions."
+                },
+                11f, muted
+            ))
+            container.addView(empty)
+        } else {
+            if (outingWindows.isNotEmpty()) {
+                container.addView(sectionTitle("Plages de sortie"))
+                addWindowCards("Créneaux conseillés", outingWindows)
+            }
+            if (discouragedWindows.isNotEmpty() || discouragedHours.isNotEmpty()) {
+                container.addView(sectionTitle("À éviter"))
+                addWindowCards("Plages déconseillées", discouragedWindows)
+                addWindowCards("Heures déconseillées", discouragedHours)
+            }
+        }
+
+        container.addView(justifiedLabel(
+            "L'avis tient compte de la météo prévue et de la vigilance officielle. Une période est classée selon son heure la moins favorable.",
+            10f, muted
+        ).apply { setPadding(0, dp(8), 0, dp(12)) })
     }
 
     private fun maybeCheckForUpdates() {
