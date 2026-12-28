@@ -141,8 +141,11 @@ internal object OutingAssessment {
 
         // One isolated model may trigger precautions, but not a red outing advice.
         // Strong rain becomes "À éviter" only when at least two independent families agree.
+        val veryStrongGust = hour.modelSignals.any { signal ->
+            signal.gustKmh?.let { it.isFinite() && it >= 100.0 } == true
+        }
         if (severeRainFamilies >= 2 || thermalComfortRank >= 4 ||
-            hour.dangerousPhenomenon
+            hour.dangerousPhenomenon || veryStrongGust
         ) return OutingAdvice.AVOID
 
         if (thermalFamilies < 2) return OutingAdvice.NOT_EVALUABLE
