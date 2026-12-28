@@ -2256,16 +2256,32 @@ class MainActivity : Activity() {
     }
 
     private fun locateMe() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 4102)
+        val hasCoarsePermission =
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasFinePermission =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!hasCoarsePermission && !hasFinePermission) {
+            // Android lets the user choose precise or approximate location in this foreground prompt.
+            requestPermissions(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ),
+                4102
+            )
             return
         }
 
         val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-            .filter { provider ->
-                try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
-            }
+        // Prefer GPS when precise permission is granted; network remains the fallback.
+        val requestedProviders = if (hasFinePermission) {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        } else {
+            listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        }
+        val providers = requestedProviders.filter { provider ->
+            try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
+        }
         if (providers.isEmpty()) {
             weatherStatus.text = "Activez la localisation Android pour utiliser Ma position."
             return
@@ -2301,8 +2317,8 @@ class MainActivity : Activity() {
             return
         }
 
-        // Some devices do not return a result from NETWORK_PROVIDER. Try all coarse-location
-        // providers and fall back to a recent cached position instead of leaving the button stuck.
+        // Try GPS first when precise permission is available, then network/passive providers.
+        // Fall back to a recent cached position instead of leaving the button stuck.
         mainHandler.postDelayed({ finishWith(null) }, 20_000L)
         if (Build.VERSION.SDK_INT >= 30) {
             fun requestProvider(index: Int) {
@@ -2417,7 +2433,13 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==4102){if(grantResults.any{it==PackageManager.PERMISSION_GRANTED})locateMe()else weatherStatus.text="Autorisation refusée. Choisissez une ville manuellement."}
+        if (requestCode == 4102) {
+            val hasLocationPermission =
+                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasLocationPermission) locateMe()
+            else weatherStatus.text = "Autorisation refusée. Choisissez une ville manuellement."
+        }
     }
 
     // Une quantité source est validée une seule fois dans ForecastCardData, puis
