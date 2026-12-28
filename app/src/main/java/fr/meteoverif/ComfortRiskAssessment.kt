@@ -159,8 +159,6 @@ internal object ComfortRiskAssessment {
     ): ModelComfortRisk {
         val comfort = listOfNotNull(wind.comfort, temperature.comfort, rain.comfort, phenomena.comfort)
             .maxByOrNull { it.rank }
-        val risk = listOfNotNull(wind.risk, temperature.risk, rain.risk, phenomena.risk)
-            .maxByOrNull { it.rank }
         return ModelComfortRisk(
             provider = provider,
             validAt = validAt,
@@ -538,7 +536,7 @@ internal object ComfortRiskAssessment {
             listOf("Grêle ou grésil signalé : taille et intensité non quantifiées.")
         )
         if (hasThunderstorm) signals += PhenomenonAssessment(
-            ComfortLevel.DISCOURAGED, RiskLevel.HIGH, true,
+            ComfortLevel.DISCOURAGED, null, true,
             listOf("Orage signalé : phénomène localisé, intensité et trajectoire incertaines.")
         )
         if (hasSnow && hasRain) signals += PhenomenonAssessment(
@@ -546,7 +544,7 @@ internal object ComfortRiskAssessment {
             listOf("Pluie et neige signalées : cumul non ventilé par type de précipitation.")
         )
         else if (hasSnow) signals += PhenomenonAssessment(
-            ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE, true,
+            ComfortLevel.UNFAVORABLE, null, true,
             listOf("Neige signalée : quantité de neige et tenue au sol non disponibles.")
         )
 
