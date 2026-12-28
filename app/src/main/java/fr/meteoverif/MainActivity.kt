@@ -1,6 +1,7 @@
 package fr.meteoverif
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -30,6 +31,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.content.Context
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
@@ -184,12 +186,9 @@ class MainActivity : Activity() {
         rootLayout.addView(mainScrollView)
         setContentView(rootLayout)
         val updateFilter = android.content.IntentFilter(android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(updateReceiver, updateFilter)
-        }
+        ContextCompat.registerReceiver(
+            this, updateReceiver, updateFilter, ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         updateReceiverRegistered = true
 
         val header = card().apply {
@@ -1307,7 +1306,7 @@ class MainActivity : Activity() {
         privacy.addView(title("Confidentialité", 15f).apply { setTextColor(blue) })
         privacy.addView(label("Pour calculer les prévisions, les coordonnées de la ville choisie (ou de votre position si vous utilisez cette fonction) sont transmises aux services météo interrogés : Open-Meteo (AROME, ARPEGE, ICON et UKMO), Infoclimat et MET Norway. Ces services reçoivent également les informations techniques habituelles de connexion, notamment votre adresse IP. Aucune position n’est collectée en arrière-plan.", 12f, ink).apply {
             gravity = Gravity.START
-            justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            applyInterWordJustification()
         })
         pageContent.addView(privacy, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val developer = card()
@@ -1353,12 +1352,11 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
             gravity = Gravity.START
             textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-            justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
             // Les paragraphes ne contiennent plus d'URL longues : les liens sont affichés séparément.
-            breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
-            hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+            applySimpleBreakStrategy()
         }
         val sourceLinks = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val sourcePanel = card()
@@ -1476,7 +1474,7 @@ class MainActivity : Activity() {
         fun excludedDescription(value: String) = justifiedLabel(value, 12f, ink).apply {
             setHorizontallyScrolling(false)
             maxLines = Int.MAX_VALUE
-            breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+            breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
             hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
         }
         excludedModels.addView(label("Abandonnés", 13f, blue, true).apply { setPadding(0, dp(2), 0, dp(3)) })
@@ -1863,29 +1861,17 @@ class MainActivity : Activity() {
                 }
                 name to selected
             }
-            val temperaturesByHour = inWindow.flatMap { (_, forecasts) ->
-                forecasts.mapNotNull { forecast ->
-                    val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
-                    forecast.temperature?.takeIf { it.isFinite() }?.let { instant to it }
-                }
-            }.groupBy({ it.first }, { it.second })
-            val temperatures = temperaturesByHour.values.flatten()
-            val temperatureSpread = temperaturesByHour.values.filter { it.size >= 2 }
-                .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
+            val temperatures = inWindow.flatMap { (_, forecasts) ->
+                forecasts.mapNotNull { forecast -> forecast.temperature?.takeIf { it.isFinite() } }
+            }
 
             val rainTotalsBySource = inWindow.mapNotNull { (name, forecasts) ->
                 PrecipitationAggregation.completeWindowTotal(forecasts, start, end)?.let { name to it }
             }
             val rainTotals = rainTotalsBySource.map { it.second }
-            val windsByHour = inWindow.flatMap { (_, forecasts) ->
-                forecasts.mapNotNull { forecast ->
-                    val instant = runCatching { Instant.parse(forecast.slotKey) }.getOrNull() ?: return@mapNotNull null
-                    forecast.windKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { instant to it }
-                }
-            }.groupBy({ it.first }, { it.second })
-            val winds = windsByHour.values.flatten()
-            val windSpread = windsByHour.values.filter { it.size >= 2 }
-                .maxOfOrNull { (it.maxOrNull() ?: 0.0) - (it.minOrNull() ?: 0.0) }
+            val winds = inWindow.flatMap { (_, forecasts) ->
+                forecasts.mapNotNull { forecast -> forecast.windKmh?.takeIf { it.isFinite() && it >= 0.0 } }
+            }
             val gusts = inWindow.flatMap { (_, forecasts) ->
                 forecasts.mapNotNull { forecast ->
                     forecast.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
@@ -1941,7 +1927,6 @@ class MainActivity : Activity() {
             val wind = formatRange(winds.minOrNull(), winds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
             val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(inWindow, start, end)
-            val rainSpread = rainSpreadComparison?.spread
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
             val rainSourceCount = rainTotalsBySource.size
 
@@ -1955,7 +1940,7 @@ class MainActivity : Activity() {
                     if (header) setBackgroundColor(tableHeaderColor) else if (shaded) setBackgroundColor(tableStripeColor)
                     setPadding(dp(4), dp(8), dp(4), dp(8))
                 }
-                val weights = listOf(1.35f, 0.85f, 0.85f, 0.9f)
+                val weights = listOf(1.3f, 1.05f, 1.05f)
                 values.forEachIndexed { index, text ->
                     val cell = label(text, if (header) 10f else 11f, if (header) muted else ink, header || index == 0)
                     cell.gravity = if (index == 0) Gravity.CENTER_VERTICAL else Gravity.CENTER
@@ -1964,11 +1949,11 @@ class MainActivity : Activity() {
                 }
                 table.addView(line, LinearLayout.LayoutParams(-1, -2))
             }
-            addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode", "Écart modèles"), header = true)
-            addRow(listOf("Température", temp.first, temp.second, temperatureSpread?.let { String.format(Locale.FRANCE, "%.1f °C", it) } ?: "—"), shaded = true)
-            addRow(listOf("Pluie", rain.first, rain.second, rainSpread?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"))
-            addRow(listOf("Vent", wind.first, wind.second, windSpread?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"), shaded = true)
-            addRow(listOf("Rafales max", "—", gustMax, "—"))
+            addRow(listOf("Prévisions", "Min\nPériode", "Max\nPériode"), header = true)
+            addRow(listOf("Température", temp.first, temp.second), shaded = true)
+            addRow(listOf("Pluie", rain.first, rain.second))
+            addRow(listOf("Vent", wind.first, wind.second), shaded = true)
+            addRow(listOf("Rafales max", "—", gustMax))
             panel.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
                 "Sources annonçant de la pluie : $rainySources/$rainSourceCount"
@@ -2451,11 +2436,24 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    // These are compile-time integer constants. The TextView APIs themselves are available
+    // from minSdk 26; suppress InlinedApi because the constants' declaring class is API 29.
+    @SuppressLint("InlinedApi")
+    private fun TextView.applyInterWordJustification() {
+        justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
+    }
+
+    @SuppressLint("InlinedApi")
+    private fun TextView.applySimpleBreakStrategy() {
+        breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
+        hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+    }
+
     private fun justifiedLabel(value: String, size: Float, color: Int, bold: Boolean = false) =
         label(value, size, color, bold).apply {
             gravity = Gravity.START
             textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-            justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            justificationMode = android.graphics.text.LineBreaker.JUSTIFICATION_MODE_INTER_WORD
         }
 
     private fun sectionTitle(value: String) = TextView(this).apply {

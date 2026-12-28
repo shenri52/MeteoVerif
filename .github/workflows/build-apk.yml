@@ -153,7 +153,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || 'android' }}
         run: |
           set -euo pipefail
-          gradle --no-daemon testDebugUnitTest assembleDebug assembleRelease
+          gradle --no-daemon lintDebug testDebugUnitTest assembleDebug assembleRelease
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MeteoVerif.apk
           cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/MeteoVerif.apk
           DEBUG_APK="app/build/outputs/apk/debug/MeteoVerif.apk"
@@ -175,6 +175,18 @@ jobs:
             test "$KEY_CERT" = "$EXPECTED_CERT"
           fi
           echo "OK : APK debug signé avec une clé distincte ; APK release signé avec la clé attendue."
+
+      - name: Display Android Lint report after build
+        if: always()
+        shell: bash
+        run: |
+          REPORT="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+          if [[ -f "$REPORT" ]]; then
+            cat "$REPORT"
+          else
+            echo "Rapport Android Lint texte indisponible."
+            find app/build -path '*lint*' -type f -print 2>/dev/null | head -100 || true
+          fi
 
       - name: Upload trusted release APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
