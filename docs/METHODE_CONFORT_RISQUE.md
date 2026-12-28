@@ -259,7 +259,7 @@ Pour le risque, l'explication distingue explicitement trois cas :
 - les modèles conduisent à un risque supérieur à la vigilance officielle, y compris lorsque celle-ci est verte ;
 - la vigilance et les modèles conduisent au même niveau.
 
-L'Avis de sortie regroupe les heures consécutives Favorables et Possibles en plages cohérentes, même si leur niveau horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Les périodes défavorables sont séparées et une heure isolée défavorable ou déconseillée reste affichée comme « Heure à éviter ». Les plages ordinaires exigent au moins deux heures continues et peuvent traverser minuit. L'avis réutilise les évaluations Confort/Risque et examine la pluie horaire, le vent maximal et les températures ressenties. Le repère de 30 km/h est un critère de confort de sortie, pas un seuil officiel de danger. Au moins trois familles indépendantes doivent fournir les données horaires nécessaires. Au moins 75 % des familles de modèles disponibles doivent écarter la pluie pour un avis favorable ou possible ; les produits d'une même famille ne constituent pas plusieurs votes. Une famille vote « pluie » si l'un de ses modèles disponibles prévoit de la pluie. Un signal dangereux valide d'un seul modèle reste conservé séparément et ne peut pas être effacé par ce vote familial.
+L'Avis de sortie regroupe les heures consécutives Favorables et Possibles en plages cohérentes, même si leur niveau horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Les périodes défavorables sont séparées et une heure isolée défavorable ou déconseillée reste affichée comme « Heure à éviter ». Les plages ordinaires exigent au moins deux heures continues et peuvent traverser minuit. L'avis réutilise les évaluations Confort/Risque et examine la pluie horaire, le vent maximal et les températures ressenties. Le repère de 28 km/h est un critère de confort de sortie (le niveau bascule au-dessus de 28 km/h, soit dès 29 km/h pour une valeur entière), pas un seuil officiel de danger. Au moins trois familles indépendantes doivent fournir les données horaires nécessaires. Au moins 75 % des familles de modèles disponibles doivent écarter la pluie pour un avis favorable ou possible ; les produits d'une même famille ne constituent pas plusieurs votes. Une famille vote « pluie » si l'un de ses modèles disponibles prévoit de la pluie. Un signal dangereux valide d'un seul modèle reste conservé séparément et ne peut pas être effacé par ce vote familial.
 
 Les températures trop chaudes ou trop froides sont traitées à partir des niveaux thermiques déjà calculés par le moteur (Humidex et Windchill lorsque leurs données et définitions sont compatibles). Un niveau thermique défavorable dégrade l'avis ; un niveau extrême peut rendre la sortie déconseillée. Aucun seuil thermique supplémentaire ne doit être ajouté sans justification et tests.
 
@@ -283,7 +283,7 @@ Les règles ci-dessous sont traitées comme un ensemble : une modification de co
 - Le vent moyen classé avec les seuils Beaufort est limité à la moyenne sur 10 minutes compatible ; actuellement, MET Norway est la seule source intégrée qui répond à cette définition.
 - Les vitesses instantanées Open-Meteo restent visibles comme signaux indépendants, mais ne reçoivent pas artificiellement un niveau Beaufort.
 - Les rafales restent séparées du vent moyen. Une rafale d'environ 100 km/h ou plus conserve le signal fort déjà retenu ; aucune classe intermédiaire nouvelle n'est inventée.
-- Le seuil de 30 km/h de l'Avis de sortie reste un repère de confort opérationnel, pas un seuil de danger officiel. Le maximum brut n'est pas moyenné pour masquer un modèle défavorable.
+- Le seuil de 28 km/h de l'Avis de sortie (bascule dès 29 km/h) reste un repère de confort opérationnel, pas un seuil de danger officiel. Le maximum brut n'est pas moyenné pour masquer un modèle défavorable.
 
 ### Confort thermique
 - L'Humidex est calculé strictement au-dessus de 15 °C si température et humidité sont valides ; cette borne suit l'indication de Météo-France. Les niveaux de risque Humidex suivent les plages documentées par Environnement et Changement climatique Canada : moins de 30, 30–39, 40–45 et 46 et plus.
@@ -294,11 +294,11 @@ Les règles ci-dessous sont traitées comme un ensemble : une modification de co
 - La durée d'exposition est prise en compte dans les plages par conservation de l'heure la moins favorable ; aucun seuil médical individuel n'est prétendu.
 
 ### Majorité par familles
-- Familles : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON), UKMO et NOAA (GFS/Infoclimat).
+- Familles reconnues par le moteur : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON), UKMO et NOAA (GFS/Infoclimat). Pour le vote horaire actuellement utilisé par l'Avis de sortie, quatre familles sont effectivement disponibles : Météo-France, ECMWF, DWD et UKMO. Le GFS d'Infoclimat est exclu de ce vote horaire car ses cumuls portent sur trois heures ; il reste évalué sur son intervalle réel par le moteur pluie.
 - Un seul vote par famille et par heure. Si plusieurs produits d'une famille sont disponibles, la famille vote « pluie » dès qu'un de ses produits prévoit de la pluie ; elle ne vote « sec » que si tous ses produits disponibles sont secs.
-- La règle de 75 % est appliquée aux familles disponibles, avec au moins trois familles ayant une donnée de pluie compatible.
+- La règle de 75 % est appliquée aux familles horaires disponibles, avec au moins trois familles ayant une donnée de pluie compatible. En pratique, l'Avis de sortie ne dispose actuellement que de quatre familles horaires.
 - Le GFS Infoclimat sur trois heures n'est pas injecté dans un vote horaire lorsque son intervalle n'est pas compatible avec l'heure considérée. Son cumul réel reste évalué dans le moteur pluie sur son intervalle propre.
-- Les niveaux Confort/Risque continuent de retenir le signal valide le plus défavorable ; le vote familial sert uniquement à qualifier l'Avis de sortie.
+- Les niveaux Confort/Risque continuent de retenir séparément le signal valide le plus défavorable ; le vote familial sert uniquement à qualifier l'Avis de sortie. En cas d'incertitude, le confort ne peut pas être amélioré artificiellement et le risque ne peut pas être abaissé.
 
 ### Explications et créneaux
 - Les explications citent les mesures et indices réellement disponibles (valeurs, unités, source et limites de définition) et ne doivent pas attribuer un niveau à un facteur non déclencheur.
