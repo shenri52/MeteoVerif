@@ -37,10 +37,19 @@ internal data class ForecastCardData(
             precipitationEndInstant.epochSecond - precipitationStartInstant.epochSecond else null
     val precipitationProbabilityForDisplay: Int? = WeatherValueValidation.percentageInt(precipitationProbability)
 
-    // Business threshold uses the validated raw amount; rounding is presentation-only.
+    // Compare the real interval intensity; display rounding never changes the decision.
+    val rainIntensityMmPerHour: Double? =
+        precipitationMmValidated?.let { amount ->
+            precipitationIntervalSeconds?.takeIf { it > 0L }?.let { seconds ->
+                amount / (seconds.toDouble() / 3600.0)
+            }
+        }
+    // A measured interval intensity always takes precedence: a probability
+    // value must never turn a known sub-threshold drizzle into expected rain.
+    // Probability is only a fallback when no usable interval intensity exists.
     val rainExpected: Boolean =
-        (precipitationMmValidated?.let { it >= 0.1 } == true) ||
-            (precipitationProbabilityForDisplay?.let { it >= 40 } == true)
+        rainIntensityMmPerHour?.let { it >= 0.3 }
+            ?: (precipitationProbabilityForDisplay?.let { it >= 40 } ?: false)
 
     fun precipitationDisplayInstant(): Instant? =
         if (precipitationDisplayAtStart) precipitationStartInstant else precipitationEndInstant

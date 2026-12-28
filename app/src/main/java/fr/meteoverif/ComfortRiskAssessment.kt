@@ -12,10 +12,10 @@ internal enum class ComfortLevel(val rank: Int, val label: String) {
 }
 
 internal enum class RiskLevel(val rank: Int, val label: String) {
-    VERY_LOW(1, "Très faible"),
-    MODERATE(2, "Modéré"),
-    HIGH(3, "Élevé"),
-    VERY_HIGH(4, "Très élevé")
+    VERY_LOW(1, "Vert"),
+    MODERATE(2, "Jaune"),
+    HIGH(3, "Orange"),
+    VERY_HIGH(4, "Rouge")
 }
 
 internal enum class WindMeanDefinition {
@@ -86,14 +86,12 @@ internal data class ComfortRiskWindow(
 )
 
 /**
- * Pure Kotlin engine for the independent comfort and risk assessments.
- * The outing-advice layer reuses these results without averaging them or lowering
- * the official vigilance floor. Missing or incompatible inputs stay unevaluated.
+ * Pure Kotlin engine for comfort assessments and the official vigilance mapping.
+ * Model forecasts determine comfort only; the displayed risk is the official
+ * Météo-France department vigilance. Missing or incompatible inputs stay unevaluated.
  */
 internal object ComfortRiskAssessment {
     private const val HOUR_SECONDS = 3600L
-    private const val MIN_RAIN_MM = 0.1
-    private const val WIND_GUST_DANGER_KMH = 100.0
 
     fun humidexC(temperatureC: Double, humidityPercent: Double): Double? {
         if (!temperatureC.isFinite() || temperatureC <= 15.0) return null
@@ -136,13 +134,11 @@ internal object ComfortRiskAssessment {
         val phenomena = assessPhenomena(input)
         val comfort = listOfNotNull(wind.comfort, temperature.comfort, rain.comfort, phenomena.comfort)
             .maxByOrNull { it.rank }
-        val risk = listOfNotNull(wind.risk, temperature.risk, rain.risk, phenomena.risk)
-            .maxByOrNull { it.rank }
         return ModelComfortRisk(
             provider = input.provider,
             validAt = input.validAt,
             comfort = comfort,
-            risk = risk,
+            risk = null,
             wind = wind,
             temperature = temperature,
             rain = rain,
@@ -161,13 +157,11 @@ internal object ComfortRiskAssessment {
     ): ModelComfortRisk {
         val comfort = listOfNotNull(wind.comfort, temperature.comfort, rain.comfort, phenomena.comfort)
             .maxByOrNull { it.rank }
-        val risk = listOfNotNull(wind.risk, temperature.risk, rain.risk, phenomena.risk)
-            .maxByOrNull { it.rank }
         return ModelComfortRisk(
             provider = provider,
             validAt = validAt,
             comfort = comfort,
-            risk = risk,
+            risk = null,
             wind = wind,
             temperature = temperature,
             rain = rain,
@@ -203,7 +197,7 @@ internal object ComfortRiskAssessment {
             } else {
                 PhenomenonAssessment(
                     comfort = rainScores.mapNotNull { it.comfort }.maxByOrNull { it.rank },
-                    risk = rainScores.mapNotNull { it.risk }.maxByOrNull { it.rank },
+                    risk = null,
                     incomplete = rainScores.any { it.incomplete },
                     notes = rainScores.flatMap { it.notes }
                 )
@@ -211,29 +205,12 @@ internal object ComfortRiskAssessment {
             combineModel(provider, validAt, wind, temperature, rain, phenomena)
         }
         val comfort = models.mapNotNull { it.comfort }.maxByOrNull { it.rank }
-        // Aggregate every valid phenomenon signal directly so a hazard detected
-        // by a precipitation interval remains visible even if another input is absent.
-        val modelRisk = models.flatMap { model ->
-            listOfNotNull(model.wind.risk, model.temperature.risk, model.rain.risk, model.phenomena.risk)
-        }.maxByOrNull { it.rank }
-        val officialRisk = officialVigilance?.toRiskLevel()
-        val hasWindCoverage = models.any { it.wind.comfort != null || it.wind.risk != null }
-        val hasTemperatureCoverage = models.any { it.temperature.comfort != null || it.temperature.risk != null }
-        val hasRainCoverage = models.any { it.rain.comfort != null || it.rain.risk != null }
-
-        // A green official bulletin is not evidence that an entirely unevaluated
-        // essential phenomenon is safe. Keep any detected moderate-or-higher hazard,
-        // even when another phenomenon is missing; never replace that signal by null.
-        // Yellow/orange/red remain an absolute floor on their own.
-        val hasEssentialModelCoverage = hasWindCoverage && hasTemperatureCoverage && hasRainCoverage
-        val finalRisk = when {
-            officialVigilance == null -> null
-            officialVigilance == DepartmentVigilance.GREEN &&
-                (modelRisk == null || (!hasEssentialModelCoverage && modelRisk.rank < RiskLevel.MODERATE.rank)) -> null
-            modelRisk == null -> officialRisk
-            officialRisk == null -> null
-            else -> maxRisk(modelRisk, officialRisk)
-        }
+        // Risk is not calculated from forecast models. The official Météo-France
+        // department vigilance is the sole source of the displayed risk level.
+        val finalRisk = officialVigilance?.toRiskLevel()
+        val hasWindCoverage = models.any { it.wind.comfort != null }
+        val hasTemperatureCoverage = models.any { it.temperature.comfort != null }
+        val hasRainCoverage = models.any { it.rain.comfort != null }
 
         return HourComfortRisk(
             validAt = validAt,
@@ -259,7 +236,7 @@ internal object ComfortRiskAssessment {
                 val amount = input.precipitationMm
                 val start = input.precipitationStartAt
                 val end = input.precipitationEndAt
-                amount != null && amount.isFinite() && amount >= MIN_RAIN_MM &&
+                amount != null && amount.isFinite() && amount > 0.0 &&
                     start != null && end != null && end.isAfter(start)
             }.sortedBy { it.precipitationStartAt }
 
@@ -268,8 +245,10 @@ internal object ComfortRiskAssessment {
                 if (run.size >= 2) {
                     val first = run.first().precipitationStartAt
                     val last = run.last().precipitationEndAt
+                    val cumulativeMm = run.sumOf { it.precipitationMm ?: 0.0 }
                     if (first != null && last != null &&
-                        last.epochSecond - first.epochSecond >= 2L * HOUR_SECONDS
+                        last.epochSecond - first.epochSecond >= 2L * HOUR_SECONDS &&
+                        cumulativeMm > 1.0
                     ) {
                         run.forEach { persistentKeys += provider to it.validAt }
                     }
@@ -314,7 +293,6 @@ internal object ComfortRiskAssessment {
         val wind = input.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
         val meanCompatible = input.windDefinition == WindMeanDefinition.TEN_MINUTE_MEAN_AT_10M
         val comfort: ComfortLevel?
-        val meanRisk: RiskLevel?
 
         if (wind != null && meanCompatible) {
             comfort = when {
@@ -323,31 +301,16 @@ internal object ComfortRiskAssessment {
                 wind <= 38.0 -> ComfortLevel.UNFAVORABLE
                 else -> ComfortLevel.DISCOURAGED
             }
-            meanRisk = when {
-                wind < 50.0 -> RiskLevel.VERY_LOW
-                wind <= 61.0 -> RiskLevel.MODERATE
-                wind <= 88.0 -> RiskLevel.HIGH
-                else -> RiskLevel.VERY_HIGH
-            }
             notes += "Vent moyen compatible (moyenne sur 10 minutes) : %.1f km/h.".format(
                 java.util.Locale.ROOT, wind
             )
         } else {
             comfort = null
-            meanRisk = null
             notes += if (wind == null) "Vent moyen absent ou invalide."
             else "Vent instantané de ${input.provider} : valeur conservée comme signal, mais non comparée aux seuils de vent moyen sur 10 minutes."
         }
 
         val gust = input.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
-        val gustRisk = if (
-            gust != null &&
-            gust >= WIND_GUST_DANGER_KMH
-        ) {
-            RiskLevel.VERY_HIGH
-        } else {
-            null
-        }
 
         if (gust == null) {
             notes += "Rafales indisponibles."
@@ -362,13 +325,13 @@ internal object ComfortRiskAssessment {
                 GustDefinition.UNKNOWN ->
                     "Rafale signalée : %.1f km/h ; définition inconnue.".format(java.util.Locale.ROOT, gust)
             }
-            if (gust < WIND_GUST_DANGER_KMH) notes += " Seuils intermédiaires de rafales non définis."
+            if (gust < 100.0) notes += " Seuils intermédiaires de rafales non définis."
         }
 
         return PhenomenonAssessment(
             comfort = comfort,
-            risk = listOfNotNull(meanRisk, gustRisk).maxByOrNull { it.rank },
-            incomplete = comfort == null || gustRisk == null || input.gustDefinition == GustDefinition.UNKNOWN,
+            risk = null,
+            incomplete = comfort == null || gust == null || input.gustDefinition == GustDefinition.UNKNOWN,
             notes = notes
         )
     }
@@ -390,7 +353,7 @@ internal object ComfortRiskAssessment {
             }
             return PhenomenonAssessment(
                 comfort = ComfortLevel.FAVORABLE,
-                risk = RiskLevel.VERY_LOW,
+                risk = null,
                 incomplete = false,
                 notes = notes
             )
@@ -405,15 +368,9 @@ internal object ComfortRiskAssessment {
                 ?: return PhenomenonAssessment(null, null, true, listOf("Humidex non calculable avec les données disponibles."))
             val comfort = when {
                 humidex < 20.0 -> ComfortLevel.VERY_FAVORABLE
-                humidex < 30.0 -> ComfortLevel.FAVORABLE
+                humidex < 35.0 -> ComfortLevel.FAVORABLE
                 humidex < 40.0 -> ComfortLevel.UNFAVORABLE
                 else -> ComfortLevel.DISCOURAGED
-            }
-            val risk = when {
-                humidex < 30.0 -> RiskLevel.VERY_LOW
-                humidex < 40.0 -> RiskLevel.MODERATE
-                humidex < 46.0 -> RiskLevel.HIGH
-                else -> RiskLevel.VERY_HIGH
             }
             val notes = mutableListOf(
                 "Température réelle : %.1f °C ; humidité : %.0f %% ; Humidex calculé : %.1f.".format(
@@ -427,7 +384,7 @@ internal object ComfortRiskAssessment {
             }
             return PhenomenonAssessment(
                 comfort = comfort,
-                risk = risk,
+                risk = null,
                 incomplete = false,
                 notes = notes
             )
@@ -444,15 +401,9 @@ internal object ComfortRiskAssessment {
             windChill > -28.0 -> ComfortLevel.UNFAVORABLE
             else -> ComfortLevel.DISCOURAGED
         }
-        val risk = when {
-            windChill > -10.0 -> RiskLevel.VERY_LOW
-            windChill > -28.0 -> RiskLevel.MODERATE
-            windChill > -40.0 -> RiskLevel.HIGH
-            else -> RiskLevel.VERY_HIGH
-        }
         return PhenomenonAssessment(
             comfort = comfort,
-            risk = risk,
+            risk = null,
             incomplete = false,
             notes = buildList {
                 add("Température réelle : %.1f °C ; refroidissement éolien calculé : %.1f.".format(
@@ -499,8 +450,8 @@ internal object ComfortRiskAssessment {
 
         val intensityComfort = when {
             amount == 0.0 -> ComfortLevel.VERY_FAVORABLE
-            rateMmPerHour < MIN_RAIN_MM -> ComfortLevel.VERY_FAVORABLE
-            rateMmPerHour <= 2.5 -> ComfortLevel.FAVORABLE
+            rateMmPerHour < 0.3 -> ComfortLevel.VERY_FAVORABLE
+            rateMmPerHour < 2.5 -> ComfortLevel.FAVORABLE
             rateMmPerHour < 7.6 -> ComfortLevel.UNFAVORABLE
             else -> ComfortLevel.DISCOURAGED
         }
@@ -513,18 +464,6 @@ internal object ComfortRiskAssessment {
             maxComfort(baseComfort, ComfortLevel.UNFAVORABLE)
         } else {
             baseComfort
-        }
-        val intensityRisk = when {
-            rateMmPerHour <= 2.5 -> RiskLevel.VERY_LOW
-            rateMmPerHour < 7.6 -> RiskLevel.MODERATE
-            rateMmPerHour < 50.0 -> RiskLevel.HIGH
-            else -> RiskLevel.VERY_HIGH
-        }
-        val persistentRisk = if (input.rainPersistent) maxRisk(intensityRisk, RiskLevel.MODERATE) else intensityRisk
-        val risk = if (precipitationKind == PrecipitationKind.UNKNOWN && amount > 0.0) {
-            maxRisk(persistentRisk, RiskLevel.MODERATE)
-        } else {
-            persistentRisk
         }
         val notes = mutableListOf("Intensité moyenne sur %.1f h : %.1f mm/h.".format(
             java.util.Locale.ROOT,
@@ -542,7 +481,7 @@ internal object ComfortRiskAssessment {
         if (intervalSeconds > HOUR_SECONDS) notes += "Cumul conservé sur sa période réelle, sans ventilation horaire."
         return PhenomenonAssessment(
             comfort = comfort,
-            risk = risk,
+            risk = null,
             incomplete = probability == null || probability == 0 && amount > 0.0 ||
                 intervalSeconds > HOUR_SECONDS || precipitationKind == PrecipitationKind.UNKNOWN && amount > 0.0,
             notes = notes
@@ -587,30 +526,30 @@ internal object ComfortRiskAssessment {
         val hasThunderstorm = "orage" in text || "thunder" in text
 
         if (hasFreezing) signals += PhenomenonAssessment(
-            ComfortLevel.DISCOURAGED, RiskLevel.VERY_HIGH, true,
+            ComfortLevel.DISCOURAGED, null, true,
             listOf("Pluie ou bruine verglaçante signalée : risque de verglas, température de chaussée non connue.")
         )
         if (hasHail) signals += PhenomenonAssessment(
-            ComfortLevel.DISCOURAGED, RiskLevel.HIGH, true,
+            ComfortLevel.DISCOURAGED, null, true,
             listOf("Grêle ou grésil signalé : taille et intensité non quantifiées.")
         )
         if (hasThunderstorm) signals += PhenomenonAssessment(
-            ComfortLevel.DISCOURAGED, RiskLevel.HIGH, true,
+            ComfortLevel.DISCOURAGED, null, true,
             listOf("Orage signalé : phénomène localisé, intensité et trajectoire incertaines.")
         )
         if (hasSnow && hasRain) signals += PhenomenonAssessment(
-            ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE, true,
+            ComfortLevel.UNFAVORABLE, null, true,
             listOf("Pluie et neige signalées : cumul non ventilé par type de précipitation.")
         )
         else if (hasSnow) signals += PhenomenonAssessment(
-            ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE, true,
+            ComfortLevel.UNFAVORABLE, null, true,
             listOf("Neige signalée : quantité de neige et tenue au sol non disponibles.")
         )
 
         if (signals.isEmpty()) return PhenomenonAssessment(null, null, false)
         return PhenomenonAssessment(
             comfort = signals.mapNotNull { it.comfort }.maxByOrNull { it.rank },
-            risk = signals.mapNotNull { it.risk }.maxByOrNull { it.rank },
+            risk = null,
             incomplete = signals.any { it.incomplete },
             notes = signals.flatMap { it.notes }
         )
@@ -622,9 +561,6 @@ internal object ComfortRiskAssessment {
         DepartmentVigilance.ORANGE -> RiskLevel.HIGH
         DepartmentVigilance.RED -> RiskLevel.VERY_HIGH
     }
-
-    private fun maxRisk(a: RiskLevel, b: RiskLevel): RiskLevel =
-        if (a.rank >= b.rank) a else b
 
     private fun maxComfort(a: ComfortLevel, b: ComfortLevel): ComfortLevel =
         if (a.rank >= b.rank) a else b

@@ -13,39 +13,39 @@ Les niveaux MeteoVerif sont des indicateurs météorologiques généraux. Ils ne
 ## Deux évaluations indépendantes
 
 - **Confort :** quatre niveaux, de Très favorable à Déconseillé. Il décrit l'agrément des conditions.
-- **Risque :** quatre niveaux, de Très faible à Très élevé. Il décrit les dangers météorologiques potentiels.
+- **Risque :** niveau officiel de vigilance départementale Météo-France (vert, jaune, orange ou rouge). Aucun score de risque calculé à partir des modèles n'est produit.
 
-Un bon confort ne peut jamais diminuer le risque. Le niveau de risque d'un créneau est déterminé séparément, à partir du phénomène le plus défavorable et de l'heure la plus défavorable du créneau.
+Un bon confort ne peut jamais modifier le risque. Le niveau de risque d'un créneau reprend la vigilance officielle de chaque heure couverte ; si une heure n'a pas de vigilance vérifiable, le risque du créneau reste non évaluable.
 
-## Plancher officiel Météo-France — règle impérative
+## Vigilance officielle Météo-France — règle impérative
 
-Correspondance directe de la vigilance départementale maximale : vert → risque 1 ; jaune → risque 2 ; orange → risque 3 ; rouge → risque 4.
+Correspondance directe de la vigilance départementale : vert → Vert ; jaune → Jaune ; orange → Orange ; rouge → Rouge.
 
-Pour chaque heure, le risque MeteoVerif est au minimum égal au niveau officiel applicable à la date locale et au département. Il peut lui être égal ou supérieur, jamais inférieur. Si les modèles calculent un niveau inférieur, il est relevé au niveau officiel. Une bonne moyenne ou l'accord de plusieurs modèles ne peut pas abaisser ce plancher.
+Pour chaque heure, le risque MeteoVerif reprend exactement le niveau officiel applicable à la date locale et au département. Aucun score de risque indépendant n'est calculé à partir des modèles. Une bonne moyenne ou l'accord de plusieurs modèles ne peut pas abaisser ni modifier ce niveau.
 
 Le calcul doit sélectionner le bulletin du bon jour et vérifier la date inscrite dans l'en-tête de chaque bulletin. Un en-tête absent, périmé ou dont la date ne correspond pas au jour attendu rend ce niveau indisponible. Un créneau qui traverse minuit doit utiliser la vigilance d'aujourd'hui pour les heures d'aujourd'hui et celle de demain pour les heures de demain, y compris au changement d'année. Ne jamais prolonger automatiquement le bulletin du jour au lendemain.
 
-Si le niveau officiel applicable n'est pas disponible ou ne peut pas être interprété sans ambiguïté, ne pas supposer le vert et ne pas afficher de niveau de risque numérique : afficher « Risque non évaluable — vigilance officielle indisponible ». Les données de prévision peuvent rester consultables, mais aucune carte ne doit laisser croire que le plancher a été vérifié.
+Si le niveau officiel applicable n'est pas disponible ou ne peut pas être interprété sans ambiguïté, ne pas supposer le vert et ne pas afficher de niveau de risque numérique : afficher « Risque non évaluable — vigilance officielle indisponible ». Les données de prévision peuvent rester consultables, mais aucune carte ne doit laisser croire que la vigilance a été vérifiée.
 
-Avec une vigilance verte, si aucune donnée compatible ne permet d'évaluer au moins un phénomène essentiel (vent, température ou pluie) et qu'aucun signal de risque modéré ou supérieur n'a été détecté, le risque reste non évaluable. Un signal de risque modéré ou supérieur déjà détecté reste affiché même si une autre couverture manque. Une vigilance jaune, orange ou rouge conserve son niveau officiel comme plancher, même si les modèles sont incomplets.
+Même avec une vigilance verte, le risque affiché reste vert dès lors que le bulletin officiel est correctement vérifié : la complétude des prévisions n'altère pas la vigilance officielle. Les données météo manquantes sont signalées séparément dans l'évaluation du confort et de l'Avis de sortie.
 
 ## Agrégation prudente des modèles
 
 1. Préserver les données de chaque modèle et leur horodatage exact ; ne pas calculer une moyenne globale pour décider du risque.
 2. Évaluer séparément chaque phénomène et chaque variable pertinente.
 3. Un signal dangereux valide d'un modèle ne doit pas être effacé par des modèles plus favorables. L'expliquer comme signal isolé si les autres modèles divergent.
-4. En cas d'incertitude ou de désaccord, retenir le confort moins favorable et le risque plus élevé.
+4. En cas d'incertitude ou de désaccord, retenir le confort moins favorable. Le risque reste exclusivement celui de la vigilance officielle Météo-France.
 5. Une donnée absente n'est jamais interprétée comme une condition sûre. Si une variable indispensable manque, limiter la conclusion et l'indiquer.
 6. Ne pas traiter les modèles comme des votes statistiquement indépendants : identifier le modèle réel derrière chaque flux et ses limites.
 7. Évaluer la durée : un phénomène bref et un phénomène persistant ne doivent pas être décrits comme équivalents, sans pour autant ignorer une rafale ou un épisode intense de courte durée.
 
 ## Phénomènes et repères chiffrés proposés
 
-Les seuils ci-dessous sont des repères opérationnels proposés pour MeteoVerif. Ils ne sont pas des seuils officiels français de vigilance, ne prédisent pas à eux seuls les dommages et devront être testés sur des cas réels avant toute activation. Les seuils de confort et de risque sont distincts.
+Les seuils ci-dessous sont les repères opérationnels de confort et d'Avis de sortie appliqués par MeteoVerif. Ils ne sont pas des seuils officiels français de vigilance et ne prédisent pas à eux seuls les dommages. Le risque n'a pas de seuil calculé : il reprend exclusivement la vigilance officielle Météo-France.
 
 ### Vent
 
-Évaluer séparément le vent moyen et les rafales. Pour chaque heure, conserver le maximum des signaux de risque valides, sans substituer une moyenne de modèles au signal le plus défavorable. Distinguer inconfort et danger, et tenir compte de la durée du vent soutenu.
+Évaluer séparément le vent moyen et les rafales. Pour le confort et l'Avis de sortie, conserver le signal valide le plus défavorable, sans substituer une moyenne de modèles au signal le plus défavorable. Distinguer inconfort et phénomène dangereux, et tenir compte de la durée du vent soutenu. Ces signaux ne modifient pas la vigilance officielle.
 
 Météo-France distingue le vent moyen (moyenne sur 10 minutes, mesurée à 10 m) et la rafale maximale. Un vent moyen atteignant 89 km/h correspond au début de la force 10 Beaufort et est qualifié de vent violent, mais Météo-France précise que le seuil varie selon les régions, notamment sur les littoraux et dans le Sud-Est. Pour les rafales, Météo-France indique environ 100 km/h dans l'intérieur des terres, avec des seuils plus élevés dans certaines régions. Ces valeurs sont des repères de danger, pas des seuils universels pour tous les départements ni des seuils d'inconfort.
 
@@ -70,7 +70,7 @@ Les rafales Open-Meteo sont le maximum de l'heure précédente, sans durée de m
 
 Ces limites reprennent des plages de la force Beaufort à titre de repères de gêne générale. Elles ne signifient pas qu'une activité est automatiquement déconseillée à partir de 39 km/h.
 
-**Risque lié au vent moyen — repères Beaufort et danger :**
+**Repères de vent violent — référence Beaufort, sans effet sur le risque affiché :**
 
 | Niveau | Vent moyen |
 |---|---:|
@@ -79,9 +79,9 @@ Ces limites reprennent des plages de la force Beaufort à titre de repères de g
 | 3 | 62 à 88 km/h |
 | 4 | 89 km/h et plus |
 
-Une rafale prévue d'environ 100 km/h ou plus dans l'intérieur des terres constitue un signal de danger fort et peut relever le risque au niveau 4. Ce repère doit être contextualisé selon la région. Les rafales inférieures restent conservées comme signal séparé ; aucune moyenne horaire ne doit effacer leur maximum. Les seuils intermédiaires propres aux rafales ne sont pas fixés tant que leur définition n'est pas homogène entre fournisseurs.
+Une rafale prévue d'environ 100 km/h ou plus dans l'intérieur des terres constitue un signal de danger fort pour l'Avis de sortie. Ce repère doit être contextualisé selon la région. Les rafales inférieures restent conservées comme signal séparé ; aucune moyenne horaire ne doit effacer leur maximum. Les seuils intermédiaires propres aux rafales ne sont pas fixés tant que leur définition n'est pas homogène entre fournisseurs.
 
-Conserver la valeur, l'unité, l'heure, la source et la sémantique documentée de chaque variable. Une absence de rafales chez un fournisseur ne signifie pas rafales nulles. Ne pas inventer une correction littorale, montagnarde ou régionale sans donnée géographique fiable et règle documentée. Le niveau officiel Météo-France reste le plancher.
+Conserver la valeur, l'unité, l'heure, la source et la sémantique documentée de chaque variable. Une absence de rafales chez un fournisseur ne signifie pas rafales nulles. Ne pas inventer une correction littorale, montagnarde ou régionale sans donnée géographique fiable et règle documentée. La vigilance officielle Météo-France est l'unique source du niveau de risque affiché ; les repères de vent ci-dessus ne le calculent ni ne le modifient.
 
 Sources vent :
 - Météo-France, « Vent : quels dangers et comment s'en protéger » : https://meteofrance.com/vigilance-et-securite/vent-quels-dangers-et-comment-sen-proteger
@@ -105,18 +105,9 @@ L'Humidex combine température de l'air et humidité (via le point de rosée). L
 - e = 6,11 × exp(5417,753 × (1/273,15 − 1/Td))
 - T est la température de l'air en °C ; Td est le point de rosée en kelvins ; e est la pression de vapeur en hPa.
 
-Le point de rosée peut être calculé à partir de la température et de l'humidité relative disponibles. L'implémentation peut calculer directement la pression de vapeur par l'approximation de Magnus : e = (HR / 100) × 6,112 × exp(17,62 × T / (243,12 + T)), avec HR en pourcentage et T en °C. Cette approximation est ensuite injectée dans la formule Humidex ci-dessus. L'Humidex ne prend pas en compte le rayonnement solaire ni le vent. Il sert donc d'indicateur de chaleur humide, pas de mesure complète du stress thermique. Les catégories canadiennes grand public fournissent les repères suivants :
+Le point de rosée peut être calculé à partir de la température et de l'humidité relative disponibles. L'implémentation peut calculer directement la pression de vapeur par l'approximation de Magnus : e = (HR / 100) × 6,112 × exp(17,62 × T / (243,12 + T)), avec HR en pourcentage et T en °C. Cette approximation est ensuite injectée dans la formule Humidex ci-dessus. L'Humidex ne prend pas en compte le rayonnement solaire ni le vent. Il sert donc d'indicateur de chaleur humide, pas de mesure complète du stress thermique. Les catégories canadiennes d'Humidex décrivent des effets possibles de la chaleur humide, mais elles ne sont pas utilisées pour calculer le risque dans MeteoVerif. Le risque affiché est exclusivement la vigilance officielle Météo-France.
 
-| Niveau | Humidex | Interprétation |
-|---|---:|---|
-| Repère de risque | Humidex | Interprétation |
-|---|---:|---|
-| 1 — très faible | Moins de 30 | Peu ou pas de risque identifié par cet indice |
-| 2 — modéré | 30 à 39 | Inconfort lié à la chaleur humide |
-| 3 — élevé | 40 à 45 | Grand inconfort ; efforts à limiter |
-| 4 — très élevé | 46 et plus | Danger possible lié à la chaleur |
-
-Pour le confort, MeteoVerif distingue davantage les niveaux : moins de 20 = Très favorable ; de 20 à moins de 30 = Favorable ; de 30 à moins de 40 = Peu favorable ; 40 et plus = Déconseillé. Cette graduation décrit l'inconfort et ne modifie pas séparément les catégories de risque ci-dessus.
+Pour le confort, MeteoVerif applique les seuils suivants : moins de 20 = Très favorable ; de 20 à moins de 35 = Favorable ; de 35 à moins de 40 = Peu favorable ; 40 et plus = Déconseillé. Cette graduation décrit uniquement l'inconfort.
 
 Ces repères proviennent d'Environnement Canada ; ils ne sont pas les seuils de vigilance canicule français. Ils ne remplacent pas les seuils biométéorologiques départementaux de Météo-France.
 
@@ -130,26 +121,19 @@ Pour un vent supérieur à 0 et inférieur à 5 km/h, Environnement Canada docum
 
 W = T + [(-1,59 + 0,1345 × T) / 5] × V
 
-Par vent nul, W = T. T est la température de l'air en °C ; V est la vitesse du vent à 10 m en km/h. Le résultat est un indice sans unité, exprimé sur une échelle comparable à des degrés Celsius. Ne pas appliquer les formules hors de leur domaine documenté. Les catégories canadiennes de risque d'exposition au froid donnent les repères suivants :
+Par vent nul, W = T. T est la température de l'air en °C ; V est la vitesse du vent à 10 m en km/h. Le résultat est un indice sans unité, exprimé sur une échelle comparable à des degrés Celsius. Ne pas appliquer les formules hors de leur domaine documenté. Les catégories canadiennes de Windchill décrivent le risque d'exposition au froid, mais elles ne sont pas utilisées pour calculer le risque dans MeteoVerif. Le risque affiché est exclusivement la vigilance officielle Météo-France.
 
-| Niveau de risque | Windchill |
-|---|---:|
-| 1 — faible | −9 et plus |
-| 2 — modéré | −10 à −27 |
-| 3 — élevé | −28 à −39 |
-| 4 — très élevé ou plus | −40 et moins |
-
-Ces catégories concernent le risque d'exposition au froid, notamment pour la peau exposée ; elles ne sont pas une vigilance française et ne remplacent pas les protections adaptées à la durée d'exposition. Pour le seul classement du confort, utiliser les repères plus progressifs suivants : niveau 1 au-dessus de 0 ; niveau 2 de −1 à −9 ; niveau 3 de −10 à −27 ; niveau 4 à −28 et moins. Cette transposition décrit l'inconfort thermique, pas le niveau de risque sanitaire. Entre 0 °C et 15 °C inclus à la borne haute (0 °C exclu), faute d'un indice froid ou chaud adapté dans cette méthode, la contribution thermique reste Favorable (confort 2, risque 1). Au-dessus de 15 °C, l'Humidex est calculé si l'humidité est valide ; sous 15 °C, aucun indice de chaleur n'est appliqué. Cette limite de calcul s'appuie sur l'indication de Météo-France selon laquelle l'Humidex est affiché au-dessus de 15 °C. Cette convention n'est pas un seuil de vigilance et ne signifie pas que les autres phénomènes sont sans danger.
+Ces catégories décrivent des effets possibles de l'exposition au froid, notamment pour la peau exposée ; elles ne sont pas une vigilance française et ne remplacent pas les protections adaptées à la durée d'exposition. Elles ne servent pas à calculer le risque affiché. Pour le seul classement du confort, utiliser les repères plus progressifs suivants : niveau 1 au-dessus de 0 ; niveau 2 de −1 à −9 ; niveau 3 de −10 à −27 ; niveau 4 à −28 et moins. Cette transposition décrit uniquement l'inconfort thermique. Entre 0 °C et 15 °C inclus à la borne haute (0 °C exclu), faute d'un indice froid ou chaud adapté dans cette méthode, la contribution thermique reste Favorable. Au-dessus de 15 °C, l'Humidex est calculé si l'humidité est valide ; sous 15 °C, aucun indice de chaleur n'est appliqué. Cette limite de calcul s'appuie sur l'indication de Météo-France selon laquelle l'Humidex est affiché au-dessus de 15 °C. Cette convention n'est pas un seuil de vigilance et ne signifie pas que les autres phénomènes sont sans danger.
 
 **Application dans MeteoVerif :**
 
 - Calculer Humidex strictement au-dessus de 15 °C lorsque les données nécessaires sont disponibles, conformément au domaine d'affichage indiqué par Météo-France ; la formule et les catégories de référence restent celles documentées par Environnement et Changement climatique Canada.
 - Calculer Windchill uniquement dans son domaine documenté et uniquement avec une vitesse du vent à 10 m dont la définition temporelle est compatible avec la formule. Utiliser la formule standard à partir de 5 km/h, la formule basse vitesse entre 0 et 5 km/h et la température de l'air par vent nul. Dans l'intégration actuelle, la variable MET Norway est compatible ; la vitesse instantanée Open-Meteo ne doit pas être utilisée directement dans cette formule. Vérifier la sémantique Infoclimat avant utilisation. Ne jamais utiliser les rafales à la place du vent moyen.
 - Pour les sources sans vent moyen compatible, ne pas inventer de Windchill numérique. La température apparente Open-Meteo reste un signal de contrôle, mais ses seuils ne sont pas ceux du Windchill ; si elle diverge fortement des autres indicateurs, signaler l'incertitude sans la convertir arbitrairement en niveau.
-- Évaluer séparément chaleur et froid ; retenir le signal thermique le plus défavorable pour le niveau de confort et le plus élevé pour le risque.
+- Évaluer séparément chaleur et froid ; retenir le signal thermique le plus défavorable pour le niveau de confort.
 - Les sources Open-Meteo fournissent aussi une température apparente, mais cet indice n'est pas interchangeable avec Humidex ou Windchill. Le conserver comme information de contrôle, sans lui appliquer directement les seuils de ces deux indices ni additionner leurs effets.
-- MET Norway et Infoclimat ne fournissent pas actuellement de température apparente dans l'intégration. L'absence de cette variable ne vaut pas absence de risque ; les indices calculables à partir des autres variables disponibles restent évalués.
-- La vigilance canicule et grand froid est départementale et prend en compte la durée, le climat local et les conséquences sanitaires. La vigilance officielle reste le plancher obligatoire.
+- MET Norway et Infoclimat ne fournissent pas actuellement de température apparente dans l'intégration. L'absence de cette variable est signalée comme une limite de l'évaluation du confort ; les autres indices compatibles restent évalués.
+- La vigilance canicule et grand froid est départementale et prend en compte la durée, le climat local et les conséquences sanitaires. Elle détermine directement le risque affiché.
 
 Sources température :
 - Météo-France, « Qu'est-ce que la température ressentie ? » : https://meteofrance.com/meteo-a-z/quest-ce-que-la-temperature-ressentie
@@ -183,27 +167,27 @@ Les valeurs de 50 mm/h et 100 mm en une heure correspondent à des épisodes tr�
 - Conserver en parallèle le cumul réel de la période et sa durée. Les cumuls sur 3 h, 6 h ou 12 h ne sont pas interchangeables avec un cumul horaire.
 - La probabilité est une information distincte du cumul. Ne jamais multiplier le cumul par la probabilité et ne jamais assimiler une faible probabilité à une absence de pluie. Une probabilité indisponible doit être signalée comme telle.
 
-**Proposition de classement MeteoVerif pour la pluie :**
+**Classement MeteoVerif appliqué pour la pluie :**
 
-- Confort : niveau 1 sans pluie notable ; niveau 2 pour une pluie faible ; niveau 3 pour une pluie modérée ; niveau 4 pour une pluie forte. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts indiquent chacun au moins 0,1 mm et couvrent ensemble au moins deux heures ; un seul cumul sur trois heures ne prouve pas une pluie continue.
-- Risque : niveau 1 jusqu'à 2,5 mm/h ; niveau 2 de plus de 2,5 à moins de 7,6 mm/h ; niveau 3 de 7,6 à moins de 50 mm/h ; niveau 4 à partir de 50 mm/h. Appliquer ce classement à l'intensité réellement documentée pour l'intervalle et conserver le cumul de période comme signal distinct.
-- Un épisode intense isolé peut relever le risque même s'il est bref. Une pluie faible persistante dégrade le confort d'un niveau ; une pluie persistante relève aussi le risque au minimum au niveau 2. Intensité, cumul réel et durée restent trois informations distinctes. Les pistes de 0,5 mm/h et 2 mm ont été étudiées mais ne sont pas retenues comme seuils nouveaux. Cela signale une persistance météorologique, pas un risque d'inondation.
+- Confort : intensité inférieure à 0,3 mm/h = Très favorable ; de 0,3 à moins de 2,5 mm/h = Favorable ; de 2,5 à moins de 7,6 mm/h = Peu favorable ; 7,6 mm/h et plus = Déconseillé. Si le type de précipitation est inconnu mais que le cumul est positif, le confort est au minimum Peu favorable. La persistance ajoute un seul niveau de gêne à l'évaluation fondée sur l'intensité, sans transformer automatiquement une bruine en niveau 4. Elle n'est retenue que si au moins deux intervalles consécutifs distincts couvrent ensemble au moins deux heures et dépassent 1 mm de cumul total ; un seul cumul sur trois heures ne prouve pas une pluie continue.
+- Aucun niveau de risque n'est calculé à partir de l'intensité de pluie. Ces valeurs servent uniquement à décrire l'intensité et à évaluer le confort de sortie. Le risque affiché reste celui de la vigilance officielle.
+- Pour l'Avis de sortie, une intensité d'au moins 0,3 mm/h est significative ; à partir de 2,5 mm/h, le signal devient une forte pluie et ne conduit à « À éviter » que si au moins deux familles indépendantes la confirment. Un cumul supérieur à 1 mm sur une plage entraîne au minimum « Avec précautions ». Une pluie faible persistante dégrade le confort d'un niveau. Intensité, cumul réel et durée restent trois informations distinctes. La persistance n'est pas assimilée à un risque d'inondation et ne modifie jamais la vigilance officielle.
 - Ne jamais traduire directement ces seuils en « risque d'inondation ». Seule la vigilance officielle fournit le contexte territorial et hydrologique dont MeteoVerif ne dispose pas.
 **Phénomènes distincts identifiés par la description météo :**
 
 Les descriptions des fournisseurs peuvent signaler un phénomène dangereux même lorsque le cumul de pluie est faible ou absent. MeteoVerif conserve ces signaux séparément du calcul de pluie :
 
-| Phénomène signalé | Confort minimal | Risque minimal | Limite et prudence |
-|---|---:|---:|---|
-| Orage | 4 — Déconseillé | 3 — Élevé | Phénomène localisé ; intensité, trajectoire et activité électrique ne sont pas quantifiées. |
-| Grêle ou grésil | 4 — Déconseillé | 3 — Élevé | Taille des grêlons et intensité non connues. |
-| Pluie ou bruine verglaçante | 4 — Déconseillé | 4 — Très élevé | Température de la chaussée et formation réelle du verglas non disponibles. |
-| Neige | 3 — Peu favorable | 2 — Modéré | Quantité de neige, tenue au sol et état des routes non disponibles. |
-| Pluie et neige mêlées | 3 — Peu favorable | 2 — Modéré | Le cumul total n'est pas ventilé par type de précipitation ; il n'est pas assimilé à un cumul de pluie. |
+| Phénomène signalé | Confort minimal | Limite et prudence |
+|---|---:|---|
+| Orage | 4 — Déconseillé | Phénomène localisé ; intensité, trajectoire et activité électrique ne sont pas quantifiées. |
+| Grêle ou grésil | 4 — Déconseillé | Taille des grêlons et intensité non connues. |
+| Pluie ou bruine verglaçante | 4 — Déconseillé | Température de la chaussée et formation réelle du verglas non disponibles. |
+| Neige | 3 — Peu favorable | Quantité de neige, tenue au sol et état des routes non disponibles. |
+| Pluie et neige mêlées | 3 — Peu favorable | Le cumul total n'est pas ventilé par type de précipitation ; il n'est pas assimilé à un cumul de pluie. |
 
-Ces niveaux sont des **marqueurs qualitatifs prudents proposés par MeteoVerif**, pas des seuils officiels de vigilance ni une localisation certaine du phénomène. Ils sont déclenchés uniquement lorsque la description d'un fournisseur identifie explicitement le phénomène. Le niveau officiel Météo-France reste le plancher obligatoire.
+Ces niveaux sont des marqueurs de confort prudents, pas des seuils officiels de vigilance ni une localisation certaine du phénomène. Ils sont déclenchés uniquement lorsque la description d'un fournisseur identifie explicitement le phénomène. Le niveau de risque affiché reste exclusivement la vigilance officielle Météo-France.
 
-Lorsqu'une description identifie de la neige ou un mélange pluie-neige, le cumul total n'est pas évalué avec les seuils de pluie. Faute de quantité de neige et de données sur le sol, le niveau reste incomplet. Si le cumul est positif mais que son type n'est pas identifiable, il reste évalué à titre de pluie avec un indicateur d'évaluation incomplète ; par prudence, le confort ne peut pas être meilleur que le niveau 3 et le risque ne peut pas être inférieur au niveau 2. Il ne doit pas être présenté comme une certitude sur la nature des précipitations.
+Lorsqu'une description identifie de la neige ou un mélange pluie-neige, le cumul total n'est pas évalué avec les seuils de pluie. Faute de quantité de neige et de données sur le sol, l'évaluation du confort reste incomplète. Si le cumul est positif mais que son type n'est pas identifiable, il reste évalué à titre de pluie avec un indicateur d'évaluation incomplète ; par prudence, le confort ne peut pas être meilleur que le niveau 3. Il ne doit pas être présenté comme une certitude sur la nature des précipitations.
 
 Sources phénomènes :
 - Vigilance Météo-France, « Dangers météorologiques Orages » : https://vigilance.meteofrance.fr/fr/dangers-meteorologiques-orages
@@ -223,22 +207,22 @@ Sources pluie :
 
 Pour chaque heure locale, appliquer les règles dans cet ordre :
 
-1. Calculer séparément les niveaux de confort et de risque pour chaque phénomène et chaque source, uniquement lorsque les variables d'entrée sont valides et compatibles avec les seuils documentés.
-2. Pour une même source et une même heure, retenir le **niveau de confort le moins favorable** parmi les phénomènes évaluables (numéro le plus élevé) et le **niveau de risque le plus élevé**.
-3. Entre les sources, retenir le signal crédible le plus défavorable pour le confort et le risque. Ne pas faire de moyenne, de vote majoritaire ni de compensation entre modèles.
-4. Appliquer ensuite le plancher de vigilance Météo-France à chaque heure et à sa date locale.
-5. Si une variable manque ou si sa définition n'est pas compatible avec le seuil, ne pas lui attribuer le niveau 1. Marquer l'évaluation de ce phénomène/source comme incomplète ; les autres signaux valides restent utilisables. Si un phénomène entier ne peut être évalué par aucune source, signaler une couverture incomplète. Si la vigilance officielle est indisponible, aucun niveau de risque numérique ne peut être affiché. Si la vigilance est verte et qu'aucun modèle ne fournit de signal de risque exploitable, ne pas afficher artificiellement le risque 1 ; le risque reste non évaluable.
+1. Calculer le confort séparément pour chaque phénomène et chaque source, uniquement lorsque les variables d'entrée sont valides et compatibles avec les seuils documentés.
+2. Pour une même source et une même heure, retenir le **niveau de confort le moins favorable** parmi les phénomènes évaluables (numéro le plus élevé).
+3. Entre les sources, retenir le signal crédible le plus défavorable pour le confort. Ne pas faire de moyenne qui effacerait un signal défavorable.
+4. Le risque affiché reprend directement la vigilance officielle Météo-France correspondant au département et à la date locale ; aucun calcul de risque à partir des modèles n'est effectué.
+5. Si une variable manque ou si sa définition n'est pas compatible avec le seuil, marquer l'évaluation du confort comme incomplète ; les autres signaux valides restent utilisables. Si la vigilance officielle est indisponible, le risque reste non évaluable.
 
-La règle numérique est donc : **confort final = niveau le moins favorable ; risque final = niveau le plus élevé, puis plancher officiel**. Les niveaux de confort et de risque restent indépendants.
+La règle est donc : **confort final = niveau le moins favorable ; risque final = vigilance officielle Météo-France**. Les deux évaluations restent indépendantes.
 
 ## Créneaux
 
 - Horizon : prochaines 24 heures, en heure locale ; calcul interne sur les instants UTC.
 - Durée minimale : deux heures continues.
 - Confort du créneau : retenir la condition la moins favorable rencontrée pendant la fenêtre.
-- Risque du créneau : retenir le niveau le plus élevé rencontré pendant la fenêtre, puis appliquer le plancher officiel correspondant à chaque date couverte.
-- Un risque élevé ou très élevé ne peut pas être compensé par un confort favorable.
-- Un phénomène bref dangereux (rafale, pluie très intense, orage identifié) ne doit pas être éliminé au motif qu'il ne dure pas deux heures ; il peut relever le risque du créneau concerné, même si le créneau de confort exige deux heures.
+- Risque du créneau : reprendre la vigilance officielle de chaque heure couverte ; aucune agrégation ni aucun ajustement par les modèles n'est effectué.
+- Un bon confort ne peut jamais modifier la vigilance officielle.
+- Un phénomène bref dangereux (rafale, pluie intense, orage identifié) reste pris en compte dans l'avis de sortie, même s'il ne dure pas deux heures.
 
 ## Données actuellement disponibles dans l'application
 
@@ -252,60 +236,57 @@ Ces données doivent être vérifiées à chaque échéance et par variable. L'a
 
 ## Explications automatiques et Avis de sortie
 
-Les explications affichées sous les cartes Confort et Risque sont générées à partir des facteurs qui atteignent effectivement le niveau retenu sur la période. Les catégories examinées séparément sont le vent, la température ressentie, les précipitations et les phénomènes explicitement signalés. Une explication ne doit pas attribuer un niveau à un facteur qui n'a pas contribué au calcul. Lorsque des données sont incomplètes, le texte doit le signaler.
+Les explications de confort sont générées à partir des facteurs qui atteignent effectivement le niveau retenu sur la période : vent, température ressentie, précipitations et phénomènes explicitement signalés. Une explication ne doit pas attribuer un niveau à un facteur qui n'a pas contribué au classement. Lorsque des données sont incomplètes, le texte doit le signaler. L'explication du risque décrit uniquement la vigilance officielle Météo-France.
 
-Pour le risque, l'explication distingue explicitement trois cas :
-- la vigilance officielle fixe un plancher supérieur au risque calculé à partir des modèles ;
-- les modèles conduisent à un risque supérieur à la vigilance officielle, y compris lorsque celle-ci est verte ;
-- la vigilance et les modèles conduisent au même niveau.
+Le niveau de risque affiché est directement celui de la vigilance officielle Météo-France pour le département et la date concernés. Aucun niveau de risque météorologique indépendant n'est calculé à partir des modèles. Si la vigilance officielle est indisponible ou impossible à associer à une date, le risque reste non évaluable ; il n'est jamais supposé vert.
 
-L'Avis de sortie regroupe les heures consécutives Favorables et Possibles en plages cohérentes, même si leur niveau horaire diffère ; chaque plage reçoit le niveau de son heure la moins favorable. Les périodes défavorables sont séparées et une heure isolée défavorable ou déconseillée reste affichée comme « Heure à éviter ». Les plages ordinaires exigent au moins deux heures continues et peuvent traverser minuit. L'avis réutilise les évaluations Confort/Risque et examine la pluie horaire, le vent maximal et les températures ressenties. Le repère de 30 km/h est un critère de confort de sortie, pas un seuil officiel de danger. Au moins trois familles indépendantes doivent fournir les données horaires nécessaires. Au moins 75 % des familles de modèles disponibles doivent écarter la pluie pour un avis favorable ou possible ; les produits d'une même famille ne constituent pas plusieurs votes. Une famille vote « pluie » si l'un de ses modèles disponibles prévoit de la pluie. Un signal dangereux valide d'un seul modèle reste conservé séparément et ne peut pas être effacé par ce vote familial.
+L'Avis de sortie distingue « Bonne sortie », « Avec précautions », « À éviter » et « Avis non évaluable ». Les plages consécutives sont regroupées par niveau d'avis ; une heure isolée déconseillée est conservée séparément sous « Heures à éviter ». Les plages proposées exigent au moins deux heures continues et sont entièrement comprises entre le lever et le coucher du soleil : la nuit est exclue. L'avis examine les prévisions de pluie, le vent maximal, le confort thermique et les phénomènes dangereux, sans calculer de score de risque indépendant. Le risque affiché reste strictement celui de la vigilance officielle. Le repère de 28 km/h est un critère de confort de sortie (bascule au-dessus de 28 km/h, soit dès 29 km/h pour une valeur entière), pas un seuil officiel de danger. Deux familles indépendantes au minimum doivent fournir les données nécessaires. Un signal isolé de pluie peut conduire à « Avec précautions », mais ne suffit pas à lui seul à déclencher « À éviter » ; une forte pluie doit être confirmée par au moins deux familles.
 
 Les températures trop chaudes ou trop froides sont traitées à partir des niveaux thermiques déjà calculés par le moteur (Humidex et Windchill lorsque leurs données et définitions sont compatibles). Un niveau thermique défavorable dégrade l'avis ; un niveau extrême peut rendre la sortie déconseillée. Aucun seuil thermique supplémentaire ne doit être ajouté sans justification et tests.
 
-Les quatre niveaux sont : Favorable, Possible avec précautions, Peu favorable et Déconseillée. « Favorable » exige que tous les modèles horaires disponibles écartent la pluie et que le risque reste très faible ; « Possible avec précautions » accepte une minorité de signaux de pluie ou un risque modéré, si au moins 75 % des modèles restent sans pluie. Un risque élevé ou très élevé ne peut jamais être compensé par un bon confort. Si la vigilance officielle applicable à une heure est absente, l'avis n'est pas calculé comme rassurant.
+Les trois niveaux d'avis sont : « Bonne sortie », « Avec précautions » et « À éviter », auxquels s'ajoute « Avis non évaluable ». Une vigilance jaune conduit au minimum à « Avec précautions » ; une vigilance orange ou rouge conduit à « À éviter ». Si la vigilance officielle applicable à une heure est absente, aucun avis rassurant n'est calculé.
 
-Les plages sont regroupées par catégorie (Favorables/Possibles d'une part, Peu favorables/Déconseillées d'autre part), sans coupure artificielle à minuit. Chaque plage reçoit le pire avis horaire de son groupe. Les heures isolées dangereuses sont conservées séparément. Chaque heure utilise le bulletin Météo-France correspondant à sa propre date.
+Les plages sont regroupées selon les trois avis « Bonne sortie », « Avec précautions » et « À éviter ». Chaque plage reçoit l'avis horaire le moins favorable de son groupe. Les heures isolées à éviter sont conservées séparément. Les heures de nuit sont exclues des propositions ; chaque heure évaluée utilise le bulletin Météo-France correspondant à sa propre date.
 
 
 
 ## Mise en cohérence intégrée des six évolutions
 
-Les règles ci-dessous sont traitées comme un ensemble : une modification de confort ne peut pas diminuer le risque, un vote familial ne peut pas effacer un signal dangereux valide, et les créneaux réutilisent les mêmes évaluations horaires.
+Les règles ci-dessous sont traitées comme un ensemble : le confort et la vigilance officielle restent indépendants, un vote familial ne peut pas effacer un signal dangereux valide, et les créneaux réutilisent les mêmes évaluations horaires.
 
 ### Pluie persistante
 - Le cumul reste associé à son intervalle réel ; aucun cumul de trois heures n'est redistribué artificiellement.
-- La persistance exige deux intervalles consécutifs distincts, chacun avec au moins 0,1 mm, couvrant ensemble au moins deux heures.
-- L'intensité détermine le niveau de base ; la persistance ajoute un niveau de gêne au confort et fixe un plancher de risque modéré.
+- La persistance exige au moins deux intervalles consécutifs distincts, couvrant ensemble au moins deux heures et dépassant 1 mm de cumul total.
+- L'intensité détermine le niveau de gêne du confort ; la persistance ajoute au plus un niveau de gêne au confort. Elle ne modifie jamais la vigilance officielle.
 - Les pistes de 0,5 mm/h et 2 mm ne sont pas des seuils activés. Aucun risque d'inondation n'est déduit du seul cumul.
 
 ### Vent et rafales
 - Le vent moyen classé avec les seuils Beaufort est limité à la moyenne sur 10 minutes compatible ; actuellement, MET Norway est la seule source intégrée qui répond à cette définition.
 - Les vitesses instantanées Open-Meteo restent visibles comme signaux indépendants, mais ne reçoivent pas artificiellement un niveau Beaufort.
 - Les rafales restent séparées du vent moyen. Une rafale d'environ 100 km/h ou plus conserve le signal fort déjà retenu ; aucune classe intermédiaire nouvelle n'est inventée.
-- Le seuil de 30 km/h de l'Avis de sortie reste un repère de confort opérationnel, pas un seuil de danger officiel. Le maximum brut n'est pas moyenné pour masquer un modèle défavorable.
+- Le seuil de 28 km/h de l'Avis de sortie (bascule dès 29 km/h) reste un repère de confort opérationnel, pas un seuil de danger officiel. Le maximum brut n'est pas moyenné pour masquer un modèle défavorable.
 
 ### Confort thermique
-- L'Humidex est calculé strictement au-dessus de 15 °C si température et humidité sont valides ; cette borne suit l'indication de Météo-France. Les niveaux de risque Humidex suivent les plages documentées par Environnement et Changement climatique Canada : moins de 30, 30–39, 40–45 et 46 et plus.
-- Pour le confort MeteoVerif, un Humidex inférieur à 20 permet le niveau Très favorable ; 20–29 correspond à Favorable, 30–39 à Peu favorable et 40 et plus à Déconseillé. La catégorie Très favorable sous 20 est une graduation interne de confort, et non une catégorie officielle canadienne.
-- Météo-France indique que son Windchill est affiché sous 10 °C. La formule canadienne utilisée par MeteoVerif pour calculer le Windchill et ses catégories de risque est toutefois documentée pour une température de l'air inférieure ou égale à 0 °C ; l'application ne l'extrapole donc pas au-dessus de 0 °C. Sous ou à 0 °C, le calcul exige un vent moyen compatible.
+- L'Humidex est calculé strictement au-dessus de 15 °C si température et humidité sont valides. Il sert au classement du confort, pas à un score de risque : le risque affiché provient exclusivement de la vigilance officielle.
+- Pour le confort MeteoVerif : Humidex inférieur à 20 = Très favorable ; de 20 à moins de 35 = Favorable ; de 35 à moins de 40 = Peu favorable ; 40 et plus = Déconseillé. Ces seuils décrivent le confort et ne modifient jamais la vigilance officielle.
+- Météo-France indique que son Windchill est affiché sous 10 °C. La formule canadienne utilisée par MeteoVerif pour calculer le Windchill est toutefois documentée pour une température de l'air inférieure ou égale à 0 °C ; l'application ne l'extrapole donc pas au-dessus de 0 °C. Sous ou à 0 °C, le calcul exige un vent moyen compatible.
 - Entre 0 et 15 °C, la contribution thermique reste Favorable en l'absence d'un indice calculable. La température ressentie fournie par chaque modèle est affichée comme information complémentaire, mais n'est pas reclassée automatiquement : les fournisseurs n'exposent pas tous une définition identique de cet indice et il peut déjà intégrer le vent ou l'humidité.
 - La température réelle, l'Humidex/Windchill calculé et la température ressentie fournie par le modèle restent distingués dans les explications. Les indices ne sont pas additionnés, afin d'éviter le double comptage du vent et de l'humidité.
 - La durée d'exposition est prise en compte dans les plages par conservation de l'heure la moins favorable ; aucun seuil médical individuel n'est prétendu.
 
 ### Majorité par familles
-- Familles : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON), UKMO et NOAA (GFS/Infoclimat).
+- Familles reconnues par le moteur : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON), UKMO et NOAA (GFS/Infoclimat). Pour le vote horaire actuellement utilisé par l'Avis de sortie, quatre familles sont effectivement disponibles : Météo-France, ECMWF, DWD et UKMO. Le GFS d'Infoclimat est exclu de ce vote horaire car ses cumuls portent sur trois heures ; il reste évalué sur son intervalle réel par le moteur pluie.
 - Un seul vote par famille et par heure. Si plusieurs produits d'une famille sont disponibles, la famille vote « pluie » dès qu'un de ses produits prévoit de la pluie ; elle ne vote « sec » que si tous ses produits disponibles sont secs.
-- La règle de 75 % est appliquée aux familles disponibles, avec au moins trois familles ayant une donnée de pluie compatible.
+- Au moins deux familles indépendantes disposant des données nécessaires sont requises. Une famille ne compte qu'une fois, même si plusieurs produits en proviennent.
 - Le GFS Infoclimat sur trois heures n'est pas injecté dans un vote horaire lorsque son intervalle n'est pas compatible avec l'heure considérée. Son cumul réel reste évalué dans le moteur pluie sur son intervalle propre.
-- Les niveaux Confort/Risque continuent de retenir le signal valide le plus défavorable ; le vote familial sert uniquement à qualifier l'Avis de sortie.
+- Le confort retient le signal valide le plus défavorable ; le vote familial sert uniquement à qualifier l'Avis de sortie. Le risque n'est pas calculé à partir des modèles : il reprend exclusivement la vigilance officielle Météo-France.
 
 ### Explications et créneaux
 - Les explications citent les mesures et indices réellement disponibles (valeurs, unités, source et limites de définition) et ne doivent pas attribuer un niveau à un facteur non déclencheur.
-- Les heures Favorables et Possibles voisines sont regroupées et la plage reçoit le pire niveau horaire.
-- Les périodes défavorables sont affichées séparément ; une heure isolée défavorable ou déconseillée reste visible comme alerte « Heure à éviter ».
+- Les heures « Bonne sortie » et « Avec précautions » voisines sont regroupées et la plage reçoit le pire niveau horaire.
+- Les plages « À éviter » sont affichées sous « Plages déconseillées » ; une heure isolée reste visible sous « Heures à éviter ».
 - Les heures non évaluables interrompent une plage ; elles ne sont jamais transformées en heure favorable.
-- Le passage à minuit ne coupe pas artificiellement une plage et chaque date conserve sa propre vigilance officielle.
+- Les heures nocturnes sont exclues ; une plage ne traverse donc pas la nuit. Chaque heure évaluée conserve la vigilance officielle de sa propre date.
 
 Sources complémentaires pour ces décisions :
 - Météo-France, température ressentie et seuils d'affichage de l'Humidex/Windchill : https://meteofrance.com/meteo-a-z/quest-ce-que-la-temperature-ressentie
@@ -318,18 +299,18 @@ Sources complémentaires pour ces décisions :
 Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusionnée. L'intégration à l'application, le mapping des sources, les bulletins officiels d'aujourd'hui et de demain et les cartes de créneaux sont intégrés par la PR #122, également fusionnée. Les tests, la CI, l'audit des dépendances et le scan de secrets de la PR #122 ont réussi. Avant la Release, il reste à vérifier le comportement sur des situations météo représentatives et l'affichage final sur le téléphone HONOR.
 
 - Les seuils de confort du vent et de pluie sont des repères de gêne générale ; leur effet exact sur le confort global doit être vérifié sur des cas représentatifs.
-- Les seuils de risque du vent moyen s'appuient sur Beaufort ; le niveau 4 des rafales s'appuie sur le repère Météo-France d'environ 100 km/h dans l'intérieur des terres. Les seuils intermédiaires de rafales ne sont pas universalisés.
+- Les repères Beaufort du vent moyen et les rafales servent à décrire le confort et les signaux utiles à l'Avis de sortie. Ils ne produisent aucun score de risque ; le niveau de risque reste celui de la vigilance officielle.
 - Les catégories Humidex et Windchill sont des références canadiennes de confort/exposition, pas des seuils français. Leur domaine d'application et la qualité des données d'entrée doivent être respectés.
 - Les seuils de pluie sont des catégories d'intensité, pas une prévision hydrologique ; le niveau 4 ne signifie pas automatiquement une inondation.
 - Conserver les vérifications des limites de chaque fournisseur, de la cohérence des unités, de la durée de validité et des intervalles réels dans les tests et lors de toute évolution des API.
-- En cas de doute, retenir le niveau de confort inférieur et le niveau de risque supérieur. Le plancher Météo-France prime toujours.
+- En cas de doute, retenir le niveau de confort inférieur. Le risque reprend toujours et uniquement la vigilance officielle Météo-France ; il n'est ni calculé ni ajusté par les modèles.
 
 ## Tests obligatoires avant activation complète
 
 - Tests unitaires de chaque seuil, borne et transition de niveau, y compris les valeurs exactement égales aux limites.
 - Tests avec un modèle très défavorable et tous les autres favorables : le signal dangereux ne doit pas disparaître.
 - Tests avec données manquantes : aucune valeur manquante ne devient « zéro » ou « aucun danger ».
-- Tests des quatre niveaux officiels, y compris égalité exacte et relèvement d'un niveau calculé inférieur.
+- Tests des quatre niveaux officiels et de leur correspondance exacte avec les niveaux de risque affichés.
 - Tests de changement de date locale et de créneau traversant minuit, avec vigilances différentes aujourd'hui et demain.
 - Tests de vigilance absente, périmée, mal formée ou impossible à associer au département : aucun niveau numérique ne doit être affiché.
 - Tests de vent moyen et de rafales séparés, y compris une rafale brève et une divergence de sémantique entre fournisseurs.
@@ -337,4 +318,4 @@ Le moteur de calcul et ses tests unitaires sont intégrés par la PR #121, fusio
 - Tests de pluie sur une heure, trois heures, six heures et douze heures ; aucune ventilation artificielle d'un cumul de période.
 - Tests de probabilité indépendante du cumul, et de pluie intense brève.
 - Vérifier que le confort et le risque restent indépendants.
-- Conserver les évaluations Confort et Risque indépendantes ; l'Avis de sortie ne doit jamais les moyenner ni abaisser le plancher officiel.
+- Conserver le confort indépendant de la vigilance officielle ; l'Avis de sortie ne doit jamais modifier le niveau de risque officiel.

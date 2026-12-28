@@ -148,7 +148,8 @@ internal object MeteoFranceVigilanceClient {
             val start = dayText.indexOf(startMarker, ignoreCase = true)
             if (start < 0) return null
             val end = dayText.indexOf(endMarker, start + startMarker.length, ignoreCase = true)
-            return dayText.substring(start, if (end >= 0) end else dayText.length)
+            if (end < 0) return null
+            return dayText.substring(start, end)
         }
 
         val red = section(
@@ -160,20 +161,40 @@ internal object MeteoFranceVigilanceClient {
             "Définition de la vigilance jaune"
         ) ?: return null
 
-        val yellowCountStart = Regex(
-            "\\b[0-9]+\\s+départements?\\s+en\\s+jaune\\b",
-            RegexOption.IGNORE_CASE
-        ).find(dayText)?.range?.first
         val yellowListStart = dayText.indexOf(
             "nom des départements en vigilance jaune",
             ignoreCase = true
         ).takeIf { it >= 0 }
-        val yellowStart = listOfNotNull(yellowCountStart, yellowListStart).minOrNull() ?: return null
-        val yellow = dayText.substring(yellowStart)
+        val countSection = if (yellowListStart == null) dayText else dayText.substring(0, yellowListStart)
+        val yellowCount = Regex(
+            "\\b([0-9]+)\\s+départements?\\s+en\\s+jaune\\b",
+            RegexOption.IGNORE_CASE
+        ).find(countSection)?.groupValues?.getOrNull(1)?.toIntOrNull()
+
+        // Only inspect the actual yellow-department list. Never search unrelated
+        // text later in the bulletin for a department code. A missing list is acceptable
+        // only when the official count explicitly says that no department is yellow.
+        if (yellowListStart == null && yellowCount != 0) return null
+        val yellow = yellowListStart?.let { listStart ->
+            val yellowEnd = listOf(
+                dayText.indexOf("Définition de la vigilance verte", listStart, ignoreCase = true),
+                dayText.indexOf("Nom des départements en vigilance verte", listStart, ignoreCase = true),
+                dayText.indexOf("Votre vigilance en outre-mer", listStart, ignoreCase = true)
+            ).filter { it >= 0 }.minOrNull() ?: dayText.length
+            dayText.substring(listStart, yellowEnd)
+        }.orEmpty()
+        // A confirmed red or orange department alert takes precedence even if
+        // the separate yellow list is malformed or incomplete.
+        if (codePattern.containsMatchIn(red)) return DepartmentVigilance.RED
+        if (codePattern.containsMatchIn(orange)) return DepartmentVigilance.ORANGE
+
+        if (yellowListStart != null) {
+            val listedYellowCount = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
+                .findAll(yellow).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().count()
+            if (yellowCount != null && listedYellowCount != yellowCount) return null
+        }
 
         return when {
-            codePattern.containsMatchIn(red) -> DepartmentVigilance.RED
-            codePattern.containsMatchIn(orange) -> DepartmentVigilance.ORANGE
             codePattern.containsMatchIn(yellow) -> DepartmentVigilance.YELLOW
             // The accessible page has a separate overseas section; do not infer green
             // for an overseas department that is absent from the mainland lists.
