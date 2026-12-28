@@ -31,6 +31,17 @@ class DaylightCalculatorTest {
     }
 
     @Test
+    fun usesTheLocalCalendarDateForEasternTimezones() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val period = DaylightCalculator.period(
+            LocalDate.of(2026, 6, 21), 35.6762, 139.6503, tokyo
+        )
+        assertNotNull(period)
+        assertTrue(period!!.sunrise.atZone(tokyo).hour in 4..6)
+        assertTrue(period.sunset.atZone(tokyo).hour in 18..20)
+    }
+
+    @Test
     fun identifiesDayAndNightUsingTheSelectedTimezone() {
         val date = LocalDate.of(2026, 6, 21)
         val noon = date.atTime(12, 0).atZone(paris).toInstant()
