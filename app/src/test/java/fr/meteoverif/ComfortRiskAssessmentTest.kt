@@ -396,7 +396,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun twoHoursAtZeroPointOneMmPerHourStillLowerComfortByOneLevel() {
+    fun twoHoursOfTraceDrizzleDoNotQualifyAsPersistentRain() {
         val first = input(
             validAt = t0,
             precipitationMm = 0.1,
