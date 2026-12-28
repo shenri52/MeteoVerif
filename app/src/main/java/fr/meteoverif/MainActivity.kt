@@ -803,8 +803,8 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The outing periods are derived from the same hourly Comfort/Risk assessments.
-     * They may cross midnight; official vigilance is looked up separately for each date.
+     * The outing periods are derived from the same hourly comfort assessments.
+     * They stay within daylight; official vigilance is looked up for each date.
      */
     private fun renderOutingAdviceSection(container: LinearLayout) {
         container.removeAllViews()
