@@ -99,8 +99,9 @@ class MainActivity : Activity() {
                     var verifiedUri: android.net.Uri? = null
                     var failureMessage: String? = null
                     try {
-                        manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                        val uri = manager.getUriForDownloadedFile(id)
+                        val downloadManager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                        manager = downloadManager
+                        val uri = downloadManager.getUriForDownloadedFile(id)
                         if (uri == null) {
                             failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
                         } else {
