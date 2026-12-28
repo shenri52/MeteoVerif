@@ -15,7 +15,7 @@ Les niveaux MeteoVerif sont des indicateurs météorologiques généraux. Ils ne
 - **Confort :** quatre niveaux, de Très favorable à Déconseillé. Il décrit l'agrément des conditions.
 - **Risque :** niveau officiel de vigilance départementale Météo-France (vert, jaune, orange ou rouge). Aucun score de risque calculé à partir des modèles n'est produit.
 
-Un bon confort ne peut jamais diminuer le risque. Le niveau de risque d'un créneau est déterminé séparément, à partir du phénomène le plus défavorable et de l'heure la plus défavorable du créneau.
+Un bon confort ne peut jamais modifier le risque. Le niveau de risque d'un créneau reprend la vigilance officielle de chaque heure couverte ; si une heure n'a pas de vigilance vérifiable, le risque du créneau reste non évaluable.
 
 ## Vigilance officielle Météo-France — règle impérative
 
@@ -279,7 +279,7 @@ Les règles ci-dessous sont traitées comme un ensemble : le confort et la vigil
 - Un seul vote par famille et par heure. Si plusieurs produits d'une famille sont disponibles, la famille vote « pluie » dès qu'un de ses produits prévoit de la pluie ; elle ne vote « sec » que si tous ses produits disponibles sont secs.
 - Au moins deux familles indépendantes disposant des données nécessaires sont requises. Une famille ne compte qu'une fois, même si plusieurs produits en proviennent.
 - Le GFS Infoclimat sur trois heures n'est pas injecté dans un vote horaire lorsque son intervalle n'est pas compatible avec l'heure considérée. Son cumul réel reste évalué dans le moteur pluie sur son intervalle propre.
-- Les niveaux Confort/Risque continuent de retenir séparément le signal valide le plus défavorable ; le vote familial sert uniquement à qualifier l'Avis de sortie. En cas d'incertitude, le confort ne peut pas être amélioré artificiellement et le risque ne peut pas être abaissé.
+- Le confort retient le signal valide le plus défavorable ; le vote familial sert uniquement à qualifier l'Avis de sortie. Le risque n'est pas calculé à partir des modèles : il reprend exclusivement la vigilance officielle Météo-France.
 
 ### Explications et créneaux
 - Les explications citent les mesures et indices réellement disponibles (valeurs, unités, source et limites de définition) et ne doivent pas attribuer un niveau à un facteur non déclencheur.
