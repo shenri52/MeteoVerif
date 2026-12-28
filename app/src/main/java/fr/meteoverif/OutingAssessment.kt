@@ -277,7 +277,7 @@ internal object OutingAssessment {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
             lines += "Les données météo essentielles ou la vigilance officielle sont insuffisantes."
         }
-        return lines.distinct().joinToString("\\n")
+        return lines.distinct().joinToString("\n")
     }
 
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
