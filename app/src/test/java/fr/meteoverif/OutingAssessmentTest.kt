@@ -23,10 +23,12 @@ class OutingAssessmentTest {
         thermalComfort: ComfortLevel? = ComfortLevel.FAVORABLE,
         thermalRisk: RiskLevel? = RiskLevel.VERY_LOW,
         phenomenonRisk: RiskLevel? = null,
-        signals: List<OutingModelSignal> = emptyList()
+        signals: List<OutingModelSignal> = emptyList(),
+        isDaylight: Boolean = true
     ) = OutingHourInput(
         at, comfort, risk, official, rainCount, dryCount, windCount, maxWind,
-        temperatureCount, thermalCount, thermalComfort, thermalRisk, phenomenonRisk, signals
+        temperatureCount, thermalCount, thermalComfort, thermalRisk, phenomenonRisk, signals,
+        isDaylight = isDaylight
     )
 
     @Test fun mapsProvidersToIndependentMeteorologicalFamilies() {
@@ -131,6 +133,15 @@ class OutingAssessmentTest {
         assertTrue(windows[1].isIsolatedHazard)
         assertFalse(windows[2].isIsolatedHazard)
         assertEquals(OutingAdvice.UNFAVORABLE, windows[1].advice)
+    }
+
+    @Test fun nightHoursAreExcludedAndCannotBridgeTwoDaytimePeriods() {
+        val firstDayHour = hour(at = start)
+        val nightHour = hour(at = start.plusSeconds(3600L), isDaylight = false)
+        val nextDayHour = hour(at = start.plusSeconds(2 * 3600L))
+        assertTrue(
+            OutingAssessment.windows(listOf(firstDayHour, nightHour, nextDayHour)).isEmpty()
+        )
     }
 
     @Test fun isolatedFavourableHourIsNotPresentedAsAValidOutingWindow() {
