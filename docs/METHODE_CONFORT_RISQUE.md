@@ -17,7 +17,7 @@ Les niveaux MeteoVerif sont des indicateurs météorologiques généraux. Ils ne
 
 Un bon confort ne peut jamais diminuer le risque. Le niveau de risque d'un créneau est déterminé séparément, à partir du phénomène le plus défavorable et de l'heure la plus défavorable du créneau.
 
-## Plancher officiel Météo-France — règle impérative
+## Vigilance officielle Météo-France — règle impérative
 
 Correspondance directe de la vigilance départementale : vert → risque très faible ; jaune → risque modéré ; orange → risque élevé ; rouge → risque très élevé.
 
@@ -25,7 +25,7 @@ Pour chaque heure, le risque MeteoVerif reprend exactement le niveau officiel ap
 
 Le calcul doit sélectionner le bulletin du bon jour et vérifier la date inscrite dans l'en-tête de chaque bulletin. Un en-tête absent, périmé ou dont la date ne correspond pas au jour attendu rend ce niveau indisponible. Un créneau qui traverse minuit doit utiliser la vigilance d'aujourd'hui pour les heures d'aujourd'hui et celle de demain pour les heures de demain, y compris au changement d'année. Ne jamais prolonger automatiquement le bulletin du jour au lendemain.
 
-Si le niveau officiel applicable n'est pas disponible ou ne peut pas être interprété sans ambiguïté, ne pas supposer le vert et ne pas afficher de niveau de risque numérique : afficher « Risque non évaluable — vigilance officielle indisponible ». Les données de prévision peuvent rester consultables, mais aucune carte ne doit laisser croire que le plancher a été vérifié.
+Si le niveau officiel applicable n'est pas disponible ou ne peut pas être interprété sans ambiguïté, ne pas supposer le vert et ne pas afficher de niveau de risque numérique : afficher « Risque non évaluable — vigilance officielle indisponible ». Les données de prévision peuvent rester consultables, mais aucune carte ne doit laisser croire que la vigilance a été vérifiée.
 
 Même avec une vigilance verte, le risque affiché reste vert dès lors que le bulletin officiel est correctement vérifié : la complétude des prévisions n'altère pas la vigilance officielle. Les données météo manquantes sont signalées séparément dans l'évaluation du confort et de l'Avis de sortie.
 
