@@ -186,14 +186,14 @@ class ComfortRiskAssessmentTest {
             input(temperatureC = 18.0, humidityPercent = humidityForLowHumidex)
         )
         assertEquals(ComfortLevel.VERY_FAVORABLE, veryFavourable.temperature.comfort)
-        assertEquals(RiskLevel.VERY_LOW, veryFavourable.temperature.risk)
+        assertNull(veryFavourable.temperature.risk)
 
         val humidityForModerateHumidex = humidityForHumidex(20.0, 25.0)
         val favourable = ComfortRiskAssessment.assessModel(
             input(temperatureC = 20.0, humidityPercent = humidityForModerateHumidex)
         )
         assertEquals(ComfortLevel.FAVORABLE, favourable.temperature.comfort)
-        assertEquals(RiskLevel.VERY_LOW, favourable.temperature.risk)
+        assertNull(favourable.temperature.risk)
     }
 
     @Test
@@ -457,22 +457,22 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun appliesExactWindMeanComfortAndRiskBoundaries() {
+    fun appliesExactWindMeanComfortBoundariesWithoutModelRiskScores() {
         val cases = listOf(
-            Triple(19.0, ComfortLevel.VERY_FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(20.0, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(28.0, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(29.0, ComfortLevel.UNFAVORABLE, RiskLevel.VERY_LOW),
-            Triple(38.0, ComfortLevel.UNFAVORABLE, RiskLevel.VERY_LOW),
-            Triple(39.0, ComfortLevel.DISCOURAGED, RiskLevel.VERY_LOW),
-            Triple(49.9, ComfortLevel.DISCOURAGED, RiskLevel.VERY_LOW),
-            Triple(50.0, ComfortLevel.DISCOURAGED, RiskLevel.MODERATE),
-            Triple(61.0, ComfortLevel.DISCOURAGED, RiskLevel.MODERATE),
-            Triple(62.0, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
-            Triple(88.0, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
-            Triple(89.0, ComfortLevel.DISCOURAGED, RiskLevel.VERY_HIGH)
+            19.0 to ComfortLevel.VERY_FAVORABLE,
+            20.0 to ComfortLevel.FAVORABLE,
+            28.0 to ComfortLevel.FAVORABLE,
+            29.0 to ComfortLevel.UNFAVORABLE,
+            38.0 to ComfortLevel.UNFAVORABLE,
+            39.0 to ComfortLevel.DISCOURAGED,
+            49.9 to ComfortLevel.DISCOURAGED,
+            50.0 to ComfortLevel.DISCOURAGED,
+            61.0 to ComfortLevel.DISCOURAGED,
+            62.0 to ComfortLevel.DISCOURAGED,
+            88.0 to ComfortLevel.DISCOURAGED,
+            89.0 to ComfortLevel.DISCOURAGED
         )
-        cases.forEach { (wind, expectedComfort, expectedRisk) ->
+        cases.forEach { (wind, expectedComfort) ->
             val assessment = ComfortRiskAssessment.assessModel(input(windKmh = wind))
             assertEquals("wind=$wind comfort", expectedComfort, assessment.wind.comfort)
             assertNull(assessment.wind.risk)
@@ -480,15 +480,9 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun appliesExactRainRiskBoundaries() {
-        val cases = listOf(
-            2.5 to RiskLevel.VERY_LOW,
-            2.51 to RiskLevel.MODERATE,
-            7.6 to RiskLevel.HIGH,
-            49.99 to RiskLevel.HIGH,
-            50.0 to RiskLevel.VERY_HIGH
-        )
-        cases.forEach { (rate, expected) ->
+    fun rainIntensityDoesNotCreateIndependentRiskScores() {
+        val cases = listOf(2.5, 2.51, 7.6, 49.99, 50.0)
+        cases.forEach { rate ->
             val assessment = ComfortRiskAssessment.assessModel(
                 input(precipitationMm = rate, precipitationIntervalSeconds = 3600L)
             )
@@ -497,16 +491,16 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun appliesExactColdWindChillComfortAndRiskBoundaries() {
+    fun appliesExactColdWindChillComfortBoundariesWithoutModelRiskScores() {
         val cases = listOf(
-            Triple(-9.0, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(-10.0, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
-            Triple(-27.0, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
-            Triple(-28.0, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
-            Triple(-39.0, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
-            Triple(-40.0, ComfortLevel.DISCOURAGED, RiskLevel.VERY_HIGH)
+            -9.0 to ComfortLevel.FAVORABLE,
+            -10.0 to ComfortLevel.UNFAVORABLE,
+            -27.0 to ComfortLevel.UNFAVORABLE,
+            -28.0 to ComfortLevel.DISCOURAGED,
+            -39.0 to ComfortLevel.DISCOURAGED,
+            -40.0 to ComfortLevel.DISCOURAGED
         )
-        cases.forEach { (temperature, expectedComfort, expectedRisk) ->
+        cases.forEach { (temperature, expectedComfort) ->
             val assessment = ComfortRiskAssessment.assessModel(
                 input(
                     temperatureC = temperature,
@@ -526,20 +520,20 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun appliesExactHumidexComfortAndRiskBoundaries() {
+    fun appliesExactHumidexComfortBoundariesWithoutModelRiskScores() {
         val lowHumidex = ComfortRiskAssessment.assessModel(
             input(temperatureC = 18.0, humidityPercent = humidityForHumidex(18.0, 19.9))
         )
         assertEquals(ComfortLevel.VERY_FAVORABLE, lowHumidex.temperature.comfort)
         val cases = listOf(
-            Triple(29.9, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW),
-            Triple(30.1, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
-            Triple(39.9, ComfortLevel.UNFAVORABLE, RiskLevel.MODERATE),
-            Triple(40.1, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
-            Triple(45.9, ComfortLevel.DISCOURAGED, RiskLevel.HIGH),
-            Triple(46.1, ComfortLevel.DISCOURAGED, RiskLevel.VERY_HIGH)
+            29.9 to ComfortLevel.FAVORABLE,
+            30.1 to ComfortLevel.UNFAVORABLE,
+            39.9 to ComfortLevel.UNFAVORABLE,
+            40.1 to ComfortLevel.DISCOURAGED,
+            45.9 to ComfortLevel.DISCOURAGED,
+            46.1 to ComfortLevel.DISCOURAGED
         )
-        cases.forEach { (targetHumidex, expectedComfort, expectedRisk) ->
+        cases.forEach { (targetHumidex, expectedComfort) ->
             val humidity = humidityForHumidex(30.0, targetHumidex)
             val assessment = ComfortRiskAssessment.assessModel(
                 input(temperatureC = 30.0, humidityPercent = humidity)
@@ -619,7 +613,7 @@ class ComfortRiskAssessmentTest {
         )
         assertNull(snow.rain.risk)
         assertNull(snow.phenomena.risk)
-        assertEquals(RiskLevel.MODERATE, snow.risk)
+        assertNull(snow.risk)
         assertTrue(snow.rain.incomplete)
 
         val mixed = ComfortRiskAssessment.assessModel(
