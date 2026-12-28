@@ -26,7 +26,8 @@ internal data class OutingModelSignal(
     val temperatureAvailable: Boolean,
     val thermalAvailable: Boolean,
     val rainIntensityMmPerHour: Double? = null,
-    val rainAmountMm: Double? = null
+    val rainAmountMm: Double? = null,
+    val gustKmh: Double? = null
 )
 
 internal data class OutingHourInput(
@@ -251,6 +252,9 @@ internal object OutingAssessment {
             reasons += "vigilance ${vigilance.label.lowercase(Locale.FRENCH)}"
         }
         if (wetFamilies > 0) reasons += "pluie probable"
+        if (hours.any { hour -> hour.modelSignals.any { it.gustKmh?.let { gust -> gust.isFinite() && gust >= 100.0 } == true } }) {
+            reasons += "rafales très fortes"
+        }
         if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
             reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind ?: 0.0)
         }
