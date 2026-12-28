@@ -135,7 +135,6 @@ internal object ComfortRiskAssessment {
         val phenomena = assessPhenomena(input)
         val comfort = listOfNotNull(wind.comfort, temperature.comfort, rain.comfort, phenomena.comfort)
             .maxByOrNull { it.rank }
-        val risk: RiskLevel? = null
         return ModelComfortRisk(
             provider = input.provider,
             validAt = input.validAt,
@@ -285,7 +284,7 @@ internal object ComfortRiskAssessment {
             start = sorted.first().validAt,
             endExclusive = sorted.last().validAt.plusSeconds(HOUR_SECONDS),
             comfort = comfort,
-            risk = null,
+            risk = risk,
             incomplete = sorted.any { it.incomplete } || risk == null || comfort == null
         )
     }
