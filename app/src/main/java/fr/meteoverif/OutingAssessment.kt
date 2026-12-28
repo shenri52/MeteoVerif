@@ -298,21 +298,33 @@ internal object OutingAssessment {
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
         val vigilance = hours.mapNotNull { it.officialVigilance }.maxByOrNull { it.ordinal }
         val reasons = mutableListOf<String>()
+        val dangerousGust = hours.any { hour ->
+            hour.modelSignals.any { it.gustKmh?.let { gust -> gust.isFinite() && gust >= 100.0 } == true }
+        }
+        val dangerousPhenomenon = hours.any { it.dangerousPhenomenon }
+        val severeRain = hours.any { hour ->
+            hour.modelSignals.filter {
+                it.rainIntensityMmPerHour?.let { rate -> rate.isFinite() && rate >= 2.5 } == true
+            }.map { it.family }.distinct().size >= 2
+        }
 
-        if (vigilance == DepartmentVigilance.YELLOW) reasons += "vigilance jaune"
-        if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
-            reasons += "vigilance ${vigilance.label.lowercase(Locale.FRENCH)}"
-        }
-        if (wetFamilies > 0) reasons += "pluie probable"
-        if (hours.any { hour -> hour.modelSignals.any { it.gustKmh?.let { gust -> gust.isFinite() && gust >= 100.0 } == true } }) {
-            reasons += "rafales très fortes"
-        }
-        if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
-            reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind ?: 0.0)
-        }
-        if ((thermalWorst?.rank ?: 0) >= 3) reasons += "chaleur ou froid gênant"
-        if (hours.any { it.dangerousPhenomenon }) {
-            reasons += "phénomène météo dangereux"
+        if (advice == OutingAdvice.AVOID) {
+            if (dangerousPhenomenon) reasons += "phénomène météo dangereux"
+            if (dangerousGust) reasons += "rafales très fortes"
+            if ((thermalWorst?.rank ?: 0) >= 4) reasons += "chaleur ou froid extrême"
+            if (severeRain) reasons += "forte pluie confirmée"
+            if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
+                reasons += "vigilance ${vigilance.label.lowercase(Locale.FRENCH)}"
+            }
+        } else {
+            if (vigilance == DepartmentVigilance.YELLOW) reasons += "vigilance jaune"
+            if (wetFamilies > 0) reasons += "pluie probable"
+            if (dangerousGust) reasons += "rafales très fortes"
+            if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
+                reasons += "vent jusqu'à %.0f km/h".format(Locale.FRANCE, maxWind ?: 0.0)
+            }
+            if ((thermalWorst?.rank ?: 0) >= 3) reasons += "chaleur ou froid gênant"
+            if (dangerousPhenomenon) reasons += "phénomène météo dangereux"
         }
 
         val reason = reasons.distinct().take(1).joinToString()
