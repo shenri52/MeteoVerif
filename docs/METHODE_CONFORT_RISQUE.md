@@ -34,7 +34,7 @@ Même avec une vigilance verte, le risque affiché reste vert dès lors que le b
 1. Préserver les données de chaque modèle et leur horodatage exact ; ne pas calculer une moyenne globale pour décider du risque.
 2. Évaluer séparément chaque phénomène et chaque variable pertinente.
 3. Un signal dangereux valide d'un modèle ne doit pas être effacé par des modèles plus favorables. L'expliquer comme signal isolé si les autres modèles divergent.
-4. En cas d'incertitude ou de désaccord, retenir le confort moins favorable et le risque plus élevé.
+4. En cas d'incertitude ou de désaccord, retenir le confort moins favorable. Le risque reste exclusivement celui de la vigilance officielle Météo-France.
 5. Une donnée absente n'est jamais interprétée comme une condition sûre. Si une variable indispensable manque, limiter la conclusion et l'indiquer.
 6. Ne pas traiter les modèles comme des votes statistiquement indépendants : identifier le modèle réel derrière chaque flux et ses limites.
 7. Évaluer la durée : un phénomène bref et un phénomène persistant ne doivent pas être décrits comme équivalents, sans pour autant ignorer une rafale ou un épisode intense de courte durée.
@@ -246,18 +246,18 @@ Les températures trop chaudes ou trop froides sont traitées à partir des nive
 
 Les trois niveaux d'avis sont : « Bonne sortie », « Avec précautions » et « À éviter », auxquels s'ajoute « Avis non évaluable ». Une vigilance jaune conduit au minimum à « Avec précautions » ; une vigilance orange ou rouge conduit à « À éviter ». Si la vigilance officielle applicable à une heure est absente, aucun avis rassurant n'est calculé.
 
-Les plages sont regroupées par catégorie (Favorables/Possibles d'une part, Peu favorables/Déconseillées d'autre part). Chaque plage reçoit le pire avis horaire de son groupe. Les heures isolées dangereuses sont conservées séparément. Les heures de nuit sont exclues des propositions ; chaque heure évaluée utilise le bulletin Météo-France correspondant à sa propre date.
+Les plages sont regroupées selon les trois avis « Bonne sortie », « Avec précautions » et « À éviter ». Chaque plage reçoit l'avis horaire le moins favorable de son groupe. Les heures isolées à éviter sont conservées séparément. Les heures de nuit sont exclues des propositions ; chaque heure évaluée utilise le bulletin Météo-France correspondant à sa propre date.
 
 
 
 ## Mise en cohérence intégrée des six évolutions
 
-Les règles ci-dessous sont traitées comme un ensemble : une modification de confort ne peut pas diminuer le risque, un vote familial ne peut pas effacer un signal dangereux valide, et les créneaux réutilisent les mêmes évaluations horaires.
+Les règles ci-dessous sont traitées comme un ensemble : le confort et la vigilance officielle restent indépendants, un vote familial ne peut pas effacer un signal dangereux valide, et les créneaux réutilisent les mêmes évaluations horaires.
 
 ### Pluie persistante
 - Le cumul reste associé à son intervalle réel ; aucun cumul de trois heures n'est redistribué artificiellement.
-- La persistance exige deux intervalles consécutifs distincts, chacun avec au moins 0,1 mm, couvrant ensemble au moins deux heures.
-- L'intensité détermine le niveau de base ; la persistance ajoute un niveau de gêne au confort et fixe un plancher de risque modéré.
+- La persistance exige au moins deux intervalles consécutifs distincts, couvrant ensemble au moins deux heures et dépassant 1 mm de cumul total.
+- L'intensité détermine le niveau de gêne du confort ; la persistance ajoute au plus un niveau de gêne au confort. Elle ne modifie jamais la vigilance officielle.
 - Les pistes de 0,5 mm/h et 2 mm ne sont pas des seuils activés. Aucun risque d'inondation n'est déduit du seul cumul.
 
 ### Vent et rafales
