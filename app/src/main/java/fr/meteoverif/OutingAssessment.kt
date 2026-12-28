@@ -169,12 +169,19 @@ internal object OutingAssessment {
             if (group.isEmpty()) return
             val hourlyAdvice = group.map(::evaluate)
             val hourlyWorst = hourlyAdvice.maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
-            val cumulativeRainFamilies = group.flatMap { it.modelSignals }
-                .groupBy { it.family }
-                .count { (_, signals) ->
-                    signals.mapNotNull { it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 } }
-                        .sum() > 1.0
+            // If several products belong to one family, keep only the largest
+            // amount for each hour so duplicate products cannot inflate the family total.
+            val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
+            group.forEach { hour ->
+                hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
+                    val hourlyAmount = signals.mapNotNull {
+                        it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
+                    }.maxOrNull() ?: return@forEach
+                    cumulativeRainByFamily[family] =
+                        (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
                 }
+            }
+            val cumulativeRainFamilies = cumulativeRainByFamily.values.count { it > 1.0 }
             val worst = if (cumulativeRainFamilies > 0 && hourlyWorst == OutingAdvice.FAVORABLE) {
                 OutingAdvice.WITH_PRECAUTIONS
             } else {
