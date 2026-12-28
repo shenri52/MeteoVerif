@@ -146,6 +146,25 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
+    fun recordsCurrentHumidexOutcomeForTwentyEightCelsiusAndFiftyPercentHumidity() {
+        val humidex = ComfortRiskAssessment.humidexC(28.0, 50.0)
+        assertEquals(32.9, humidex!!, 0.2)
+        val assessment = ComfortRiskAssessment.assessModel(
+            input(
+                temperatureC = 28.0,
+                humidityPercent = 50.0,
+                precipitationMm = 0.0,
+                precipitationProbabilityPercent = 0,
+                weatherDescription = "Ciel dégagé"
+            )
+        )
+        // Characterization of the current rule; this expected comfort level is
+        // deliberately explicit so a later approved threshold change is testable.
+        assertEquals(ComfortLevel.UNFAVORABLE, assessment.temperature.comfort)
+        assertEquals(RiskLevel.MODERATE, assessment.temperature.risk)
+    }
+
+    @Test
     fun humidexStartsInTheMeteoFranceIndicatedRangeAndSeparatesComfortFromRisk() {
         val humidityForLowHumidex = humidityForHumidex(18.0, 19.0)
         val veryFavourable = ComfortRiskAssessment.assessModel(
