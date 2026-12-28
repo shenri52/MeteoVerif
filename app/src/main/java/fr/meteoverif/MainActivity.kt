@@ -442,10 +442,6 @@ class MainActivity : Activity() {
         val cachedDate = prefs.getString("vigilance_current_day_date", null)
         val cacheMatchesDate = cachedCode == departmentCode &&
             cachedDate == currentVigilanceDate.toString()
-        val cachedTomorrowReadAt = prefs.getLong(
-            "vigilance_tomorrow_day_success_at",
-            legacyCheckedAt
-        )
         val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
             isVigilanceReadingUsable(cachedSuccessAt, now)
         val cacheIsFresh = cacheIsUsable &&
