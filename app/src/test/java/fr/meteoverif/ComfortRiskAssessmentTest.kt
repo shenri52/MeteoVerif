@@ -224,7 +224,7 @@ class ComfortRiskAssessmentTest {
         val first = input(
             provider = "AROME",
             validAt = t0,
-            precipitationMm = 0.2,
+            precipitationMm = 0.6,
             precipitationStartAt = t0,
             precipitationEndAt = t0.plusSeconds(3600L)
         )
@@ -271,7 +271,7 @@ class ComfortRiskAssessmentTest {
     fun missingOfficialVigilanceNeverProducesANumericRisk() {
         val severe = input(temperatureC = 40.0, humidityPercent = 50.0)
         val result = ComfortRiskAssessment.assessHour(t0, listOf(severe), null)
-        assertEquals(RiskLevel.VERY_LOW, result.risk)
+        assertNull(result.risk)
         assertTrue(result.incomplete)
     }
 
@@ -292,7 +292,7 @@ class ComfortRiskAssessmentTest {
             t0, listOf(missing), DepartmentVigilance.GREEN
         )
         assertNull(result.comfort)
-        assertNull(result.risk)
+        assertEquals(RiskLevel.VERY_LOW, result.risk)
         assertTrue(result.incomplete)
     }
 
@@ -418,7 +418,7 @@ class ComfortRiskAssessmentTest {
     }
 
     @Test
-    fun persistentRainRaisesRiskAtLeastToModerate() {
+    fun persistentRainRequiresCumulativeAboveOneMillimetre() {
         val first = input(
             provider = "AROME",
             validAt = t0,
@@ -435,8 +435,10 @@ class ComfortRiskAssessmentTest {
         )
         val marked = ComfortRiskAssessment.markPersistentRain(listOf(first, second))
         val firstHour = ComfortRiskAssessment.assessHour(t0, marked, DepartmentVigilance.GREEN)
+        assertTrue(marked.all { it.rainPersistent })
         assertEquals(RiskLevel.MODERATE, firstHour.models.single().rain.risk)
         assertEquals(ComfortLevel.UNFAVORABLE, firstHour.models.single().rain.comfort)
+        assertEquals(RiskLevel.VERY_LOW, firstHour.risk)
     }
 
     @Test
@@ -677,7 +679,7 @@ class ComfortRiskAssessmentTest {
             listOf(input(weatherDescription = "Orage")),
             DepartmentVigilance.GREEN
         )
-        assertEquals(RiskLevel.HIGH, hour.risk)
+        assertEquals(RiskLevel.VERY_LOW, hour.risk)
         assertTrue(hour.incomplete)
     }
 
