@@ -444,8 +444,15 @@ class MainActivity : Activity() {
             cachedDate == currentVigilanceDate.toString()
         val cacheIsUsable = cacheMatchesDate && cachedLevel != null &&
             isVigilanceReadingUsable(cachedSuccessAt, now)
+        val tomorrowCacheIsFresh = cachedCode == departmentCode &&
+            prefs.getString("vigilance_tomorrow_day_date", null) == tomorrowVigilanceDate.toString() &&
+            cachedTomorrowLevel?.let {
+                runCatching { DepartmentVigilance.valueOf(it) }.isSuccess
+            } == true &&
+            isVigilanceReadingUsable(cachedTomorrowAt, now)
         val cacheIsFresh = cacheIsUsable &&
-            now - cachedSuccessAt in 0..15L * 60L * 1000L
+            now - cachedSuccessAt in 0..15L * 60L * 1000L &&
+            tomorrowCacheIsFresh
 
         // Show a valid cached reading immediately, even while refreshing an older
         // reading in the background. A reading older than 15 minutes is marked stale,
