@@ -30,6 +30,11 @@ class ForecastCardDataTest {
         precipitationDisplayAtStart = displayAtStart
     )
 
+    @Test fun slotInstantIsParsedOnceAndInvalidSlotRemainsUnavailable() {
+        assertEquals(Instant.parse(end), forecast().slotInstant)
+        assertNull(forecast().copy(slotKey = "invalid-slot").slotInstant)
+    }
+
     @Test fun precipitationIsValidatedOnceAndRoundedOnlyForDisplay() {
         val value = forecast(amount = 0.06)
         assertEquals(0.06, value.precipitationMmValidated!!, 0.000001)
@@ -92,6 +97,7 @@ class ForecastCardDataTest {
             description = null,
             slotKey = "not-a-date"
         )
+        assertNull(invalid.slotInstant)
         assertNull(invalid.precipitationStartInstant)
         assertNull(invalid.precipitationEndInstant)
         assertNull(invalid.precipitationIntervalSeconds)
