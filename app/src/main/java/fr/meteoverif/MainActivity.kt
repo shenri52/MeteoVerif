@@ -901,8 +901,7 @@ class MainActivity : Activity() {
                             modelAssessment?.rain
                                 ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
                                 ?.notes?.filter {
-                                    it.contains("Pluie mesurable continue") ||
-                                        it.contains("Type de précipitation non identifié")
+                                    it.contains("Pluie mesurable continue")
                                 }?.let { addAll(it) }
                             modelAssessment?.phenomena
                                 ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }

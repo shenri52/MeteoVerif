@@ -362,11 +362,12 @@ internal object OutingAssessment {
                         note.contains("humidité", ignoreCase = true) ||
                         note.contains("Windchill", ignoreCase = true) ||
                         note.contains("refroidissement éolien", ignoreCase = true) ||
-                        note.contains("Température réelle", ignoreCase = true)
+                        note.contains("Température réelle", ignoreCase = true) ||
+                        note.contains("Type de précipitation non identifié", ignoreCase = true)
                 }.distinct()
-            if (otherContributingNotes.isNotEmpty()) {
-                lines += "Autres indicateurs : ${otherContributingNotes.joinToString(" ")}"
-            }
+            // Each retained note is already a concrete explanation (persistent rain
+            // or a named weather phenomenon); avoid the vague "Autres indicateurs" label.
+            lines += otherContributingNotes
 
             if (weatherOnlyHours.any { it.dangerousPhenomenon }) {
                 lines += "Phénomène météo potentiellement dangereux signalé."
