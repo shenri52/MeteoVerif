@@ -28,6 +28,7 @@ internal data class ForecastCardData(
     val precipitationMmValidated: Double? = WeatherValueValidation.nonNegative(precipitationMm)
     val precipitationMmForDisplay: Double? =
         precipitationMmValidated?.let { (it * 10.0).roundToInt() / 10.0 }
+    val slotInstant: Instant? = runCatching { Instant.parse(slotKey) }.getOrNull()
     val precipitationStartInstant: Instant? =
         runCatching { Instant.parse(precipitationStartAt ?: slotKey) }.getOrNull()
     val precipitationEndInstant: Instant? =
