@@ -741,7 +741,7 @@ class MainActivity : Activity() {
         val availableFamilies = hourlySources.mapNotNull { OutingAssessment.familyForProvider(it.first) }.distinct()
         if (availableFamilies.size < 3) {
             container.addView(label(
-                "Moins de trois familles de modèles fournissent des prévisions horaires compatibles : l'avis de sortie n'est pas calculable.",
+                "Prévisions insuffisantes pour proposer un avis de sortie fiable.",
                 12f, muted
             ))
             return
@@ -837,11 +837,13 @@ class MainActivity : Activity() {
             )
             
 
-        fun addWindowCards(sectionLabel: String, selectedWindows: List<OutingWindow>) {
+        fun addWindowCards(sectionLabel: String?, selectedWindows: List<OutingWindow>) {
             if (selectedWindows.isEmpty()) return
-            container.addView(label(sectionLabel, 13f, ink, true).apply {
-                setPadding(0, dp(8), 0, dp(5))
-            })
+            if (!sectionLabel.isNullOrBlank()) {
+                container.addView(label(sectionLabel, 13f, ink, true).apply {
+                    setPadding(0, dp(8), 0, dp(5))
+                })
+            }
             selectedWindows.forEach { window ->
                 val relatedHours = window.hours.mapNotNull { modelHoursByInstant[it.validAt] }
                 val comfort = relatedHours.mapNotNull { it.comfort }.maxByOrNull { it.rank }
@@ -917,7 +919,7 @@ class MainActivity : Activity() {
         } else {
             if (outingWindows.isNotEmpty()) {
                 container.addView(sectionTitle("Plages de sortie"))
-                addWindowCards("Créneaux conseillés", outingWindows)
+                addWindowCards(null, outingWindows)
             }
             if (discouragedWindows.isNotEmpty() || discouragedHours.isNotEmpty()) {
                 container.addView(sectionTitle("À éviter"))
