@@ -30,9 +30,11 @@ internal data class ForecastCardData(
         precipitationMmValidated?.let { (it * 10.0).roundToInt() / 10.0 }
     val slotInstant: Instant? = runCatching { Instant.parse(slotKey) }.getOrNull()
     val precipitationStartInstant: Instant? =
-        runCatching { Instant.parse(precipitationStartAt ?: slotKey) }.getOrNull()
+        if (precipitationStartAt == null) slotInstant
+        else runCatching { Instant.parse(precipitationStartAt) }.getOrNull()
     val precipitationEndInstant: Instant? =
-        runCatching { Instant.parse(precipitationEndAt ?: slotKey) }.getOrNull()
+        if (precipitationEndAt == null) slotInstant
+        else runCatching { Instant.parse(precipitationEndAt) }.getOrNull()
     val precipitationIntervalSeconds: Long? =
         if (precipitationStartInstant != null && precipitationEndInstant != null)
             precipitationEndInstant.epochSecond - precipitationStartInstant.epochSecond else null
