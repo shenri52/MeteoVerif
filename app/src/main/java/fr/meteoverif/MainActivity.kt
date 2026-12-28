@@ -671,13 +671,14 @@ class MainActivity : Activity() {
                     allowFileAccess = false
                     allowContentAccess = false
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
                     loadWithOverviewMode = true
                     useWideViewPort = true
                 }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
                         view: WebView?, request: WebResourceRequest
-                    ): Boolean = request.url.host != "vigilance.meteofrance.fr"
+                    ): Boolean = !isAllowedVigilanceWidgetUrl(request.url.toString())
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
