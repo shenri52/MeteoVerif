@@ -58,6 +58,28 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun incompleteRedSectionCannotTurnAYellowDepartmentIntoRed() {
+        val malformed = page(yellowToday = "Haute-Marne (52)")
+            .replace("Définition de la vigilance orange", "Section orange manquante")
+        assertNull(
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(
+                malformed, "52", LocalDate.of(2026, 12, 26)
+            )
+        )
+    }
+
+    @Test
+    fun incompleteOrangeSectionCannotCreateAnOrangeAlert() {
+        val malformed = page(orangeToday = "Haute-Marne (52)")
+            .replace("Définition de la vigilance jaune", "Section jaune manquante")
+        assertNull(
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(
+                malformed, "52", LocalDate.of(2026, 12, 26)
+            )
+        )
+    }
+
+    @Test
     fun returnsYellowWhenDepartmentIsInCurrentYellowList() {
         assertEquals(
             DepartmentVigilance.YELLOW,
