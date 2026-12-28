@@ -42,7 +42,8 @@ internal data class OutingHourInput(
     val thermalComfort: ComfortLevel?,
     val thermalRisk: RiskLevel?,
     val phenomenonRisk: RiskLevel?,
-    val modelSignals: List<OutingModelSignal> = emptyList()
+    val modelSignals: List<OutingModelSignal> = emptyList(),
+    val isDaylight: Boolean = true
 )
 
 internal data class OutingWindow(
@@ -50,8 +51,7 @@ internal data class OutingWindow(
     val endExclusive: Instant,
     val advice: OutingAdvice,
     val hours: List<OutingHourInput>,
-    val isIsolatedHazard: Boolean = false,
-    val isDaylight: Boolean = true
+    val isIsolatedHazard: Boolean = false
 )
 
 internal object OutingAssessment {
