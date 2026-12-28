@@ -893,20 +893,7 @@ class MainActivity : Activity() {
                         thermalAvailable = thermalAvailable,
                         rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
                         rainAmountMm = forecast?.precipitationMmValidated,
-                        gustKmh = gust,
-                        comfortNotes = buildList {
-                            modelAssessment?.temperature
-                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
-                                ?.let { addAll(it.notes) }
-                            modelAssessment?.rain
-                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
-                                ?.notes?.filter {
-                                    it.contains("Pluie mesurable continue")
-                                }?.let { addAll(it) }
-                            modelAssessment?.phenomena
-                                ?.takeIf { (it.comfort?.rank ?: 0) >= ComfortLevel.UNFAVORABLE.rank }
-                                ?.let { addAll(it.notes) }
-                        }
+                        gustKmh = gust
                     )
                 }
             }
@@ -932,7 +919,30 @@ class MainActivity : Activity() {
                 modelSignals = modelSignals,
                 isDaylight = if (latitude != null && longitude != null) {
                     DaylightCalculator.coversDaylightInterval(instant, 3600L, latitude, longitude, zone) == true
-                } else false
+                } else false,
+                comfortEvidence = modelHour.models.flatMap { model ->
+                    buildList {
+                        val threshold = ComfortLevel.UNFAVORABLE.rank
+                        model.temperature.takeIf { (it.comfort?.rank ?: 0) >= threshold }
+                            ?.notes?.filter {
+                                it.contains("Humidex calculé") ||
+                                    it.contains("refroidissement éolien calculé")
+                            }?.takeIf { it.isNotEmpty() }?.let {
+                                add("Thermique — ${model.provider} : ${it.joinToString(" ")}")
+                            }
+                        model.rain.takeIf { (it.comfort?.rank ?: 0) >= threshold }
+                            ?.notes?.filter {
+                                it.startsWith("Intensité moyenne") ||
+                                    it.startsWith("Pluie mesurable continue")
+                            }?.takeIf { it.isNotEmpty() }?.let {
+                                add("Pluie — ${model.provider} : ${it.joinToString(" ")}")
+                            }
+                        model.phenomena.takeIf { (it.comfort?.rank ?: 0) >= threshold }
+                            ?.notes?.takeIf { it.isNotEmpty() }?.let {
+                                add("Phénomène — ${model.provider} : ${it.joinToString(" ")}")
+                            }
+                    }
+                }
             )
         }
 
