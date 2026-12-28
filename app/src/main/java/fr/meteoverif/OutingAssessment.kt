@@ -247,8 +247,12 @@ internal object OutingAssessment {
     fun details(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (hours.isEmpty()) return "Aucune donnée exploitable pour cette période."
 
-        val lines = mutableListOf<String>()
+        // Separate the official warning from weather factors. This prevents a yellow
+        // warning (or orange/red warning) from making unrelated forecast signals look
+        // like the cause, while still showing weather factors that would independently
+        // have downgraded the outing advice.
         val vigilance = hours.map { it.officialVigilance }.distinct()
+        val lines = mutableListOf<String>()
         val contributingVigilance = vigilance.filterNotNull().filter {
             it == DepartmentVigilance.YELLOW ||
                 it == DepartmentVigilance.ORANGE ||
@@ -261,103 +265,113 @@ internal object OutingAssessment {
             lines += "Vigilance officielle : non vérifiable sur toute la période."
         }
 
-        val rainSignals = hours.flatMap { it.modelSignals }.filter { signal ->
-            signal.rainExpected == true ||
-                signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
-        }
-        val wetFamilies = rainSignals.map { it.family }.distinct().size
-        val peakRain = rainSignals.mapNotNull { it.rainIntensityMmPerHour }
-            .filter { it.isFinite() && it >= 0.3 }.maxOrNull()
-        if (wetFamilies > 0) {
-            lines += if (peakRain != null) {
-                "Pluie prévue : jusqu'à %.1f mm/h, signalée par %d famille(s) météo.".format(
-                    Locale.FRANCE, peakRain, wetFamilies
-                )
-            } else {
-                "Pluie prévue par $wetFamilies famille(s) météo ; quantité horaire non disponible."
-            }
-        }
+        val weatherOnlyHours = hours.map { it.copy(officialVigilance = DepartmentVigilance.GREEN) }
+        val weatherOnlyWorst = weatherOnlyHours.map(::evaluate)
+            .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
+        val weatherFactorsContributed = weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank
 
-        val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
-        hours.forEach { hour ->
-            hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
-                val hourlyAmount = signals.mapNotNull {
-                    it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
-                }.maxOrNull()
-                if (hourlyAmount != null) {
-                    cumulativeRainByFamily[family] =
-                        (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
+        if (weatherFactorsContributed) {
+            val rainSignals = weatherOnlyHours.flatMap { it.modelSignals }.filter { signal ->
+                signal.rainExpected == true ||
+                    signal.rainIntensityMmPerHour?.let { it.isFinite() && it >= 0.3 } == true
+            }
+            val wetFamilies = rainSignals.map { it.family }.distinct().size
+            val peakRain = rainSignals.mapNotNull { it.rainIntensityMmPerHour }
+                .filter { it.isFinite() && it >= 0.3 }.maxOrNull()
+            if (wetFamilies > 0) {
+                lines += if (peakRain != null) {
+                    "Pluie prévue : jusqu'à %.1f mm/h, signalée par %d famille(s) météo.".format(
+                        Locale.FRANCE, peakRain, wetFamilies
+                    )
+                } else {
+                    "Pluie prévue par $wetFamilies famille(s) météo ; quantité horaire non disponible."
                 }
             }
-        }
-        val hourlyWorst = hours.map(::evaluate).maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
-        val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
-            hourlyWorst == OutingAdvice.FAVORABLE &&
-            cumulativeRainByFamily.values.any { it > 1.0 }
-        if (cumulativeRainTriggered) {
-            val totals = cumulativeRainByFamily.filterValues { it > 1.0 }
-                .entries.sortedByDescending { it.value }
-                .joinToString(", ") { (family, amount) ->
-                    val name = when (family) {
-                        WeatherModelFamily.METEO_FRANCE -> "Météo-France"
-                        WeatherModelFamily.ECMWF -> "ECMWF"
-                        WeatherModelFamily.DWD -> "DWD"
-                        WeatherModelFamily.UKMO -> "UKMO"
-                        WeatherModelFamily.NOAA -> "Infoclimat/GFS"
+
+            val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
+            weatherOnlyHours.forEach { hour ->
+                hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
+                    val hourlyAmount = signals.mapNotNull {
+                        it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
+                    }.maxOrNull()
+                    if (hourlyAmount != null) {
+                        cumulativeRainByFamily[family] =
+                            (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
                     }
-                    "$name : %.1f mm".format(Locale.FRANCE, amount)
                 }
-            lines += "Cumul de pluie prévu sur la période : $totals."
-        }
+            }
+            val hourlyWorst = weatherOnlyHours.map(::evaluate)
+                .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
+            val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
+                hourlyWorst == OutingAdvice.FAVORABLE &&
+                cumulativeRainByFamily.values.any { it > 1.0 }
+            if (cumulativeRainTriggered) {
+                val totals = cumulativeRainByFamily.filterValues { it > 1.0 }
+                    .entries.sortedByDescending { it.value }
+                    .joinToString(", ") { (family, amount) ->
+                        val name = when (family) {
+                            WeatherModelFamily.METEO_FRANCE -> "Météo-France"
+                            WeatherModelFamily.ECMWF -> "ECMWF"
+                            WeatherModelFamily.DWD -> "DWD"
+                            WeatherModelFamily.UKMO -> "UKMO"
+                            WeatherModelFamily.NOAA -> "Infoclimat/GFS"
+                        }
+                        "$name : %.1f mm".format(Locale.FRANCE, amount)
+                    }
+                lines += "Cumul de pluie prévu sur la période : $totals."
+            }
 
-        val peakWind = hours.mapNotNull(::maxWind).maxOrNull()
-        if (peakWind != null && peakWind > OUTING_WIND_COMFORT_LIMIT_KMH) {
-            lines += "Vent prévu : %.0f km/h (seuil de %.0f km/h dépassé).".format(
-                Locale.FRANCE, peakWind, OUTING_WIND_COMFORT_LIMIT_KMH
-            )
-        }
+            val peakWind = weatherOnlyHours.mapNotNull(::maxWind).maxOrNull()
+            if (peakWind != null && peakWind > OUTING_WIND_COMFORT_LIMIT_KMH) {
+                lines += "Vent prévu : %.0f km/h (seuil de %.0f km/h dépassé).".format(
+                    Locale.FRANCE, peakWind, OUTING_WIND_COMFORT_LIMIT_KMH
+                )
+            }
 
-        val peakGust = hours.flatMap { it.modelSignals }
-            .mapNotNull { it.gustKmh?.takeIf { gust -> gust.isFinite() && gust >= 100.0 } }
-            .maxOrNull()
-        if (peakGust != null) {
-            lines += "Rafales très fortes prévues : %.0f km/h.".format(Locale.FRANCE, peakGust)
-        }
+            val peakGust = weatherOnlyHours.flatMap { it.modelSignals }
+                .mapNotNull { it.gustKmh?.takeIf { gust -> gust.isFinite() && gust >= 100.0 } }
+                .maxOrNull()
+            if (peakGust != null) {
+                lines += "Rafales très fortes prévues : %.0f km/h.".format(Locale.FRANCE, peakGust)
+            }
 
-        val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
-        if (thermalWorst != null && thermalWorst.rank >= ComfortLevel.UNFAVORABLE.rank) {
-            val thermalEvidence = hours.flatMap { it.modelSignals }
+            val thermalWorst = weatherOnlyHours.mapNotNull { it.thermalComfort }
+                .maxByOrNull { it.rank }
+            if (thermalWorst != null && thermalWorst.rank >= ComfortLevel.UNFAVORABLE.rank) {
+                val thermalEvidence = weatherOnlyHours.flatMap { it.modelSignals }
+                    .flatMap { it.comfortNotes }
+                    .filter { note ->
+                        note.contains("Humidex", ignoreCase = true) ||
+                            note.contains("humidité", ignoreCase = true) ||
+                            note.contains("Windchill", ignoreCase = true) ||
+                            note.contains("refroidissement éolien", ignoreCase = true) ||
+                            note.contains("Température réelle", ignoreCase = true)
+                    }.distinct()
+                if (thermalEvidence.isNotEmpty()) {
+                    lines += "Chaleur, humidité ou froid ressenti : ${thermalEvidence.joinToString(" ")}"
+                } else {
+                    lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
+                }
+            }
+
+            val otherContributingNotes = weatherOnlyHours.flatMap { it.modelSignals }
                 .flatMap { it.comfortNotes }
-                .filter { note ->
+                .filterNot { note ->
                     note.contains("Humidex", ignoreCase = true) ||
                         note.contains("humidité", ignoreCase = true) ||
                         note.contains("Windchill", ignoreCase = true) ||
                         note.contains("refroidissement éolien", ignoreCase = true) ||
                         note.contains("Température réelle", ignoreCase = true)
                 }.distinct()
-            if (thermalEvidence.isNotEmpty()) {
-                lines += "Chaleur, humidité ou froid ressenti : ${thermalEvidence.joinToString(" ")}"
-            } else {
-                lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
+            if (otherContributingNotes.isNotEmpty()) {
+                lines += "Autres indicateurs : ${otherContributingNotes.joinToString(" ")}"
+            }
+
+            if (weatherOnlyHours.any { it.dangerousPhenomenon }) {
+                lines += "Phénomène météo potentiellement dangereux signalé."
             }
         }
 
-        val otherContributingNotes = hours.flatMap { it.modelSignals }
-            .flatMap { it.comfortNotes }
-            .filterNot { note ->
-                note.contains("Humidex", ignoreCase = true) ||
-                    note.contains("humidité", ignoreCase = true) ||
-                    note.contains("Windchill", ignoreCase = true) ||
-                    note.contains("refroidissement éolien", ignoreCase = true) ||
-                    note.contains("Température réelle", ignoreCase = true)
-            }.distinct()
-        if (otherContributingNotes.isNotEmpty()) {
-            lines += "Autres indicateurs : ${otherContributingNotes.joinToString(" ")}"
-        }
-
-        if (hours.any { it.dangerousPhenomenon }) {
-            lines += "Phénomène météo potentiellement dangereux signalé."
-        }
         if (advice == OutingAdvice.NOT_EVALUABLE) {
             lines += "Les données météo essentielles ou la vigilance officielle sont insuffisantes."
         }
