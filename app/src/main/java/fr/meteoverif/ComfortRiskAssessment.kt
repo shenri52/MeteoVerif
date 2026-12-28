@@ -12,10 +12,10 @@ internal enum class ComfortLevel(val rank: Int, val label: String) {
 }
 
 internal enum class RiskLevel(val rank: Int, val label: String) {
-    VERY_LOW(1, "Très faible"),
-    MODERATE(2, "Modéré"),
-    HIGH(3, "Élevé"),
-    VERY_HIGH(4, "Très élevé")
+    VERY_LOW(1, "Vert"),
+    MODERATE(2, "Jaune"),
+    HIGH(3, "Orange"),
+    VERY_HIGH(4, "Rouge")
 }
 
 internal enum class WindMeanDefinition {
