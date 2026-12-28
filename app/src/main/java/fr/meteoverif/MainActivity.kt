@@ -1,6 +1,7 @@
 package fr.meteoverif
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -2447,10 +2448,12 @@ class MainActivity : Activity() {
     // TextView's integer properties are available from minSdk 26. The values below are
     // the platform constants JUSTIFICATION_MODE_INTER_WORD (1) and BREAK_STRATEGY_SIMPLE (0).
     // Using their stable values avoids a false API-29 warning on these inlined constants.
+    @SuppressLint("WrongConstant") // Documented platform value: JUSTIFICATION_MODE_INTER_WORD (1).
     private fun TextView.applyInterWordJustification() {
         justificationMode = 1
     }
 
+    @SuppressLint("WrongConstant") // Documented platform value: BREAK_STRATEGY_SIMPLE (0).
     private fun TextView.applySimpleBreakStrategy() {
         breakStrategy = 0
         hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
