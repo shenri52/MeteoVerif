@@ -39,7 +39,8 @@ class ForecastCardDataTest {
 
     @Test fun rainThresholdUsesUnroundedAmount() {
         assertFalse(forecast(amount = 0.099).rainExpected)
-        assertTrue(forecast(amount = 0.1).rainExpected)
+        assertFalse(forecast(amount = 0.299).rainExpected)
+        assertTrue(forecast(amount = 0.3).rainExpected)
         assertTrue(forecast(amount = 1.25).rainExpected)
     }
 
