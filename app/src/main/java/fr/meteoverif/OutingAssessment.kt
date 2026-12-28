@@ -176,9 +176,11 @@ internal object OutingAssessment {
                 hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
                     val hourlyAmount = signals.mapNotNull {
                         it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
-                    }.maxOrNull() ?: return@forEach
-                    cumulativeRainByFamily[family] =
-                        (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
+                    }.maxOrNull()
+                    if (hourlyAmount != null) {
+                        cumulativeRainByFamily[family] =
+                            (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
+                    }
                 }
             }
             val cumulativeRainFamilies = cumulativeRainByFamily.values.count { it > 1.0 }
