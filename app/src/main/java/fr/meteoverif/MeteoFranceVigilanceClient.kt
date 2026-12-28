@@ -30,6 +30,9 @@ internal fun isAllowedVigilanceWidgetUrl(url: String): Boolean {
         (parsed.port == -1 || parsed.port == 443)
 }
 
+internal fun isVigilanceReadingUsable(readAtMillis: Long, nowMillis: Long): Boolean =
+    nowMillis - readAtMillis in 0..6L * 60L * 60L * 1000L
+
 /**
  * Reads the current-day department level from Météo-France's official accessible
  * vigilance page. If the page structure cannot be recognized, returns null rather
