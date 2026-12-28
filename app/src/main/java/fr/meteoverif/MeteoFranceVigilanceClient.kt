@@ -182,6 +182,11 @@ internal object MeteoFranceVigilanceClient {
             ).filter { it >= 0 }.minOrNull() ?: dayText.length
             dayText.substring(listStart, yellowEnd)
         }.orEmpty()
+        // A confirmed red or orange department alert takes precedence even if
+        // the separate yellow list is malformed or incomplete.
+        if (codePattern.containsMatchIn(red)) return DepartmentVigilance.RED
+        if (codePattern.containsMatchIn(orange)) return DepartmentVigilance.ORANGE
+
         if (yellowListStart != null) {
             val listedYellowCount = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
                 .findAll(yellow).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().count()
@@ -189,8 +194,6 @@ internal object MeteoFranceVigilanceClient {
         }
 
         return when {
-            codePattern.containsMatchIn(red) -> DepartmentVigilance.RED
-            codePattern.containsMatchIn(orange) -> DepartmentVigilance.ORANGE
             codePattern.containsMatchIn(yellow) -> DepartmentVigilance.YELLOW
             // The accessible page has a separate overseas section; do not infer green
             // for an overseas department that is absent from the mainland lists.
