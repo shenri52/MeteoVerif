@@ -624,7 +624,7 @@ class MainActivity : Activity() {
 
     private fun applyOfficialVigilanceButton(
         button: Button,
-        departmentCode: String,
+        dayLabel: String,
         level: DepartmentVigilance,
         readAt: Long,
         stale: Boolean
@@ -642,7 +642,8 @@ class MainActivity : Activity() {
             .atZone(ZoneId.of("Europe/Paris"))
             .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
         val readDescription = if (stale) "dernière lecture $readTime" else "lue à $readTime"
-        button.text = "Vigilance : ${level.label} · département $departmentCode · $readDescription"
+        button.text = "$dayLabel\n${level.label}"
+        button.contentDescription = "$dayLabel, vigilance ${level.label}, $readDescription"
         button.setTextColor(foregroundColor)
         button.background = rounded(backgroundColor, 12)
     }
