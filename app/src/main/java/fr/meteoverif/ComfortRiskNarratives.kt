@@ -119,9 +119,9 @@ internal object ComfortRiskNarratives {
             }
         }
         return if (labels.size == 1) {
-            "Le niveau de risque reprend la vigilance officielle Météo-France : \${labels.single()}."
+            "Le niveau de risque reprend la vigilance officielle Météo-France : ${labels.single()}."
         } else {
-            "La vigilance officielle Météo-France varie sur la période : \${labels.joinToString(" puis ")}."
+            "La vigilance officielle Météo-France varie sur la période : ${labels.joinToString(" puis ")}."
         }
     }
 }
