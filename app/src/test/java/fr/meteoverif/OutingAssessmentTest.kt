@@ -64,6 +64,37 @@ class OutingAssessmentTest {
         )
     }
 
+    @Test fun yellowVigilanceDoesNotDowngradeAConfirmedDangerousPhenomenon() {
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(
+                hour(official = DepartmentVigilance.YELLOW, dangerousPhenomenon = true)
+            )
+        )
+    }
+
+    @Test fun yellowVigilanceDoesNotDowngradeVeryStrongGusts() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true, gustKmh = 100.0),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 12.0, true, true, gustKmh = 20.0)
+        )
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(hour(official = DepartmentVigilance.YELLOW, signals = signals))
+        )
+    }
+
+    @Test fun yellowVigilanceDoesNotDowngradeSevereRainConfirmedByTwoFamilies() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 10.0, true, true, 2.5, 2.5),
+            OutingModelSignal(WeatherModelFamily.ECMWF, true, 12.0, true, true, 2.5, 2.5)
+        )
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(hour(official = DepartmentVigilance.YELLOW, signals = signals))
+        )
+    }
+
     @Test fun yellowOfficialVigilanceMeansPrecautionsEvenWithMissingForecastCoverage() {
         assertEquals(
             OutingAdvice.WITH_PRECAUTIONS,
