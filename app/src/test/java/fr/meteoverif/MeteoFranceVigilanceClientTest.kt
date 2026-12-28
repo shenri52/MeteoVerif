@@ -120,6 +120,18 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun confirmedRedAlertIsNotHiddenByAnInconsistentYellowListCount() {
+        val inconsistent = page(redToday = "Haute-Marne (52)")
+            .replace("0 département en Jaune", "1 département en Jaune")
+        assertEquals(
+            DepartmentVigilance.RED,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(
+                inconsistent, "52", LocalDate.of(2026, 12, 26)
+            )
+        )
+    }
+
+    @Test
     fun parsesTodayAndTomorrowIndependently() {
         val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
             page(redToday = "Haute-Marne (52)", yellowTomorrow = "Haute-Marne (52)"),
