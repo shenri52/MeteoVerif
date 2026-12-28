@@ -41,11 +41,11 @@ Même avec une vigilance verte, le risque affiché reste vert dès lors que le b
 
 ## Phénomènes et repères chiffrés proposés
 
-Les seuils ci-dessous sont des repères opérationnels proposés pour MeteoVerif. Ils ne sont pas des seuils officiels français de vigilance, ne prédisent pas à eux seuls les dommages et devront être testés sur des cas réels avant toute activation. Les seuils de confort et de risque sont distincts.
+Les seuils ci-dessous sont des repères opérationnels de confort et d'Avis de sortie proposés pour MeteoVerif. Ils ne sont pas des seuils officiels français de vigilance et ne prédisent pas à eux seuls les dommages. Le risque n'a pas de seuil calculé : il reprend exclusivement la vigilance officielle Météo-France.
 
 ### Vent
 
-Évaluer séparément le vent moyen et les rafales. Pour chaque heure, conserver le maximum des signaux de risque valides, sans substituer une moyenne de modèles au signal le plus défavorable. Distinguer inconfort et danger, et tenir compte de la durée du vent soutenu.
+Évaluer séparément le vent moyen et les rafales. Pour le confort et l'Avis de sortie, conserver le signal valide le plus défavorable, sans substituer une moyenne de modèles au signal le plus défavorable. Distinguer inconfort et phénomène dangereux, et tenir compte de la durée du vent soutenu. Ces signaux ne modifient pas la vigilance officielle.
 
 Météo-France distingue le vent moyen (moyenne sur 10 minutes, mesurée à 10 m) et la rafale maximale. Un vent moyen atteignant 89 km/h correspond au début de la force 10 Beaufort et est qualifié de vent violent, mais Météo-France précise que le seuil varie selon les régions, notamment sur les littoraux et dans le Sud-Est. Pour les rafales, Météo-France indique environ 100 km/h dans l'intérieur des terres, avec des seuils plus élevés dans certaines régions. Ces valeurs sont des repères de danger, pas des seuils universels pour tous les départements ni des seuils d'inconfort.
 
@@ -123,7 +123,7 @@ W = T + [(-1,59 + 0,1345 × T) / 5] × V
 
 Par vent nul, W = T. T est la température de l'air en °C ; V est la vitesse du vent à 10 m en km/h. Le résultat est un indice sans unité, exprimé sur une échelle comparable à des degrés Celsius. Ne pas appliquer les formules hors de leur domaine documenté. Les catégories canadiennes de Windchill décrivent le risque d'exposition au froid, mais elles ne sont pas utilisées pour calculer le risque dans MeteoVerif. Le risque affiché est exclusivement la vigilance officielle Météo-France.
 
-Ces catégories concernent le risque d'exposition au froid, notamment pour la peau exposée ; elles ne sont pas une vigilance française et ne remplacent pas les protections adaptées à la durée d'exposition. Pour le seul classement du confort, utiliser les repères plus progressifs suivants : niveau 1 au-dessus de 0 ; niveau 2 de −1 à −9 ; niveau 3 de −10 à −27 ; niveau 4 à −28 et moins. Cette transposition décrit uniquement l'inconfort thermique. Entre 0 °C et 15 °C inclus à la borne haute (0 °C exclu), faute d'un indice froid ou chaud adapté dans cette méthode, la contribution thermique reste Favorable. Au-dessus de 15 °C, l'Humidex est calculé si l'humidité est valide ; sous 15 °C, aucun indice de chaleur n'est appliqué. Cette limite de calcul s'appuie sur l'indication de Météo-France selon laquelle l'Humidex est affiché au-dessus de 15 °C. Cette convention n'est pas un seuil de vigilance et ne signifie pas que les autres phénomènes sont sans danger.
+Ces catégories décrivent des effets possibles de l'exposition au froid, notamment pour la peau exposée ; elles ne sont pas une vigilance française et ne remplacent pas les protections adaptées à la durée d'exposition. Elles ne servent pas à calculer le risque affiché. Pour le seul classement du confort, utiliser les repères plus progressifs suivants : niveau 1 au-dessus de 0 ; niveau 2 de −1 à −9 ; niveau 3 de −10 à −27 ; niveau 4 à −28 et moins. Cette transposition décrit uniquement l'inconfort thermique. Entre 0 °C et 15 °C inclus à la borne haute (0 °C exclu), faute d'un indice froid ou chaud adapté dans cette méthode, la contribution thermique reste Favorable. Au-dessus de 15 °C, l'Humidex est calculé si l'humidité est valide ; sous 15 °C, aucun indice de chaleur n'est appliqué. Cette limite de calcul s'appuie sur l'indication de Météo-France selon laquelle l'Humidex est affiché au-dessus de 15 °C. Cette convention n'est pas un seuil de vigilance et ne signifie pas que les autres phénomènes sont sans danger.
 
 **Application dans MeteoVerif :**
 
