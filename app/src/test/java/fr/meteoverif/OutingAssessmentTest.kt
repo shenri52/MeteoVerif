@@ -55,6 +55,18 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(hour(maxWind = 29.0)))
     }
 
+
+    @Test fun veryStrongGustsRemainAnAvoidSignalWithoutChangingOfficialRisk() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, false, 10.0, true, true, gustKmh = 100.0),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 12.0, true, true, gustKmh = 20.0)
+        )
+        assertEquals(
+            OutingAdvice.AVOID,
+            OutingAssessment.evaluate(hour(signals = signals))
+        )
+    }
+
     @Test fun oneWetFamilyTriggersPrecautionsButNotAvoid() {
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(hour(dryCount = 3)))
     }
