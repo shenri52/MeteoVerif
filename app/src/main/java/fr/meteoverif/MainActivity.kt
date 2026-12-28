@@ -137,16 +137,15 @@ class MainActivity : Activity() {
                     }
                 }
 
+                // Finish the broadcast as soon as file verification is complete; do not
+                // keep its deadline open while waiting for the UI thread to process the result.
+                pendingResult.finish()
                 mainHandler.post {
-                    try {
-                        if (isFinishing || isDestroyed) return@post
-                        if (failureMessage != null) {
-                            android.widget.Toast.makeText(this@MainActivity, failureMessage, android.widget.Toast.LENGTH_LONG).show()
-                        } else if (verifiedUri != null) {
-                            installPendingUpdateIfAllowed()
-                        }
-                    } finally {
-                        pendingResult.finish()
+                    if (isFinishing || isDestroyed) return@post
+                    if (failureMessage != null) {
+                        android.widget.Toast.makeText(this@MainActivity, failureMessage, android.widget.Toast.LENGTH_LONG).show()
+                    } else if (verifiedUri != null) {
+                        installPendingUpdateIfAllowed()
                     }
                 }
             }
