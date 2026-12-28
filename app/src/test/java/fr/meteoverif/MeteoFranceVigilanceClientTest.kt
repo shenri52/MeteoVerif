@@ -12,29 +12,34 @@ class MeteoFranceVigilanceClientTest {
         yellowToday: String = "",
         redTomorrow: String = "",
         yellowTomorrow: String = ""
-    ) = """
-        Vigilance météo et crues pour Samedi 26 décembre
-        Définition de la vigilance rouge
-        Nom des départements en vigilance rouge:
-        $redToday
-        Définition de la vigilance orange
-        Nom des départements en vigilance orange:
-        $orangeToday
-        ${if (yellowToday.isBlank()) "0 département" else "1 département"} en Jaune
-        Définition de la vigilance jaune
-        Nom des départements en vigilance jaune:
-        $yellowToday
-        Vigilance météo et crues pour Dimanche 27 décembre
-        Définition de la vigilance rouge
-        Nom des départements en vigilance rouge:
-        $redTomorrow
-        Définition de la vigilance orange
-        Nom des départements en vigilance orange:
-        Définition de la vigilance jaune
-        ${if (yellowTomorrow.isBlank()) "0 département" else "1 département"} en Jaune
-        Nom des départements en vigilance jaune:
-        $yellowTomorrow
-    """.trimIndent()
+    ): String {
+        val todayYellowCount = yellowToday.lineSequence().count { it.contains("(") }
+        val tomorrowYellowCount = yellowTomorrow.lineSequence().count { it.contains("(") }
+        fun countLabel(count: Int) = "$count \${if (count == 1) "département" else "départements"} en Jaune"
+        return """
+            Vigilance météo et crues pour Samedi 26 décembre
+            Définition de la vigilance rouge
+            Nom des départements en vigilance rouge:
+            $redToday
+            Définition de la vigilance orange
+            Nom des départements en vigilance orange:
+            $orangeToday
+            \${countLabel(todayYellowCount)}
+            Définition de la vigilance jaune
+            Nom des départements en vigilance jaune:
+            $yellowToday
+            Vigilance météo et crues pour Dimanche 27 décembre
+            Définition de la vigilance rouge
+            Nom des départements en vigilance rouge:
+            $redTomorrow
+            Définition de la vigilance orange
+            Nom des départements en vigilance orange:
+            \${countLabel(tomorrowYellowCount)}
+            Définition de la vigilance jaune
+            Nom des départements en vigilance jaune:
+            $yellowTomorrow
+        """.trimIndent()
+    }
 
     @Test
     fun returnsRedWhenDepartmentIsInCurrentRedList() {
