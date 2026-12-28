@@ -73,7 +73,7 @@ object OpenMeteoClient {
         }
     })
 
-    internal fun decode(json: JSONObject, timezone: String): WeatherSnapshot {
+    private fun decode(json: JSONObject, timezone: String): WeatherSnapshot {
         val array = json.optJSONArray("hourly") ?: JSONArray()
         val hours = buildList {
             for (i in 0 until array.length()) {
