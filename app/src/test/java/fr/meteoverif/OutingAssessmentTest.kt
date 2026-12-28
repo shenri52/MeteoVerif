@@ -656,7 +656,7 @@ class OutingAssessmentTest {
         )
         assertTrue(details.contains("Pluie : Météo-France"))
         assertFalse(details.contains("Pluie prévue :"))
-        assertTrue(details.contains(persistentRainNote))
+        assertTrue("Preuve de persistance absente : $details", details.contains(persistentRainNote))
         assertFalse(details.contains("Type de précipitation non identifié"))
         assertFalse(details.contains("Autres indicateurs"))
     }
