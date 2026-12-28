@@ -171,17 +171,22 @@ internal object MeteoFranceVigilanceClient {
         ).find(countSection)?.groupValues?.getOrNull(1)?.toIntOrNull()
 
         // Only inspect the actual yellow-department list. Never search unrelated
-        // text later in the bulletin for a department code.
-        if (yellowListStart == null) return if (yellowCount == 0) DepartmentVigilance.GREEN else null
-        val yellowEnd = listOf(
-            dayText.indexOf("Définition de la vigilance verte", yellowListStart, ignoreCase = true),
-            dayText.indexOf("Nom des départements en vigilance verte", yellowListStart, ignoreCase = true),
-            dayText.indexOf("Votre vigilance en outre-mer", yellowListStart, ignoreCase = true)
-        ).filter { it >= 0 }.minOrNull() ?: dayText.length
-        val yellow = dayText.substring(yellowListStart, yellowEnd)
-        val listedYellowCount = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
-            .findAll(yellow).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().count()
-        if (yellowCount != null && listedYellowCount != yellowCount) return null
+        // text later in the bulletin for a department code. A missing list is acceptable
+        // only when the official count explicitly says that no department is yellow.
+        if (yellowListStart == null && yellowCount != 0) return null
+        val yellow = yellowListStart?.let { listStart ->
+            val yellowEnd = listOf(
+                dayText.indexOf("Définition de la vigilance verte", listStart, ignoreCase = true),
+                dayText.indexOf("Nom des départements en vigilance verte", listStart, ignoreCase = true),
+                dayText.indexOf("Votre vigilance en outre-mer", listStart, ignoreCase = true)
+            ).filter { it >= 0 }.minOrNull() ?: dayText.length
+            dayText.substring(listStart, yellowEnd)
+        }.orEmpty()
+        if (yellowListStart != null) {
+            val listedYellowCount = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
+                .findAll(yellow).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().count()
+            if (yellowCount != null && listedYellowCount != yellowCount) return null
+        }
 
         return when {
             codePattern.containsMatchIn(red) -> DepartmentVigilance.RED
