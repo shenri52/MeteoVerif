@@ -188,7 +188,7 @@ class OutingAssessmentTest {
         )
         val assessment = hour(rainCount = 5, dryCount = 4, signals = signals)
         // Both Météo-France products count as one wet family, not two separate votes.
-        // The other three independent families are dry, so 75% remains possible.
+        // The three other independent families are dry; one wet family still warrants precautions.
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
     }
 
@@ -327,7 +327,7 @@ class OutingAssessmentTest {
         )
     }
 
-    @Test fun insufficientCompatibleThermalCoverageNeverProducesAReassuringAdvice() {
+    @Test fun twoCompatibleThermalFamiliesAreSufficientForAnAdvice() {
         assertEquals(
             OutingAdvice.FAVORABLE,
             OutingAssessment.evaluate(hour(thermalCount = 2))
@@ -350,7 +350,7 @@ class OutingAssessmentTest {
         assertFalse(text.contains("vent"))
     }
 
-    @Test fun yellowOfficialVigilanceIsExplainedAsTheMinimumRiskLevel() {
+    @Test fun yellowOfficialVigilanceIsExplainedAsTheOfficialRiskLevel() {
         val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
         val model = ModelComfortRisk(
             "AROME", start, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW,
@@ -387,7 +387,7 @@ class OutingAssessmentTest {
     @Test fun anInconsistentRiskBelowOfficialVigilanceCannotProduceAnOutingAdvice() {
         assertEquals(
             OutingAdvice.AVOID,
-            OutingAssessment.evaluate(hour(, official = DepartmentVigilance.RED))
+            OutingAssessment.evaluate(hour(official = DepartmentVigilance.RED))
         )
     }
 }
