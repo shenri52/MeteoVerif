@@ -2224,7 +2224,7 @@ class MainActivity : Activity() {
                     val centerX = (left + right) / 2f
                     // Une case sans température est affichée avec un tiret :
                     // elle ne doit jamais recevoir de goutte ni de quantité.
-                    if (temperature != null && rainExpected) {
+                    if (shouldShowRainDrop(temperature != null, rainExpected, amountText)) {
                         paint.color = Color.rgb(15, 105, 220)
                         val radius = dp(4).toFloat()
                         paint.textSize = dp(7).toFloat()
