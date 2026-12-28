@@ -422,7 +422,7 @@ class ComfortRiskAssessmentTest {
         val first = input(
             provider = "AROME",
             validAt = t0,
-            precipitationMm = 0.2,
+            precipitationMm = 0.6,
             precipitationStartAt = t0,
             precipitationEndAt = t0.plusSeconds(3600L)
         )
