@@ -246,6 +246,45 @@ internal object OutingAssessment {
         return result
     }
 
+    private fun consolidateRainEvidence(evidence: List<String>): List<String> {
+        val intensityPattern = Regex(
+            "Intensité moyenne sur ([0-9]+(?:\\.[0-9]+)?) h : ([0-9]+(?:\\.[0-9]+)?) mm/h\\."
+        )
+        return evidence.groupBy { it.substringBefore(" : ") }.map { (providerLabel, entries) ->
+            val provider = providerLabel.removePrefix("Pluie — ")
+            val intensitiesByDuration = mutableMapOf<Double, MutableSet<Double>>()
+            val otherNotes = mutableListOf<String>()
+            entries.forEach { entry ->
+                val content = entry.substringAfter(" : ", "")
+                val matches = intensityPattern.findAll(content).toList()
+                matches.forEach { match ->
+                    val duration = match.groupValues[1].toDouble()
+                    val intensity = match.groupValues[2].toDouble()
+                    intensitiesByDuration.getOrPut(duration) { linkedSetOf() }.add(intensity)
+                }
+                val remainder = intensityPattern.replace(content, "")
+                    .trim().trim('.', ' ')
+                if (remainder.isNotBlank()) otherNotes += remainder
+            }
+            val details = mutableListOf<String>()
+            intensitiesByDuration.toSortedMap().forEach { (duration, values) ->
+                val sorted = values.sorted()
+                val durationLabel = if (duration == 1.0) "1 h" else
+                    "%.1f h".format(Locale.FRANCE, duration)
+                val intensityLabel = if (sorted.size == 1) {
+                    "%.1f mm/h".format(Locale.FRANCE, sorted.single())
+                } else {
+                    "de %.1f à %.1f mm/h selon les heures".format(
+                        Locale.FRANCE, sorted.first(), sorted.last()
+                    )
+                }
+                details += "Intensité moyenne sur $durationLabel : $intensityLabel."
+            }
+            details += otherNotes.distinct()
+            "Pluie — $provider : ${details.joinToString(" ")}"
+        }
+    }
+
     /** Lists only the measured indicators that actually contributed to the advice downgrade. */
     fun details(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (hours.isEmpty()) return "Aucune donnée exploitable pour cette période."
@@ -351,10 +390,13 @@ internal object OutingAssessment {
                 lines += "Confort thermique : ${thermalWorst.label.lowercase(Locale.FRENCH)}."
             }
 
-            // Includes every contributing model category, including providers excluded
-            // from the hourly family vote. The caller filters out neutral/non-contributing
-            // signals and technical notes that add no useful explanation.
-            lines += comfortEvidence.filterNot { it.startsWith("Thermique —") }
+            // Keep every contributing provider, but consolidate repeated hourly rain
+            // notes from the same provider into one readable line for the whole window.
+            val rainEvidence = comfortEvidence.filter { it.startsWith("Pluie —") }
+            lines += comfortEvidence.filterNot {
+                it.startsWith("Thermique —") || it.startsWith("Pluie —")
+            }
+            lines += consolidateRainEvidence(rainEvidence)
 
             if (weatherOnlyHours.any { it.dangerousPhenomenon } &&
                 comfortEvidence.none { it.startsWith("Phénomène —") }
