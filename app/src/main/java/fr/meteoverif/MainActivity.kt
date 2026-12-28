@@ -879,7 +879,24 @@ class MainActivity : Activity() {
                 panel.addView(justifiedLabel(
                     OutingAssessment.explanation(window.hours, window.advice),
                     10f, muted
-                ).apply { setPadding(0, dp(4), 0, 0) })
+                ).apply { setPadding(0, dp(4), 0, dp(3)) })
+                val whyDetails = justifiedLabel(
+                    OutingAssessment.details(window.hours, window.advice),
+                    10f, muted
+                ).apply {
+                    visibility = android.view.View.GONE
+                    setPadding(0, dp(3), 0, dp(2))
+                }
+                val whyToggle = label("Pourquoi ?  ▾", 10f, blue, true).apply {
+                    setPadding(0, dp(4), 0, 0)
+                    setOnClickListener {
+                        val expanded = whyDetails.visibility != android.view.View.VISIBLE
+                        whyDetails.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                        text = if (expanded) "Pourquoi ?  ▴" else "Pourquoi ?  ▾"
+                    }
+                }
+                panel.addView(whyToggle)
+                panel.addView(whyDetails)
                 container.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
                 })
