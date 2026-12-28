@@ -457,7 +457,7 @@ class OutingAssessmentTest {
         assertFalse(text.contains("vent"))
     }
 
-    @Test fun yellowOfficialVigilanceIsExplainedAsTheOfficialRiskLevel() {
+    @Test fun yellowOfficialVigilanceIsExplainedWithItsOfficialLabel() {
         val neutral = PhenomenonAssessment(ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW, false)
         val model = ModelComfortRisk(
             "AROME", start, ComfortLevel.FAVORABLE, RiskLevel.VERY_LOW,
@@ -468,8 +468,8 @@ class OutingAssessmentTest {
             DepartmentVigilance.YELLOW, false, listOf(model)
         )
         val text = ComfortRiskNarratives.risk(listOf(assessment), RiskLevel.MODERATE)
-        assertTrue(text.contains("Météo-France : jaune"))
-        assertTrue(text.contains("reprend la vigilance officielle"))
+        assertTrue(text.contains("Vigilance officielle Météo-France : jaune"))
+        assertFalse(text.contains("risque"))
     }
 
     @Test fun comfortExplanationNamesTheThermalDriverAndItsEvidence() {
