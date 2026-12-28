@@ -92,62 +92,72 @@ class MainActivity : Activity() {
 
             // Le broadcast est reçu sur le fil principal : copie et vérifications sur le worker.
             val pendingResult = goAsync()
-            worker.execute {
-                val manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                val verifiedFile = java.io.File(cacheDir, "updates/MeteoVerif-update-install.apk")
-                var verifiedUri: android.net.Uri? = null
-                var failureMessage: String? = null
-                try {
-                    val uri = manager.getUriForDownloadedFile(id)
-                    if (uri == null) {
-                        failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
-                    } else {
-                        verifiedFile.parentFile?.mkdirs()
-                        val copyResult = contentResolver.openInputStream(uri)?.use { input ->
-                            verifiedFile.outputStream().use { output ->
-                                BoundedIo.copyAndSha256(input, output, 150L * 1024L * 1024L)
+            try {
+                worker.execute {
+                    val verifiedFile = java.io.File(cacheDir, "updates/MeteoVerif-update-install.apk")
+                    var manager: android.app.DownloadManager? = null
+                    var verifiedUri: android.net.Uri? = null
+                    var failureMessage: String? = null
+                    try {
+                        manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                        val uri = manager.getUriForDownloadedFile(id)
+                        if (uri == null) {
+                            failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
+                        } else {
+                            verifiedFile.parentFile?.mkdirs()
+                            val copyResult = contentResolver.openInputStream(uri)?.use { input ->
+                                verifiedFile.outputStream().use { output ->
+                                    BoundedIo.copyAndSha256(input, output, 150L * 1024L * 1024L)
+                                }
+                            }
+                            if (copyResult == null || copyResult.first <= 0L) {
+                                failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
+                            } else if (!verifyDownloadedUpdate(
+                                    verifiedFile,
+                                    prefs.getString("update_expected_sha256", null),
+                                    copyResult.second
+                                )) {
+                                failureMessage = "Mise à jour refusée : empreinte ou signature Android non reconnue."
+                            } else {
+                                verifiedUri = androidx.core.content.FileProvider.getUriForFile(
+                                    this@MainActivity,
+                                    "$packageName.fileprovider",
+                                    verifiedFile
+                                )
+                                prefs.edit().putString("pending_update_uri", verifiedUri.toString())
+                                    .putBoolean("update_permission_prompted", false).apply()
                             }
                         }
-                        if (copyResult == null || copyResult.first <= 0L) {
-                            failureMessage = "Téléchargement de la mise à jour impossible ou trop volumineux."
-                        } else if (!verifyDownloadedUpdate(
-                                verifiedFile,
-                                prefs.getString("update_expected_sha256", null),
-                                copyResult.second
-                            )) {
-                            failureMessage = "Mise à jour refusée : empreinte ou signature Android non reconnue."
-                        } else {
-                            verifiedUri = androidx.core.content.FileProvider.getUriForFile(
-                                this@MainActivity,
-                                "$packageName.fileprovider",
-                                verifiedFile
-                            )
-                            prefs.edit().putString("pending_update_uri", verifiedUri.toString())
-                                .putBoolean("update_permission_prompted", false).apply()
+                    } catch (_: Exception) {
+                        failureMessage = "Impossible de préparer l'installation sécurisée."
+                    } finally {
+                        if (failureMessage != null) {
+                            runCatching { verifiedFile.delete() }
+                            runCatching { manager?.remove(id) }
+                            runCatching {
+                                prefs.edit().remove("update_download_id").remove("pending_update_uri")
+                                    .remove("update_expected_sha256").remove("update_permission_prompted").apply()
+                            }
+                        }
+                        // Always acknowledge the asynchronous broadcast, even if cleanup fails.
+                        pendingResult.finish()
+                    }
+
+                    // The broadcast is finished before posting UI work; the system deadline
+                    // does not include waiting for the main thread.
+                    mainHandler.post {
+                        if (isFinishing || isDestroyed) return@post
+                        if (failureMessage != null) {
+                            android.widget.Toast.makeText(this@MainActivity, failureMessage, android.widget.Toast.LENGTH_LONG).show()
+                        } else if (verifiedUri != null) {
+                            installPendingUpdateIfAllowed()
                         }
                     }
-                } catch (_: Exception) {
-                    failureMessage = "Impossible de préparer l'installation sécurisée."
-                } finally {
-                    if (failureMessage != null) {
-                        runCatching { verifiedFile.delete() }
-                        manager.remove(id)
-                        prefs.edit().remove("update_download_id").remove("pending_update_uri")
-                            .remove("update_expected_sha256").remove("update_permission_prompted").apply()
-                    }
                 }
-
-                // Finish the broadcast as soon as file verification is complete; do not
-                // keep its deadline open while waiting for the UI thread to process the result.
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
                 pendingResult.finish()
-                mainHandler.post {
-                    if (isFinishing || isDestroyed) return@post
-                    if (failureMessage != null) {
-                        android.widget.Toast.makeText(this@MainActivity, failureMessage, android.widget.Toast.LENGTH_LONG).show()
-                    } else if (verifiedUri != null) {
-                        installPendingUpdateIfAllowed()
-                    }
-                }
+                prefs.edit().remove("update_download_id").apply()
+                android.widget.Toast.makeText(this@MainActivity, "Impossible de préparer l'installation sécurisée.", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
