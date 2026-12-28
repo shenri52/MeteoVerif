@@ -268,7 +268,23 @@ internal object OutingAssessment {
         val weatherOnlyHours = hours.map { it.copy(officialVigilance = DepartmentVigilance.GREEN) }
         val weatherOnlyWorst = weatherOnlyHours.map(::evaluate)
             .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
-        val weatherFactorsContributed = weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank
+        val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
+        weatherOnlyHours.forEach { hour ->
+            hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
+                val hourlyAmount = signals.mapNotNull {
+                    it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
+                }.maxOrNull()
+                if (hourlyAmount != null) {
+                    cumulativeRainByFamily[family] =
+                        (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
+                }
+            }
+        }
+        val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
+            weatherOnlyWorst == OutingAdvice.FAVORABLE &&
+            cumulativeRainByFamily.values.any { it > 1.0 }
+        val weatherFactorsContributed =
+            weatherOnlyWorst.rank >= OutingAdvice.WITH_PRECAUTIONS.rank || cumulativeRainTriggered
 
         if (weatherFactorsContributed) {
             val rainSignals = weatherOnlyHours.flatMap { it.modelSignals }.filter { signal ->
@@ -288,23 +304,6 @@ internal object OutingAssessment {
                 }
             }
 
-            val cumulativeRainByFamily = mutableMapOf<WeatherModelFamily, Double>()
-            weatherOnlyHours.forEach { hour ->
-                hour.modelSignals.groupBy { it.family }.forEach { (family, signals) ->
-                    val hourlyAmount = signals.mapNotNull {
-                        it.rainAmountMm?.takeIf { amount -> amount.isFinite() && amount >= 0.0 }
-                    }.maxOrNull()
-                    if (hourlyAmount != null) {
-                        cumulativeRainByFamily[family] =
-                            (cumulativeRainByFamily[family] ?: 0.0) + hourlyAmount
-                    }
-                }
-            }
-            val hourlyWorst = weatherOnlyHours.map(::evaluate)
-                .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
-            val cumulativeRainTriggered = advice == OutingAdvice.WITH_PRECAUTIONS &&
-                hourlyWorst == OutingAdvice.FAVORABLE &&
-                cumulativeRainByFamily.values.any { it > 1.0 }
             if (cumulativeRainTriggered) {
                 val totals = cumulativeRainByFamily.filterValues { it > 1.0 }
                     .entries.sortedByDescending { it.value }
