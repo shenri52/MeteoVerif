@@ -43,6 +43,20 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(hour(comfort = ComfortLevel.FAVORABLE)))
     }
 
+    @Test fun outingExplanationIsShortAndDetailsExplainTheEvidenceSeparately() {
+        val signals = listOf(
+            OutingModelSignal(WeatherModelFamily.METEO_FRANCE, true, 35.0, true, true, 0.8, 0.8),
+            OutingModelSignal(WeatherModelFamily.ECMWF, false, 20.0, true, true, 0.0, 0.0)
+        )
+        val assessment = hour(maxWind = 35.0, signals = signals)
+        val short = OutingAssessment.explanation(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
+        val details = OutingAssessment.details(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
+        assertTrue(short.split(Regex("\\s+")).size <= 20)
+        assertTrue(details.contains("Vigilance officielle Météo-France"))
+        assertTrue(details.contains("Pluie significative"))
+        assertTrue(details.contains("Vent maximal prévu"))
+    }
+
     @Test fun yellowOfficialVigilanceMeansPrecautions() {
         assertEquals(
             OutingAdvice.WITH_PRECAUTIONS,
