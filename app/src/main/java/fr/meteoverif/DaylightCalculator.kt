@@ -9,8 +9,6 @@ import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.tan
 import kotlin.math.asin
-import kotlin.math.toRadians
-import kotlin.math.toDegrees
 
 /**
  * Approximate sunrise and sunset using the NOAA solar-position equations.
@@ -51,26 +49,26 @@ internal object DaylightCalculator {
         val approximateTime = dayOfYear + ((if (sunrise) 6.0 else 18.0) - longitudeHour) / 24.0
         val meanAnomaly = 0.9856 * approximateTime - 3.289
         val trueLongitude = normalizeDegrees(
-            meanAnomaly + 1.916 * sin(toRadians(meanAnomaly)) +
-                0.020 * sin(toRadians(2.0 * meanAnomaly)) + 282.634
+            meanAnomaly + 1.916 * sin(Math.toRadians(meanAnomaly)) +
+                0.020 * sin(Math.toRadians(2.0 * meanAnomaly)) + 282.634
         )
         var rightAscension = normalizeDegrees(
-            toDegrees(kotlin.math.atan(0.91764 * tan(toRadians(trueLongitude))))
+            Math.toDegrees(kotlin.math.atan(0.91764 * tan(Math.toRadians(trueLongitude))))
         )
         val longitudeQuadrant = floor(trueLongitude / 90.0) * 90.0
         val rightAscensionQuadrant = floor(rightAscension / 90.0) * 90.0
         rightAscension = (rightAscension + longitudeQuadrant - rightAscensionQuadrant) / 15.0
 
-        val sinDeclination = 0.39782 * sin(toRadians(trueLongitude))
+        val sinDeclination = 0.39782 * sin(Math.toRadians(trueLongitude))
         val cosDeclination = cos(asin(sinDeclination))
-        val denominator = cosDeclination * cos(toRadians(latitude))
+        val denominator = cosDeclination * cos(Math.toRadians(latitude))
         if (denominator == 0.0) return null
         val cosHourAngle = (
-            cos(toRadians(90.833)) - sinDeclination * sin(toRadians(latitude))
+            cos(Math.toRadians(90.833)) - sinDeclination * sin(Math.toRadians(latitude))
         ) / denominator
         if (cosHourAngle !in -1.0..1.0) return null
 
-        val hourAngleDegrees = toDegrees(acos(cosHourAngle))
+        val hourAngleDegrees = Math.toDegrees(acos(cosHourAngle))
         val hourAngle = (if (sunrise) 360.0 - hourAngleDegrees else hourAngleDegrees) / 15.0
         val localMeanTime = hourAngle + rightAscension - 0.06571 * approximateTime - 6.622
         val utcHour = ((localMeanTime - longitudeHour) % 24.0 + 24.0) % 24.0
