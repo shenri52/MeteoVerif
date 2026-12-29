@@ -866,6 +866,10 @@ class MainActivity : Activity() {
                 val forecast = forecastsByProvider[source.first]?.get(instant.toString())
                 val modelAssessment = modelHour.models.firstOrNull { it.provider == source.first }
                 val rainExpected = rainByProvider[source.first]?.get(instant)
+                // Only genuine one-hour intervals may vote in hourly outing advice.
+                // Three-hour accumulations remain available to comfort assessment,
+                // which evaluates their real duration without inventing hourly values.
+                val hasHourlyPrecipitation = forecast?.precipitationIntervalSeconds == 3600L
                 val wind = forecast?.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
                 val gust = forecast?.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
                 val temperatureAvailable = forecast?.temperature?.isFinite() == true
@@ -883,8 +887,10 @@ class MainActivity : Activity() {
                         windKmh = wind,
                         temperatureAvailable = temperatureAvailable,
                         thermalAvailable = thermalAvailable,
-                        rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
-                        rainAmountMm = forecast?.precipitationMmValidated,
+                        rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour
+                            ?.takeIf { hasHourlyPrecipitation },
+                        rainAmountMm = forecast?.precipitationMmValidated
+                            ?.takeIf { hasHourlyPrecipitation },
                         gustKmh = gust
                     )
                 }
