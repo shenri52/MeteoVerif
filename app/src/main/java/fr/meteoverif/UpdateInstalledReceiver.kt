@@ -25,10 +25,9 @@ class UpdateInstalledReceiver : BroadcastReceiver() {
             runCatching { manager?.remove(downloadId) }
         }
         runCatching {
-            File(
-                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-                "MeteoVerif-update.apk"
-            ).delete()
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let {
+                File(it, "MeteoVerif-update.apk").delete()
+            }
         }
 
         // Nettoyage indépendant de la présence de l'identifiant DownloadManager.
