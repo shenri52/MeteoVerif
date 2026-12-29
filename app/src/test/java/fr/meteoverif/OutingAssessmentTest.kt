@@ -25,9 +25,11 @@ class OutingAssessmentTest {
         isDaylight: Boolean = true,
         comfortEvidence: List<String> = emptyList()
     ): OutingHourInput {
+        // Infoclimat/GFS is excluded from the hourly family vote because its rain
+        // accumulation covers three hours; the hourly advice has four usable families.
         val families = listOf(
             WeatherModelFamily.METEO_FRANCE, WeatherModelFamily.ECMWF,
-            WeatherModelFamily.DWD, WeatherModelFamily.UKMO, WeatherModelFamily.NOAA
+            WeatherModelFamily.DWD, WeatherModelFamily.UKMO
         )
         val effectiveSignals = signals ?: families.mapIndexed { index, family ->
             val rainAvailable = index < rainCount.coerceIn(0, families.size)
