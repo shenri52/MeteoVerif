@@ -1152,7 +1152,7 @@ class MainActivity : Activity() {
                 .setTitle("MeteoVerif")
                 .setDescription("Téléchargement de la mise à jour")
                 .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "MeteoVerif-update.apk")
+                .setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, "MeteoVerif-update.apk")
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
             val id = manager.enqueue(request)
             getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
