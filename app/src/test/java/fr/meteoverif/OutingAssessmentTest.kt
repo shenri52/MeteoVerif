@@ -21,15 +21,59 @@ class OutingAssessmentTest {
         thermalCount: Int = 5,
         thermalComfort: ComfortLevel? = ComfortLevel.FAVORABLE,
         dangerousPhenomenon: Boolean = false,
-        signals: List<OutingModelSignal> = emptyList(),
+        signals: List<OutingModelSignal>? = null,
         isDaylight: Boolean = true,
         comfortEvidence: List<String> = emptyList()
-    ) = OutingHourInput(
-        at, comfort, official, rainCount, dryCount, windCount, maxWind,
-        temperatureCount, thermalCount, thermalComfort, dangerousPhenomenon, signals,
-        isDaylight = isDaylight,
-        comfortEvidence = comfortEvidence
-    )
+    ): OutingHourInput {
+        // Infoclimat/GFS is excluded from the hourly family vote because its rain
+        // accumulation covers three hours; the hourly advice has four usable families.
+        val families = listOf(
+            WeatherModelFamily.METEO_FRANCE, WeatherModelFamily.ECMWF,
+            WeatherModelFamily.DWD, WeatherModelFamily.UKMO
+        )
+        val effectiveSignals = signals ?: families.mapIndexed { index, family ->
+            val rainAvailable = index < rainCount.coerceIn(0, families.size)
+            val dry = index < dryCount.coerceIn(0, rainCount.coerceIn(0, families.size))
+            OutingModelSignal(
+                family = family,
+                rainExpected = if (rainAvailable) !dry else null,
+                windKmh = maxWind.takeIf { index < windCount.coerceIn(0, families.size) },
+                temperatureAvailable = index < temperatureCount.coerceIn(0, families.size),
+                thermalAvailable = index < thermalCount.coerceIn(0, families.size)
+            )
+        }
+        return OutingHourInput(
+            validAt = at,
+            comfort = comfort,
+            officialVigilance = official,
+            thermalComfort = thermalComfort,
+            dangerousPhenomenon = dangerousPhenomenon,
+            modelSignals = effectiveSignals,
+            isDaylight = isDaylight,
+            comfortEvidence = comfortEvidence
+        )
+    }
+
+    private fun rainSignals(
+        wetByFamily: Map<WeatherModelFamily, Pair<Double, Double>>
+    ): List<OutingModelSignal> {
+        val families = listOf(
+            WeatherModelFamily.METEO_FRANCE, WeatherModelFamily.ECMWF,
+            WeatherModelFamily.DWD, WeatherModelFamily.UKMO
+        )
+        return families.map { family ->
+            val rain = wetByFamily[family]
+            OutingModelSignal(
+                family = family,
+                rainExpected = rain != null && rain.first >= 0.3,
+                windKmh = 20.0,
+                temperatureAvailable = true,
+                thermalAvailable = true,
+                rainIntensityMmPerHour = rain?.first ?: 0.0,
+                rainAmountMm = rain?.second ?: 0.0
+            )
+        }
+    }
 
     @Test fun mapsProvidersToIndependentMeteorologicalFamilies() {
         assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("Météo-France"))
@@ -56,7 +100,7 @@ class OutingAssessmentTest {
         assertTrue(short.split(Regex("\\s+")).size <= 20)
         assertFalse(details.contains("Vigilance officielle"))
         assertTrue(details.contains("Pluie prévue"))
-        assertTrue(details.contains("Vent prévu : 35 km/h"))
+        assertTrue(details.contains("Vent maximal prévu toutes sources : 35 km/h"))
     }
 
     @Test fun confirmedDangerousPhenomenonIsNotHiddenWhenVigilanceIsUnavailable() {
@@ -747,4 +791,127 @@ class OutingAssessmentTest {
             OutingAssessment.evaluate(hour(official = DepartmentVigilance.RED))
         )
     }
+
+    @Test fun subThresholdDrizzleBelowOneMillimetreDoesNotDowngradeAWindow() {
+        val hours = (0 until 4).map { index ->
+            hour(
+                at = start.plusSeconds(index * 3600L),
+                signals = rainSignals(mapOf(WeatherModelFamily.METEO_FRANCE to (0.2 to 0.2)))
+            )
+        }
+        val window = OutingAssessment.windows(hours).single()
+        assertEquals(OutingAdvice.FAVORABLE, window.advice)
+        assertTrue(OutingAssessment.explanation(hours, window.advice).contains("Bonne sortie"))
+        assertTrue(OutingAssessment.details(hours, window.advice).contains("Aucun indicateur"))
+    }
+
+    @Test fun moderateRainOverFourHoursTriggersPrecautions() {
+        val hours = (0 until 4).map { index ->
+            hour(
+                at = start.plusSeconds(index * 3600L),
+                signals = rainSignals(mapOf(WeatherModelFamily.METEO_FRANCE to (0.4 to 0.4)))
+            )
+        }
+        val window = OutingAssessment.windows(hours).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+        assertTrue(OutingAssessment.explanation(hours, window.advice).contains("pluie probable"))
+        assertTrue(OutingAssessment.details(hours, window.advice).contains("Pluie prévue"))
+    }
+
+    @Test fun severeRainFromTwoFamiliesPreservesAnIsolatedAvoidHour() {
+        val assessment = hour(
+            signals = rainSignals(
+                mapOf(
+                    WeatherModelFamily.METEO_FRANCE to (2.5 to 2.5),
+                    WeatherModelFamily.ECMWF to (2.5 to 2.5)
+                )
+            )
+        )
+        val window = OutingAssessment.windows(listOf(assessment)).single()
+        assertEquals(OutingAdvice.AVOID, window.advice)
+        assertTrue(window.isIsolatedHazard)
+        assertEquals(3600L, window.endExclusive.epochSecond - window.start.epochSecond)
+    }
+
+    @Test fun severeRainFromOnlyOneFamilyTriggersPrecautionsNotAvoid() {
+        val assessment = hour(
+            signals = rainSignals(
+                mapOf(WeatherModelFamily.METEO_FRANCE to (2.5 to 2.5))
+            )
+        )
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+    }
+
+    @Test fun threeHourRainAccumulationCannotConfirmAnHourlySevereRainSignal() {
+        val hourlySignals = rainSignals(
+            mapOf(WeatherModelFamily.METEO_FRANCE to (2.5 to 2.5))
+        )
+        val threeHourSource = OutingModelSignal(
+            family = WeatherModelFamily.NOAA,
+            rainExpected = null,
+            windKmh = 20.0,
+            temperatureAvailable = true,
+            thermalAvailable = true,
+            rainIntensityMmPerHour = null,
+            rainAmountMm = null
+        )
+        val assessment = hour(signals = hourlySignals + threeHourSource)
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+    }
+
+
+    @Test fun cumulativeSubThresholdRainIsExplicitlyExplainedWhenItDowngradesAWindow() {
+        val hours = (0 until 4).map { index ->
+            hour(
+                at = start.plusSeconds(index * 3600L),
+                signals = rainSignals(mapOf(WeatherModelFamily.METEO_FRANCE to (0.29 to 0.29)))
+            )
+        }
+        val window = OutingAssessment.windows(hours).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+        assertTrue(OutingAssessment.explanation(hours, window.advice).contains("cumul de pluie > 1 mm"))
+        assertTrue(OutingAssessment.details(hours, window.advice).contains("Cumul de pluie prévu"))
+    }
+
+    @Test fun favourableAdviceDoesNotListUntriggeredAdverseFactors() {
+        val assessment = hour()
+        assertEquals(
+            "Bonne sortie : conditions globalement favorables.",
+            OutingAssessment.explanation(listOf(assessment), OutingAdvice.FAVORABLE)
+        )
+        assertTrue(
+            OutingAssessment.details(listOf(assessment), OutingAdvice.FAVORABLE)
+                .contains("Aucun indicateur météo n'a déclassé cet avis.")
+        )
+    }
+
+
+    @Test fun maximumWindFromOneSourceIsNotMaskedByLowerOtherModels() {
+        val signals = rainSignals(emptyMap()).mapIndexed { index, signal ->
+            signal.copy(windKmh = if (index == 0) 29.0 else 20.0)
+        }
+        val assessment = hour(signals = signals)
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+        assertTrue(
+            OutingAssessment.details(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
+                .contains("Vent maximal prévu toutes sources : 29 km/h")
+        )
+    }
+
+    @Test fun vigilanceIsEvaluatedForEachDateAcrossMidnight() {
+        val firstDay = Instant.parse("2026-12-26T22:00:00Z")
+        val secondDay = Instant.parse("2026-12-27T00:00:00Z")
+        val hours = listOf(
+            hour(at = firstDay, official = DepartmentVigilance.GREEN),
+            hour(at = firstDay.plusSeconds(3600L), official = DepartmentVigilance.GREEN),
+            hour(at = secondDay, official = DepartmentVigilance.ORANGE),
+            hour(at = secondDay.plusSeconds(3600L), official = DepartmentVigilance.ORANGE)
+        )
+        val windows = OutingAssessment.windows(hours)
+        assertEquals(2, windows.size)
+        assertEquals(OutingAdvice.FAVORABLE, windows[0].advice)
+        assertEquals(OutingAdvice.AVOID, windows[1].advice)
+        assertEquals(secondDay, windows[1].start)
+    }
+
 }

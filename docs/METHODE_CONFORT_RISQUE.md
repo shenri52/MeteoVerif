@@ -265,6 +265,7 @@ Les règles ci-dessous sont traitées comme un ensemble : le confort et la vigil
 - Les vitesses instantanées Open-Meteo restent visibles comme signaux indépendants, mais ne reçoivent pas artificiellement un niveau Beaufort.
 - Les rafales restent séparées du vent moyen. Une rafale d'environ 100 km/h ou plus conserve le signal fort déjà retenu ; aucune classe intermédiaire nouvelle n'est inventée.
 - Le seuil de 28 km/h de l'Avis de sortie (bascule dès 29 km/h) reste un repère de confort opérationnel, pas un seuil de danger officiel. Le maximum brut n'est pas moyenné pour masquer un modèle défavorable.
+- Dans l'Avis de sortie, ce seuil est appliqué au vent maximal à 10 m rapporté par l'ensemble des sources horaires disponibles ; l'affichage précise « vent maximal prévu toutes sources ». Cette comparaison conservatrice ne prétend pas rendre homogènes les définitions des fournisseurs et ne constitue pas une moyenne de vent ni une classe Beaufort.
 
 ### Confort thermique
 - L'Humidex est calculé strictement au-dessus de 15 °C si température et humidité sont valides. Il sert au classement du confort, pas à un score de risque : le risque affiché provient exclusivement de la vigilance officielle.

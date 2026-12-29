@@ -866,6 +866,10 @@ class MainActivity : Activity() {
                 val forecast = forecastsByProvider[source.first]?.get(instant.toString())
                 val modelAssessment = modelHour.models.firstOrNull { it.provider == source.first }
                 val rainExpected = rainByProvider[source.first]?.get(instant)
+                // Only genuine one-hour intervals may vote in hourly outing advice.
+                // Three-hour accumulations remain available to comfort assessment,
+                // which evaluates their real duration without inventing hourly values.
+                val hasHourlyPrecipitation = forecast?.precipitationIntervalSeconds == 3600L
                 val wind = forecast?.windKmh?.takeIf { it.isFinite() && it >= 0.0 }
                 val gust = forecast?.gustKmh?.takeIf { it.isFinite() && it >= 0.0 }
                 val temperatureAvailable = forecast?.temperature?.isFinite() == true
@@ -883,26 +887,18 @@ class MainActivity : Activity() {
                         windKmh = wind,
                         temperatureAvailable = temperatureAvailable,
                         thermalAvailable = thermalAvailable,
-                        rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour,
-                        rainAmountMm = forecast?.precipitationMmValidated,
+                        rainIntensityMmPerHour = forecast?.rainIntensityMmPerHour
+                            ?.takeIf { hasHourlyPrecipitation },
+                        rainAmountMm = forecast?.precipitationMmValidated
+                            ?.takeIf { hasHourlyPrecipitation },
                         gustKmh = gust
                     )
                 }
             }
-            val rainSignals = modelSignals.mapNotNull { it.rainExpected }
-            val winds = modelSignals.mapNotNull { it.windKmh }
-            val temperatures = modelSignals.filter { it.temperatureAvailable }
-            val thermalModels = modelSignals.filter { it.thermalAvailable }
             OutingHourInput(
                 validAt = instant,
                 comfort = modelHour.comfort,
                 officialVigilance = modelHour.officialVigilance,
-                rainModelCount = rainSignals.size,
-                dryModelCount = rainSignals.count { !it },
-                windModelCount = winds.size,
-                maxWindKmh = winds.maxOrNull(),
-                temperatureModelCount = temperatures.size,
-                thermalModelCount = thermalModels.size,
                 thermalComfort = modelHour.models.mapNotNull { it.temperature.comfort }
                     .maxByOrNull { it.rank },
                 dangerousPhenomenon = modelHour.models.any {
@@ -1156,7 +1152,7 @@ class MainActivity : Activity() {
                 .setTitle("MeteoVerif")
                 .setDescription("Téléchargement de la mise à jour")
                 .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "MeteoVerif-update.apk")
+                .setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, "MeteoVerif-update.apk")
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
             val id = manager.enqueue(request)
             getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
@@ -1556,6 +1552,35 @@ class MainActivity : Activity() {
         refreshWeather(forceRefresh = true)
     }
 
+    private fun loadForecastSource(
+        emptyMessage: String,
+        loader: () -> List<ForecastCardData>
+    ): Pair<List<ForecastCardData>, String> = try {
+        val forecasts = loader()
+        forecasts to if (forecasts.isEmpty()) emptyMessage else ""
+    } catch (error: Exception) {
+        emptyList<ForecastCardData>() to "Source indisponible : ${error.message ?: "erreur réseau"}"
+    }
+
+    /** Shared conversion for the four Open-Meteo model endpoints. */
+    private fun loadOpenMeteoSource(
+        latitude: Double,
+        longitude: Double,
+        timezone: String,
+        model: String,
+        forceRefresh: Boolean
+    ): List<ForecastCardData> =
+        OpenMeteoClient.fetchCached(this, latitude, longitude, timezone, model, forceRefresh)
+            .hourly.map {
+                ForecastCardData(
+                    it.time, it.temperature, it.humidityPercent, it.windKmh,
+                    it.precipitationMm, it.precipitationProbability, it.feelsLike,
+                    it.weatherCode?.let { code -> OpenMeteoClient.description(code) },
+                    it.validAt.toString(), it.gustKmh, it.validAt.toString(),
+                    it.validAt.minusSeconds(3600).toString()
+                )
+            }
+
     private fun refreshWeather(forceRefresh: Boolean = false) {
         if (refreshInProgress) return
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -1574,101 +1599,130 @@ class MainActivity : Activity() {
         weatherStatus.text = "Mise à jour des prévisions…"
         providersContainer.removeAllViews()
         worker.execute {
-            val periodStart = java.time.ZonedDateTime.now(SafeTimeZone.from(timezone)).withMinute(0).withSecond(0).withNano(0).toInstant()
-            val periodEnd = periodStart.plusSeconds(24 * 3600)
-            var infoclimatForecasts = emptyList<ForecastCardData>()
-            var aromeForecasts = emptyList<ForecastCardData>()
-            var arpegeForecasts = emptyList<ForecastCardData>()
-            var iconForecasts = emptyList<ForecastCardData>()
-            var metNorwayForecasts = emptyList<ForecastCardData>()
-            var ukmoForecasts = emptyList<ForecastCardData>()
-            var infoclimatStatus = ""
-            var aromeStatus = ""
-            var arpegeStatus = ""
-            var iconStatus = ""
-            var metNorwayStatus = ""
-            var ukmoStatus = ""
+            val periodStart = java.time.ZonedDateTime.now(SafeTimeZone.from(timezone))
+                .withMinute(0).withSecond(0).withNano(0).toInstant()
+            val periodEnd = periodStart.plusSeconds(24 * 3600L)
 
-            try {
-                infoclimatForecasts = InfoclimatClient.fetchCached(this, latitude, longitude, forceRefresh)
-                    .filter { !it.validAt.isBefore(periodStart) && !it.validAt.isAfter(periodEnd.plusSeconds(3 * 3600L)) }
-                    .map {
-                        ForecastCardData(formatHour(it.validAt, timezone), it.temperatureC, it.humidityPercent, it.windKmh, it.precipitationMm, null, null, "Cumul de pluie sur 3 h", it.validAt.toString(), null, it.validAt.toString(), it.validAt.minusSeconds(10800).toString(), precipitationDisplayAtStart = true)
+            // Six independent requests run concurrently. A failed provider keeps its own
+            // status and cannot prevent the other providers from returning usable data.
+            val sourceExecutor = Executors.newFixedThreadPool(6)
+            val sourceResults = try {
+                val infoclimatTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
+                    loadForecastSource("Aucune échéance exploitable.") {
+                        InfoclimatClient.fetchCached(this, latitude, longitude, forceRefresh)
+                            .filter {
+                                !it.validAt.isBefore(periodStart) &&
+                                    !it.validAt.isAfter(periodEnd.plusSeconds(3 * 3600L))
+                            }
+                            .map {
+                                ForecastCardData(
+                                    formatHour(it.validAt, timezone), it.temperatureC,
+                                    it.humidityPercent, it.windKmh, it.precipitationMm,
+                                    null, null, "Cumul de pluie sur 3 h",
+                                    it.validAt.toString(), null, it.validAt.toString(),
+                                    it.validAt.minusSeconds(10800).toString(),
+                                    precipitationDisplayAtStart = true
+                                )
+                            }
                     }
-                if (infoclimatForecasts.isEmpty()) infoclimatStatus = "Aucune échéance exploitable."
-            } catch (error: Exception) {
-                infoclimatStatus = "Source indisponible : ${error.message ?: "erreur réseau"}"
+                }
+                val aromeTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
+                    loadForecastSource("Aucune échéance horaire disponible.") {
+                        loadOpenMeteoSource(
+                            latitude, longitude, timezone,
+                            "meteofrance_arome_france_hd", forceRefresh
+                        )
+                    }
+                }
+                val arpegeTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
+                    loadForecastSource("Aucune échéance horaire disponible.") {
+                        loadOpenMeteoSource(
+                            latitude, longitude, timezone,
+                            "meteofrance_arpege_europe", forceRefresh
+                        )
+                    }
+                }
+                val iconTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
+                    loadForecastSource("Aucune échéance horaire disponible.") {
+                        loadOpenMeteoSource(latitude, longitude, timezone, "icon_eu", forceRefresh)
+                    }
+                }
+                val ukmoTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
+                    loadForecastSource("Aucune échéance horaire disponible.") {
+                        loadOpenMeteoSource(
+                            latitude, longitude, timezone,
+                            "ukmo_global_deterministic_10km", forceRefresh
+                        )
+                    }
+                }
+                val metNorwayTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
+                    loadForecastSource("Aucune échéance exploitable.") {
+                        MetNorwayClient.fetchCached(this, latitude, longitude, forceRefresh)
+                            .hourly
+                            .filter {
+                                !it.validAt.isBefore(periodStart) &&
+                                    it.validAt.isBefore(periodEnd.plusSeconds(3 * 3600L))
+                            }
+                            .map {
+                                ForecastCardData(
+                                    formatHour(it.validAt, timezone), it.temperatureC,
+                                    it.humidityPercent?.roundToInt(), it.windKmh,
+                                    it.precipitationMm, null, null, metNorwayDescription(it.symbolCode),
+                                    it.validAt.toString(), it.gustKmh,
+                                    it.validAt.plusSeconds(3600).toString(), it.validAt.toString(),
+                                    precipitationDisplayAtStart = true
+                                )
+                            }
+                    }
+                }
+                listOf(
+                    infoclimatTask.get(), aromeTask.get(), arpegeTask.get(),
+                    iconTask.get(), ukmoTask.get(), metNorwayTask.get()
+                )
+            } finally {
+                sourceExecutor.shutdown()
             }
 
-            try {
-                val weather = OpenMeteoClient.fetchCached(this, latitude, longitude, timezone, "meteofrance_arome_france_hd", forceRefresh)
-                aromeForecasts = weather.hourly.map {
-                    ForecastCardData(it.time, it.temperature, it.humidityPercent, it.windKmh, it.precipitationMm, it.precipitationProbability, it.feelsLike, it.weatherCode?.let { code -> OpenMeteoClient.description(code) }, it.validAt.toString(), it.gustKmh, it.validAt.toString(), it.validAt.minusSeconds(3600).toString())
-                }
-                if (aromeForecasts.isEmpty()) aromeStatus = "Aucune échéance horaire disponible."
-            } catch (error: Exception) {
-                aromeStatus = "Source indisponible : ${error.message ?: "erreur réseau"}"
-            }
-
-            try {
-                val weather = OpenMeteoClient.fetchCached(this, latitude, longitude, timezone, "meteofrance_arpege_europe", forceRefresh)
-                arpegeForecasts = weather.hourly.map {
-                    ForecastCardData(it.time, it.temperature, it.humidityPercent, it.windKmh, it.precipitationMm, it.precipitationProbability, it.feelsLike, it.weatherCode?.let { code -> OpenMeteoClient.description(code) }, it.validAt.toString(), it.gustKmh, it.validAt.toString(), it.validAt.minusSeconds(3600).toString())
-                }
-                if (arpegeForecasts.isEmpty()) arpegeStatus = "Aucune échéance horaire disponible."
-            } catch (error: Exception) {
-                arpegeStatus = "Source indisponible : ${error.message ?: "erreur réseau"}"
-            }
-
-            try {
-                val weather = OpenMeteoClient.fetchCached(this, latitude, longitude, timezone, "icon_eu", forceRefresh)
-                iconForecasts = weather.hourly.map {
-                    ForecastCardData(it.time, it.temperature, it.humidityPercent, it.windKmh, it.precipitationMm, it.precipitationProbability, it.feelsLike, it.weatherCode?.let { code -> OpenMeteoClient.description(code) }, it.validAt.toString(), it.gustKmh, it.validAt.toString(), it.validAt.minusSeconds(3600).toString())
-                }
-                if (iconForecasts.isEmpty()) iconStatus = "Aucune échéance horaire disponible."
-            } catch (error: Exception) {
-                iconStatus = "Source indisponible : ${error.message ?: "erreur réseau"}"
-            }
-
-            try {
-                val weather = OpenMeteoClient.fetchCached(this, latitude, longitude, timezone, "ukmo_global_deterministic_10km", forceRefresh)
-                ukmoForecasts = weather.hourly.map {
-                    ForecastCardData(it.time, it.temperature, it.humidityPercent, it.windKmh, it.precipitationMm, it.precipitationProbability, it.feelsLike, it.weatherCode?.let { code -> OpenMeteoClient.description(code) }, it.validAt.toString(), it.gustKmh, it.validAt.toString(), it.validAt.minusSeconds(3600).toString())
-                }
-                if (ukmoForecasts.isEmpty()) ukmoStatus = "Aucune échéance horaire disponible."
-            } catch (error: Exception) {
-                ukmoStatus = "Source indisponible : ${error.message ?: "erreur réseau"}"
-            }
-
-            try {
-                val met = MetNorwayClient.fetchCached(this, latitude, longitude, forceRefresh)
-                metNorwayForecasts = met.hourly.filter { !it.validAt.isBefore(periodStart) && it.validAt.isBefore(periodEnd.plusSeconds(3 * 3600L)) }.map {
-                    ForecastCardData(formatHour(it.validAt, timezone), it.temperatureC, it.humidityPercent?.roundToInt(), it.windKmh, it.precipitationMm, null, null, metNorwayDescription(it.symbolCode), it.validAt.toString(), it.gustKmh, it.validAt.plusSeconds(3600).toString(), it.validAt.toString(), precipitationDisplayAtStart = true)
-                }
-                if (metNorwayForecasts.isEmpty()) metNorwayStatus = "Aucune échéance exploitable."
-            } catch (error: Exception) {
-                metNorwayStatus = "Source indisponible : ${error.message ?: "erreur réseau"}"
-            }
+            val (infoclimatForecasts, infoclimatStatus) = sourceResults[0]
+            val (aromeForecasts, aromeStatus) = sourceResults[1]
+            val (arpegeForecasts, arpegeStatus) = sourceResults[2]
+            val (iconForecasts, iconStatus) = sourceResults[3]
+            val (ukmoForecasts, ukmoStatus) = sourceResults[4]
+            val (metNorwayForecasts, metNorwayStatus) = sourceResults[5]
 
             // Les comparaisons utilisent l'instant exact, pas seulement HH:mm :
             // cela évite de confondre deux échéances de dates différentes.
-            val allInstants = (infoclimatForecasts + aromeForecasts + arpegeForecasts + iconForecasts + ukmoForecasts + metNorwayForecasts)
+            val allInstants = (infoclimatForecasts + aromeForecasts + arpegeForecasts +
+                iconForecasts + ukmoForecasts + metNorwayForecasts)
                 .mapNotNull { forecast -> forecast.slotInstant }
                 .distinct()
                 .sorted()
-            fun align(forecasts: List<ForecastCardData>, instants: List<Instant> = allInstants): List<ForecastCardData> {
+
+            fun align(
+                forecasts: List<ForecastCardData>,
+                instants: List<Instant> = allInstants
+            ): List<ForecastCardData> {
                 val byInstant = forecasts.associateBy { it.slotKey }
                 return instants.map { instant ->
                     val label = formatHour(instant, timezone)
-                    byInstant[instant.toString()] ?: ForecastCardData(label, null, null, null, null, null, null, null, instant.toString())
+                    byInstant[instant.toString()]
+                        ?: ForecastCardData(label, null, null, null, null, null, null, null, instant.toString())
                 }
             }
 
             val infoclimatUpdatedAt = InfoclimatClient.lastFetchedAt(this, latitude, longitude)
-            val aromeUpdatedAt = OpenMeteoClient.lastFetchedAt(this, latitude, longitude, timezone, "meteofrance_arome_france_hd")
-            val arpegeUpdatedAt = OpenMeteoClient.lastFetchedAt(this, latitude, longitude, timezone, "meteofrance_arpege_europe")
-            val iconUpdatedAt = OpenMeteoClient.lastFetchedAt(this, latitude, longitude, timezone, "icon_eu")
-            val ukmoUpdatedAt = OpenMeteoClient.lastFetchedAt(this, latitude, longitude, timezone, "ukmo_global_deterministic_10km")
+            val aromeUpdatedAt = OpenMeteoClient.lastFetchedAt(
+                this, latitude, longitude, timezone, "meteofrance_arome_france_hd"
+            )
+            val arpegeUpdatedAt = OpenMeteoClient.lastFetchedAt(
+                this, latitude, longitude, timezone, "meteofrance_arpege_europe"
+            )
+            val iconUpdatedAt = OpenMeteoClient.lastFetchedAt(
+                this, latitude, longitude, timezone, "icon_eu"
+            )
+            val ukmoUpdatedAt = OpenMeteoClient.lastFetchedAt(
+                this, latitude, longitude, timezone, "ukmo_global_deterministic_10km"
+            )
             val metNorwayUpdatedAt = MetNorwayClient.lastFetchedAt(this, latitude, longitude)
 
             mainHandler.post {
@@ -1698,19 +1752,47 @@ class MainActivity : Activity() {
                 val infoDetail = align(infoclimatForecasts, detailInstants)
                 val metDetail = align(metNorwayForecasts, detailInstants)
                 val ukmoDetail = align(ukmoForecasts, detailInstants)
-                val comparisonSources = listOf("Météo-France" to arome, "ARPEGE" to arpege, "DWD / ICON EU" to icon, "Infoclimat" to info, "UKMO Global" to ukmo, "MET Norway" to met)
+                val comparisonSources = listOf(
+                    "Météo-France" to arome,
+                    "ARPEGE" to arpege,
+                    "DWD / ICON EU" to icon,
+                    "Infoclimat" to info,
+                    "UKMO Global" to ukmo,
+                    "MET Norway" to met
+                )
                 latestForecastSources = comparisonSources
                 renderComparison(periodStart, comparisonSources)
                 if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
-                renderProviderGrid(listOf(
-                    ProviderSection("Météo-France", "AROME HD · Open-Meteo", aromeDetail, aromeStatus, aromeUpdatedAt),
-                    ProviderSection("ARPEGE Europe", "Modèle Météo-France · 11 km · Open-Meteo", arpegeDetail, arpegeStatus, arpegeUpdatedAt),
-                    ProviderSection("ICON", "Modèle DWD · Open-Meteo", iconDetail, iconStatus, iconUpdatedAt),
-                    ProviderSection("Infoclimat", "GFS · cumuls de pluie sur 3 h", infoDetail, infoclimatStatus, infoclimatUpdatedAt),
-                    ProviderSection("UKMO · Met Office", "Modèle global 10 km · retard ~4 h", ukmoDetail, ukmoStatus, ukmoUpdatedAt),
-                    ProviderSection("MET Norway", "Modèle global ECMWF HRES", metDetail, metNorwayStatus, metNorwayUpdatedAt)
-                ))
-                weatherStatus.text = if (allInstants.isEmpty()) "Aucune échéance horaire reçue" else ""
+                renderProviderGrid(
+                    listOf(
+                        ProviderSection(
+                            "Météo-France", "AROME HD · Open-Meteo",
+                            aromeDetail, aromeStatus, aromeUpdatedAt
+                        ),
+                        ProviderSection(
+                            "ARPEGE Europe", "Modèle Météo-France · 11 km · Open-Meteo",
+                            arpegeDetail, arpegeStatus, arpegeUpdatedAt
+                        ),
+                        ProviderSection(
+                            "ICON", "Modèle DWD · Open-Meteo",
+                            iconDetail, iconStatus, iconUpdatedAt
+                        ),
+                        ProviderSection(
+                            "Infoclimat", "GFS · cumuls de pluie sur 3 h",
+                            infoDetail, infoclimatStatus, infoclimatUpdatedAt
+                        ),
+                        ProviderSection(
+                            "UKMO · Met Office", "Modèle global 10 km · retard ~4 h",
+                            ukmoDetail, ukmoStatus, ukmoUpdatedAt
+                        ),
+                        ProviderSection(
+                            "MET Norway", "Modèle global ECMWF HRES",
+                            metDetail, metNorwayStatus, metNorwayUpdatedAt
+                        )
+                    )
+                )
+                weatherStatus.text =
+                    if (allInstants.isEmpty()) "Aucune échéance horaire reçue" else ""
                 weatherStatus.visibility = if (allInstants.isEmpty()) View.VISIBLE else View.GONE
                 refreshInProgress = false
                 refreshButton.isEnabled = true
