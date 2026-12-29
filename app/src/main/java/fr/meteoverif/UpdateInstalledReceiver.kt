@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
 import java.io.File
 
 /**
@@ -16,14 +17,21 @@ class UpdateInstalledReceiver : BroadcastReceiver() {
 
         val prefs = context.getSharedPreferences("meteo_preferences", Context.MODE_PRIVATE)
         val downloadId = prefs.getLong("update_download_id", -1L)
-        if (downloadId < 0L) return
 
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-        val removed = runCatching { manager?.remove(downloadId) ?: 0 }.getOrDefault(0)
-        if (removed <= 0) return
+        // La mise à jour a été installée : supprimer l'entrée DownloadManager si elle
+        // existe encore, puis effacer aussi le fichier privé en cas d'entrée déjà expirée.
+        if (downloadId >= 0L) {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            runCatching { manager?.remove(downloadId) }
+        }
+        runCatching {
+            File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                "MeteoVerif-update.apk"
+            ).delete()
+        }
 
-        // Le fichier source est dans le répertoire externe privé de l'application.
-        // Le fichier de préparation FileProvider est dans le cache interne.
+        // Nettoyage indépendant de la présence de l'identifiant DownloadManager.
         runCatching {
             File(context.cacheDir, "updates/MeteoVerif-update-install.apk").delete()
         }
