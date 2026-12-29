@@ -19,7 +19,7 @@ class UpdateInstalledReceiver : BroadcastReceiver() {
         if (downloadId < 0L) return
 
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-        val removed = runCatching { manager?.remove(downloadId) ?: 0 }.getOrDefault(0L)
+        val removed = runCatching { manager?.remove(downloadId) ?: 0 }.getOrDefault(0)
         if (removed <= 0) return
 
         // Le fichier source est dans le répertoire externe privé de l'application.
