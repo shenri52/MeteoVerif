@@ -80,13 +80,6 @@ class OutingAssessmentTest {
         assertEquals(WeatherModelFamily.DWD, OutingAssessment.familyForProvider("DWD / ICON EU"))
         assertEquals(WeatherModelFamily.UKMO, OutingAssessment.familyForProvider("UKMO Global"))
         assertEquals(WeatherModelFamily.NOAA, OutingAssessment.familyForProvider("Infoclimat"))
-        // Exact labels emitted by MainActivity for all six displayed forecast sources.
-        assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("Météo-France"))
-        assertEquals(WeatherModelFamily.METEO_FRANCE, OutingAssessment.familyForProvider("ARPEGE"))
-        assertEquals(WeatherModelFamily.DWD, OutingAssessment.familyForProvider("DWD / ICON EU"))
-        assertEquals(WeatherModelFamily.NOAA, OutingAssessment.familyForProvider("Infoclimat"))
-        assertEquals(WeatherModelFamily.UKMO, OutingAssessment.familyForProvider("UKMO Global"))
-        assertEquals(WeatherModelFamily.ECMWF, OutingAssessment.familyForProvider("MET Norway"))
         assertEquals(null, OutingAssessment.familyForProvider("Source inconnue"))
     }
 
@@ -870,6 +863,35 @@ class OutingAssessmentTest {
             OutingAssessment.details(listOf(assessment), OutingAdvice.FAVORABLE)
                 .contains("Aucun indicateur météo n'a déclassé cet avis.")
         )
+    }
+
+
+    @Test fun maximumWindFromOneSourceIsNotMaskedByLowerOtherModels() {
+        val signals = rainSignals(emptyMap()).mapIndexed { index, signal ->
+            signal.copy(windKmh = if (index == 0) 29.0 else 20.0)
+        }
+        val assessment = hour(signals = signals)
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+        assertTrue(
+            OutingAssessment.details(listOf(assessment), OutingAdvice.WITH_PRECAUTIONS)
+                .contains("Vent maximal prévu toutes sources : 29 km/h")
+        )
+    }
+
+    @Test fun vigilanceIsEvaluatedForEachDateAcrossMidnight() {
+        val firstDay = Instant.parse("2026-12-26T22:00:00Z")
+        val secondDay = Instant.parse("2026-12-27T00:00:00Z")
+        val hours = listOf(
+            hour(at = firstDay, official = DepartmentVigilance.GREEN),
+            hour(at = firstDay.plusSeconds(3600L), official = DepartmentVigilance.GREEN),
+            hour(at = secondDay, official = DepartmentVigilance.ORANGE),
+            hour(at = secondDay.plusSeconds(3600L), official = DepartmentVigilance.ORANGE)
+        )
+        val windows = OutingAssessment.windows(hours)
+        assertEquals(2, windows.size)
+        assertEquals(OutingAdvice.FAVORABLE, windows[0].advice)
+        assertEquals(OutingAdvice.AVOID, windows[1].advice)
+        assertEquals(secondDay, windows[1].start)
     }
 
 }
