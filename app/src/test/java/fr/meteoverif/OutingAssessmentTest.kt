@@ -842,6 +842,24 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
     }
 
+    @Test fun threeHourRainAccumulationCannotConfirmAnHourlySevereRainSignal() {
+        val hourlySignals = rainSignals(
+            mapOf(WeatherModelFamily.METEO_FRANCE to (2.5 to 2.5))
+        )
+        val threeHourSource = OutingModelSignal(
+            family = WeatherModelFamily.NOAA,
+            rainExpected = null,
+            windKmh = 20.0,
+            temperatureAvailable = true,
+            thermalAvailable = true,
+            rainIntensityMmPerHour = null,
+            rainAmountMm = null
+        )
+        val assessment = hour(signals = hourlySignals + threeHourSource)
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, OutingAssessment.evaluate(assessment))
+    }
+
+
     @Test fun cumulativeSubThresholdRainIsExplicitlyExplainedWhenItDowngradesAWindow() {
         val hours = (0 until 4).map { index ->
             hour(
