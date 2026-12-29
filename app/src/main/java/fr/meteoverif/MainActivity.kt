@@ -889,20 +889,10 @@ class MainActivity : Activity() {
                     )
                 }
             }
-            val rainSignals = modelSignals.mapNotNull { it.rainExpected }
-            val winds = modelSignals.mapNotNull { it.windKmh }
-            val temperatures = modelSignals.filter { it.temperatureAvailable }
-            val thermalModels = modelSignals.filter { it.thermalAvailable }
             OutingHourInput(
                 validAt = instant,
                 comfort = modelHour.comfort,
                 officialVigilance = modelHour.officialVigilance,
-                rainModelCount = rainSignals.size,
-                dryModelCount = rainSignals.count { !it },
-                windModelCount = winds.size,
-                maxWindKmh = winds.maxOrNull(),
-                temperatureModelCount = temperatures.size,
-                thermalModelCount = thermalModels.size,
                 thermalComfort = modelHour.models.mapNotNull { it.temperature.comfort }
                     .maxByOrNull { it.rank },
                 dangerousPhenomenon = modelHour.models.any {
