@@ -67,7 +67,7 @@ internal object PrecipitationAggregation {
             val displayInstant = forecast.precipitationDisplayInstant() ?: return@mapNotNull null
             val amount = forecast.precipitationMmForDisplay ?: return@mapNotNull null
             val hour = (displayInstant.epochSecond - start.epochSecond) / 3600L
-            if (hour in 0 until hours) hour to amount else null
+            if (hour >= 0L && hour < hours) hour to amount else null
         }.toMap().values
         return visibleAmounts.takeIf { it.isNotEmpty() }?.sum()
     }
