@@ -33,6 +33,9 @@ internal object UpdateSecurity {
 
     fun isValidSha256(value: String?): Boolean = value != null && sha256Pattern.matches(value)
 
+    fun isNewerVersionCode(installed: Long, candidate: Long): Boolean =
+        installed >= 0L && candidate > installed
+
     fun sha256File(file: File): String? = runCatching {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
@@ -46,6 +49,14 @@ internal object UpdateSecurity {
         digest.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
-    fun matchesSha256(actual: String?, expected: String?): Boolean =
-        isValidSha256(actual) && isValidSha256(expected) && actual!!.equals(expected, ignoreCase = true)
+    fun matchesSha256(actual: String?, expected: String?): Boolean {
+        if (!isValidSha256(actual) || !isValidSha256(expected)) return false
+        val actualBytes = decodeSha256(actual!!)
+        val expectedBytes = decodeSha256(expected!!)
+        return MessageDigest.isEqual(actualBytes, expectedBytes)
+    }
+
+    private fun decodeSha256(value: String): ByteArray = ByteArray(32) { index ->
+        value.substring(index * 2, index * 2 + 2).toInt(16).toByte()
+    }
 }
