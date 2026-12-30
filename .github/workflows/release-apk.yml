@@ -122,7 +122,7 @@ jobs:
           APK="release-assets/MeteoVerif.apk"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK"
           KEY_CERT=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk -F': ' '/SHA256: / {gsub(":", "", $2); print tolower($2); exit}')
-          APK_CERT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/ {gsub(":", "", $2); print tolower($2); exit}')
+          APK_CERT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" | awk '/certificate SHA-256 digest/ {gsub(":", "", $0); if (match($0, /[[:xdigit:]]{64}/)) {print tolower(substr($0, RSTART, RLENGTH)); exit}}')
           PACKAGE_ID=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           EXPECTED_CERT="9c7db8b25984308c3b50898a3ac51d3aa4cacff375f9801b26890a52172c1757"
           echo "Release package id=$PACKAGE_ID"
