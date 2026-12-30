@@ -2470,6 +2470,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) {
             val requestedProviderIndexes = mutableSetOf<Int>()
             var activeProviderRequests = 0
+            lateinit var requestProvider: (Int) -> Unit
 
             fun requestNextUntriedProvider() {
                 val nextIndex = providers.indices.firstOrNull { it !in requestedProviderIndexes }
@@ -2477,25 +2478,24 @@ class MainActivity : Activity() {
                 else if (activeProviderRequests == 0) finishWith(null)
             }
 
-            fun requestProvider(index: Int) {
-                if (completed || index !in providers.indices || !requestedProviderIndexes.add(index)) return
-                activeProviderRequests++
-                fun onProviderResult(location: Location?) {
-                    if (completed) return
-                    activeProviderRequests--
-                    if (location != null) finishWith(location)
-                    else requestNextUntriedProvider()
-                }
-                try {
-                    manager.getCurrentLocation(providers[index], null, mainExecutor) { location ->
-                        onProviderResult(location)
+            requestProvider = { index ->
+                if (!completed && index in providers.indices && requestedProviderIndexes.add(index)) {
+                    activeProviderRequests++
+                    try {
+                        manager.getCurrentLocation(providers[index], null, mainExecutor) { location ->
+                            if (!completed) {
+                                activeProviderRequests--
+                                if (location != null) finishWith(location)
+                                else requestNextUntriedProvider()
+                            }
+                        }
+                    } catch (_: SecurityException) {
+                        activeProviderRequests--
+                        requestNextUntriedProvider()
+                    } catch (_: IllegalArgumentException) {
+                        activeProviderRequests--
+                        requestNextUntriedProvider()
                     }
-                } catch (_: SecurityException) {
-                    activeProviderRequests--
-                    requestNextUntriedProvider()
-                } catch (_: IllegalArgumentException) {
-                    activeProviderRequests--
-                    requestNextUntriedProvider()
                 }
             }
 
