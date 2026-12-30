@@ -39,6 +39,13 @@ class UpdateSecurityTest {
         assertFalse(UpdateSecurity.isAllowedReleaseAssetUrl(null))
     }
 
+    @Test fun versionCodeMustBeStrictlyNewerThanInstalled() {
+        assertTrue(UpdateSecurity.isNewerVersionCode(66L, 67L))
+        assertFalse(UpdateSecurity.isNewerVersionCode(67L, 67L))
+        assertFalse(UpdateSecurity.isNewerVersionCode(68L, 67L))
+        assertFalse(UpdateSecurity.isNewerVersionCode(-1L, 67L))
+    }
+
     @Test fun sha256FormatIsStrict() {
         assertTrue(UpdateSecurity.isValidSha256("a".repeat(64)))
         assertTrue(UpdateSecurity.isValidSha256("A".repeat(64)))
