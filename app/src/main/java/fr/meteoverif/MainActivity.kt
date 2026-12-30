@@ -1272,11 +1272,18 @@ class MainActivity : Activity() {
             manager.remove(downloadId)
             runCatching { java.io.File(cacheDir, "updates/MeteoVerif-update-install.apk").delete() }
             prefs.edit().remove("update_download_id").remove("pending_update_uri")
-                .remove("update_permission_prompted").remove("update_expected_sha256").apply()
+                .remove("update_permission_prompted").remove("update_expected_sha256")
+                .remove("update_installer_launched").apply()
         }
     }
     private fun installPendingUpdateIfAllowed() {
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        if (prefs.getBoolean("update_installer_launched", false)) {
+            // Returning from Android's installer may mean the user cancelled. Keep the
+            // verified URI for a later retry, but do not immediately reopen the installer.
+            prefs.edit().remove("update_installer_launched").apply()
+            return
+        }
         val pending = prefs.getString("pending_update_uri", null) ?: return
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             if (!prefs.getBoolean("update_permission_prompted", false)) {
@@ -1304,8 +1311,9 @@ class MainActivity : Activity() {
                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
-            // Keep the pending URI if Android cannot launch the installer.
-            prefs.edit().remove("pending_update_uri").apply()
+            // Keep the verified URI until the installed version is confirmed on next startup.
+            // If the user cancels, onResume skips one immediate retry and retains the URI.
+            prefs.edit().putBoolean("update_installer_launched", true).apply()
         } catch (error: Exception) {
             AlertDialog.Builder(this).setTitle("Installation impossible")
                 .setMessage(error.message ?: "Android n'a pas pu ouvrir le programme d'installation.")
