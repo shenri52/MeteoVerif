@@ -294,7 +294,11 @@ class MainActivity : Activity() {
         quickAction("Sorties") { showOutingAdvice() }
         updateNavigationSelection("Résumé")
         content.addView(quickNavigation, LinearLayout.LayoutParams(-1, -2))
-        comparisonContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        comparisonContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // Preserve the 12 dp separation previously provided by the removed "En Bref" title.
+            setPadding(0, dp(4), 0, 0)
+        }
         content.addView(comparisonContainer)
         providersContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         content.addView(providersContainer)
