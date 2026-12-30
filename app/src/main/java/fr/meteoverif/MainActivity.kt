@@ -2478,11 +2478,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) {
             val requestedProviderIndexes = mutableSetOf<Int>()
             var activeProviderRequests = 0
-            lateinit var requestProvider: (Int) -> Unit
+            var requestProvider: ((Int) -> Unit)? = null
 
             fun requestNextUntriedProvider() {
                 val nextIndex = providers.indices.firstOrNull { it !in requestedProviderIndexes }
-                if (nextIndex != null) requestProvider(nextIndex)
+                if (nextIndex != null) requestProvider?.invoke(nextIndex)
                 else if (activeProviderRequests == 0) finishWith(null)
             }
 
@@ -2507,11 +2507,11 @@ class MainActivity : Activity() {
                 }
             }
 
-            requestProvider(0)
+            requestProvider?.invoke(0)
             // Let another provider start after 8 s, but do not finish while an earlier
             // provider still has an outstanding location request.
             if (providers.size > 1) {
-                mainHandler.postDelayed({ requestProvider(1) }, 8_000L)
+                mainHandler.postDelayed({ requestProvider?.invoke(1) }, 8_000L)
             }
         } else {
             val listener = object : LocationListener {
