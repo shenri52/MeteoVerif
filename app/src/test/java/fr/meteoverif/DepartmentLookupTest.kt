@@ -35,6 +35,31 @@ class DepartmentLookupTest {
         assertEquals("val-d-oise", DepartmentLookup.parseDepartmentPageSlug("""{"nom":"Val-d’Oise"}"""))
     }
 
+
+    @Test
+    fun buildsDepartmentVigilanceUrlWhenSlugIsMissing() {
+        assertEquals(
+            "https://vigilance.meteofrance.fr/fr/widget-vigilance/vigilance-departement/52",
+            DepartmentLookup.departmentPageUrl("52", null, false)
+        )
+        assertEquals(
+            "https://vigilance.meteofrance.fr/fr/widget-vigilance/vigilance-departement/2A",
+            DepartmentLookup.departmentPageUrl("2A", null, true)
+        )
+    }
+
+    @Test
+    fun prefersDepartmentSlugWhenAvailable() {
+        assertEquals(
+            "https://vigilance.meteofrance.fr/fr/haute-marne",
+            DepartmentLookup.departmentPageUrl("52", "haute-marne", false)
+        )
+        assertEquals(
+            "https://vigilance.meteofrance.fr/fr/haute-marne/demain",
+            DepartmentLookup.departmentPageUrl("52", "haute-marne", true)
+        )
+    }
+
     @Test
     fun rejectsMissingOrInvalidDepartmentCode() {
         assertNull(DepartmentLookup.parseDepartmentCode("[]"))
