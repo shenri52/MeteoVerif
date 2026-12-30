@@ -119,12 +119,12 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
-          gradle-version: "8.13"
+          gradle-version: "9.6.0"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Resolve and record Gradle dependencies
@@ -159,10 +159,10 @@ jobs:
           DEBUG_APK="app/build/outputs/apk/debug/MeteoVerif.apk"
           RELEASE_APK="app/build/outputs/apk/release/MeteoVerif.apk"
           KEY_CERT=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk -F': ' '/SHA256: / {gsub(":", "", $2); print tolower($2); exit}')
-          DEBUG_CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$DEBUG_APK" | awk -F': ' '/certificate SHA-256 digest/ {gsub(":", "", $2); print tolower($2); exit}')
-          RELEASE_CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$RELEASE_APK" | awk -F': ' '/certificate SHA-256 digest/ {gsub(":", "", $2); print tolower($2); exit}')
-          DEBUG_ID=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$DEBUG_APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
-          RELEASE_ID=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RELEASE_APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          DEBUG_CERT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$DEBUG_APK" | awk '/certificate SHA-256 digest/ {gsub(":", "", $0); if (match($0, /[[:xdigit:]]{64}/)) {print tolower(substr($0, RSTART, RLENGTH)); exit}}')
+          RELEASE_CERT=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$RELEASE_APK" | awk '/certificate SHA-256 digest/ {gsub(":", "", $0); if (match($0, /[[:xdigit:]]{64}/)) {print tolower(substr($0, RSTART, RLENGTH)); exit}}')
+          DEBUG_ID=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$DEBUG_APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          RELEASE_ID=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RELEASE_APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
           echo "Package Debug=$DEBUG_ID Release=$RELEASE_ID"
           echo "Certificat attendu=$KEY_CERT Debug=$DEBUG_CERT Release=$RELEASE_CERT"
           test -n "$DEBUG_CERT" && test -n "$RELEASE_CERT"

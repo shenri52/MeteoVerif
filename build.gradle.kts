@@ -29,7 +29,8 @@ buildscript {
     }
 
     dependencies {
-        classpath("com.android.tools.build:gradle:8.13.2")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21")
+        classpath("com.android.tools.build:gradle:9.4.1")
+        // Pin Kotlin 2.5.0 explicitly; this KGP release supports AGP 9.4.1 and Gradle 9.6.0.
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
     }
 }

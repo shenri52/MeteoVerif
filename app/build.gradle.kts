@@ -1,11 +1,10 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
     namespace = "fr.meteoverif"
-    compileSdk = 35
+    compileSdk = 37
 
     // CI injects signing material through environment variables. Local builds may
     // continue using the developer's standard Android debug keystore.
@@ -51,12 +50,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
-    implementation("androidx.core:core:1.15.0")
+    implementation("androidx.core:core:1.20.0")
     testImplementation("junit:junit:4.13.2")
 }
