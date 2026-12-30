@@ -76,8 +76,9 @@ class PrecipitationAggregationTest {
 
     @Test fun displayedTotalUsesTheSameVisibleThreeHourAmountsAsTheHourlyMatrix() {
         val blocks = listOf(temperatureSlot(start)) + (0 until 8).map { block(it) }
+        // Matrix values are rounded to one decimal before display (1.25 mm -> 1.3 mm).
         assertEquals(
-            1.25,
+            1.3,
             PrecipitationAggregation.displayedWindowTotal(blocks, start, 2L)!!,
             0.000001
         )
