@@ -2031,23 +2031,25 @@ class MainActivity : Activity() {
             val rainSourceCount = rainTotalsBySource.size
 
             val panel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
+            val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+            val preferenceKey = "upcoming_summary_expanded_${hours}h"
+            var expanded = prefs.getBoolean(preferenceKey, true)
             val header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                contentDescription = "$titleText, déplier"
             }
             header.addView(title(titleText, 15f).apply { setTextColor(blue) },
                 LinearLayout.LayoutParams(0, -2, 1f))
-            val expandIndicator = label("⌄", 20f, blue, true).apply {
+            val expandIndicator = label(if (expanded) "▾" else "▸", 20f, blue, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(10), 0, dp(2), 0)
+                setPadding(dp(8), 0, dp(2), 0)
             }
-            header.addView(expandIndicator, LinearLayout.LayoutParams(-2, -2))
+            header.addView(expandIndicator, LinearLayout.LayoutParams(dp(30), dp(34)))
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                visibility = View.GONE
+                visibility = if (expanded) View.VISIBLE else View.GONE
             }
             val table = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             fun addRow(values: List<String>, header: Boolean = false, shaded: Boolean = false) {
@@ -2098,11 +2100,13 @@ class MainActivity : Activity() {
             panel.addView(header, LinearLayout.LayoutParams(-1, -2))
             panel.addView(details, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             header.setOnClickListener {
-                val expanded = details.visibility != View.VISIBLE
+                expanded = !expanded
                 details.visibility = if (expanded) View.VISIBLE else View.GONE
-                expandIndicator.text = if (expanded) "⌃" else "⌄"
-                header.contentDescription = "$titleText, ${if (expanded) "replier" else "déplier"}"
+                expandIndicator.text = if (expanded) "▾" else "▸"
+                header.contentDescription = "$titleText, ${if (expanded) "section ouverte" else "section repliée"}"
+                prefs.edit().putBoolean(preferenceKey, expanded).apply()
             }
+            header.contentDescription = "$titleText, ${if (expanded) "section ouverte" else "section repliée"}"
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
 
@@ -2129,23 +2133,25 @@ class MainActivity : Activity() {
         }
         renderHomeSummary(start, sources)
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
+        val matrixPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val matrixPreferenceKey = "upcoming_matrix_expanded"
+        var matrixExpanded = matrixPrefs.getBoolean(matrixPreferenceKey, true)
         val matrixHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
-            contentDescription = "Prochaines heures, déplier"
         }
         matrixHeader.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) },
             LinearLayout.LayoutParams(0, -2, 1f))
-        val matrixExpandIndicator = label("⌄", 20f, blue, true).apply {
+        val matrixExpandIndicator = label(if (matrixExpanded) "▾" else "▸", 20f, blue, true).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(2), 0)
+            setPadding(dp(8), 0, dp(2), 0)
         }
-        matrixHeader.addView(matrixExpandIndicator, LinearLayout.LayoutParams(-2, -2))
+        matrixHeader.addView(matrixExpandIndicator, LinearLayout.LayoutParams(dp(30), dp(34)))
         val matrixDetails = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
+            visibility = if (matrixExpanded) View.VISIBLE else View.GONE
         }
         matrixDetails.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
             setPadding(0, 0, 0, dp(8))
@@ -2172,11 +2178,13 @@ class MainActivity : Activity() {
         matrixCard.addView(matrixHeader, LinearLayout.LayoutParams(-1, -2))
         matrixCard.addView(matrixDetails, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         matrixHeader.setOnClickListener {
-            val expanded = matrixDetails.visibility != View.VISIBLE
-            matrixDetails.visibility = if (expanded) View.VISIBLE else View.GONE
-            matrixExpandIndicator.text = if (expanded) "⌃" else "⌄"
-            matrixHeader.contentDescription = "Prochaines heures, ${if (expanded) "replier" else "déplier"}"
+            matrixExpanded = !matrixExpanded
+            matrixDetails.visibility = if (matrixExpanded) View.VISIBLE else View.GONE
+            matrixExpandIndicator.text = if (matrixExpanded) "▾" else "▸"
+            matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
+            matrixPrefs.edit().putBoolean(matrixPreferenceKey, matrixExpanded).apply()
         }
+        matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 

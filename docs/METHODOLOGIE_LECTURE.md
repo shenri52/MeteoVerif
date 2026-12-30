@@ -4,7 +4,7 @@ Cette page explique les calculs affichés dans « En Bref », les évaluations C
 
 ## Synthèses — prochaines 6 h, 12 h et 24 h
 
-Les trois cartes sont calculées à partir de l'heure de référence de l'application. Elles sont repliées par défaut et peuvent être ouvertes ou refermées indépendamment.
+Les trois cartes sont calculées à partir de l'heure de référence de l'application. Elles sont ouvertes par défaut et peuvent être repliées ou dépliées indépendamment. L'état de chaque carte est mémorisé entre les lancements de l'application. La matrice horaire « Prochaines heures » suit le même fonctionnement.
 
 - **Température :** Min et Max correspondent aux valeurs finies disponibles dans les créneaux de l'horizon, tous modèles retenus confondus.
 - **Pluie :** les cumuls affichés reproduisent les quantités effectivement visibles dans la matrice horaire. Une quantité n'est retenue que si son heure d'affichage appartient à l'horizon et si la cellule de température correspondante est exploitable. Lorsqu'une source fournit plusieurs valeurs pour une même heure affichée, la dernière valeur retenue par la matrice est utilisée.
