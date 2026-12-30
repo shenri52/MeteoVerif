@@ -1320,9 +1320,9 @@ class MainActivity : Activity() {
         pageContent.addView(developer, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
         pageContent.addView(sectionTitle("Méthodologie des calculs"))
         val summaryMethod = card()
-        summaryMethod.addView(title("En Bref · 6 et 12 prochaines heures pleines", 14f).apply { setTextColor(blue) })
+        summaryMethod.addView(title("Synthèses des prochaines 6, 12 et 24 heures", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Min période / Max période : plus petite et plus grande valeurs disponibles parmi les modèles retenus et toutes les heures de la période. Écart modèles : plus grande différence entre modèles comparables au même instant pour la température et le vent instantané des modèles Open-Meteo ; le vent moyen sur 10 minutes de MET Norway est présenté séparément et n'est pas mélangé à ces valeurs. Le vent d'Infoclimat, dont la définition n'est pas compatible, est exclu de ces comparaisons. Pour la pluie, l'écart porte sur exactement le même intervalle valide. L'écart n'est donc pas nécessairement égal à Max période moins Min période.\n\nPluie : les minima et maxima utilisent les cumuls complets de chaque modèle sur toute la période. L'écart compare uniquement les montants de modèles différents portant sur le même intervalle valide. Un cumul partiel ou un intervalle débordant de la période est écarté ; aucun cumul sur plusieurs heures n'est réparti artificiellement. Les tirets indiquent qu'une comparaison complète n'est pas disponible.",
+            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les trois cartes sont repliées par défaut et peuvent être ouvertes séparément. La matrice « Prochaines heures » est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -2031,7 +2031,24 @@ class MainActivity : Activity() {
             val rainSourceCount = rainTotalsBySource.size
 
             val panel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
-            panel.addView(title(titleText, 15f).apply { setTextColor(blue) })
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                contentDescription = "$titleText, déplier"
+            }
+            header.addView(title(titleText, 15f).apply { setTextColor(blue) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            val expandIndicator = label("⌄", 20f, blue, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(10), 0, dp(2), 0)
+            }
+            header.addView(expandIndicator, LinearLayout.LayoutParams(-2, -2))
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+            }
             val table = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             fun addRow(values: List<String>, header: Boolean = false, shaded: Boolean = false) {
                 val line = LinearLayout(this@MainActivity).apply {
@@ -2055,13 +2072,13 @@ class MainActivity : Activity() {
             addRow(listOf("Vent moyen\nMET Norway", tenMinuteWind.first, tenMinuteWind.second), shaded = true)
             addRow(listOf("Vent instantané\nOpen-Meteo", instantaneousWind.first, instantaneousWind.second))
             addRow(listOf("Rafales max", "—", gustMax), shaded = true)
-            panel.addView(table, LinearLayout.LayoutParams(-1, -2))
+            details.addView(table, LinearLayout.LayoutParams(-1, -2))
             val rainCountText = if (rainSourceCount > 0) {
                 "Sources annonçant de la pluie : $rainySources/$rainSourceCount"
             } else {
                 "Sources annonçant de la pluie : indisponible"
             }
-            panel.addView(label(rainCountText, 10f, ink, true).apply { setPadding(0, dp(6), 0, 0) })
+            details.addView(label(rainCountText, 10f, ink, true).apply { setPadding(0, dp(6), 0, 0) })
             val rainSpreadDetail = rainSpreadComparison?.let { comparison ->
                 val timezone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
                     .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
@@ -2077,7 +2094,15 @@ class MainActivity : Activity() {
             } ?: "Écart pluie max : non calculable (moins de deux modèles avec un même intervalle de pluie valide)."
             val spreadDetails = listOfNotNull(temperatureSpreadDetail, rainSpreadDetail, windSpreadDetail)
             val explanation = spreadDetails.joinToString("\n")
-            panel.addView(label(explanation, 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
+            details.addView(label(explanation, 9f, muted).apply { setPadding(0, dp(5), 0, 0) })
+            panel.addView(header, LinearLayout.LayoutParams(-1, -2))
+            panel.addView(details, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            header.setOnClickListener {
+                val expanded = details.visibility != View.VISIBLE
+                details.visibility = if (expanded) View.VISIBLE else View.GONE
+                expandIndicator.text = if (expanded) "⌃" else "⌄"
+                header.contentDescription = "$titleText, ${if (expanded) "replier" else "déplier"}"
+            }
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
 
@@ -2104,8 +2129,25 @@ class MainActivity : Activity() {
         }
         renderHomeSummary(start, sources)
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
-        matrixCard.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) })
-        matrixCard.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
+        val matrixHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Prochaines heures, déplier"
+        }
+        matrixHeader.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        val matrixExpandIndicator = label("⌄", 20f, blue, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(2), 0)
+        }
+        matrixHeader.addView(matrixExpandIndicator, LinearLayout.LayoutParams(-2, -2))
+        val matrixDetails = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        matrixDetails.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
             setPadding(0, 0, 0, dp(8))
         })
         val zone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -2122,11 +2164,19 @@ class MainActivity : Activity() {
         }
         matrixScroll.addView(TemperatureMatrixView(sources, start, zone))
         matrixRow.addView(matrixScroll, LinearLayout.LayoutParams(0, -2, 1f))
-        matrixCard.addView(matrixRow, LinearLayout.LayoutParams(-1, -2))
-        matrixCard.addView(justifiedLabel(
+        matrixDetails.addView(matrixRow, LinearLayout.LayoutParams(-1, -2))
+        matrixDetails.addView(justifiedLabel(
             "Couleur de fond : température.\nGoutte bleue : pluie prévue ; quantité en mm lorsqu'elle est disponible.\nPour Infoclimat, les gouttes couvrent les 3 heures concernées par le cumul ; elles ne représentent pas trois cumuls horaires distincts.",
             10f, muted
         ).apply { setPadding(dp(2), dp(8), dp(2), 0) })
+        matrixCard.addView(matrixHeader, LinearLayout.LayoutParams(-1, -2))
+        matrixCard.addView(matrixDetails, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        matrixHeader.setOnClickListener {
+            val expanded = matrixDetails.visibility != View.VISIBLE
+            matrixDetails.visibility = if (expanded) View.VISIBLE else View.GONE
+            matrixExpandIndicator.text = if (expanded) "⌃" else "⌄"
+            matrixHeader.contentDescription = "Prochaines heures, ${if (expanded) "replier" else "déplier"}"
+        }
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 

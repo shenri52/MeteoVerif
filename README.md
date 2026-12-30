@@ -7,7 +7,7 @@ Application Android native et gratuite qui compare les prévisions météo de pl
 ## Application Android
 
 - Prévisions sur 24 heures avec six familles de modèles : Météo-France AROME HD et ARPEGE Europe via Open-Meteo, ICON (DWD), Infoclimat GFS, MET Norway et UKMO Global.
-- Accueil avec des synthèses des six et douze prochaines heures (température, pluie, vent, min/max et écarts entre prévisions), puis résumé comparatif, matrice horaire colorée (température par couleur, pluie par point) et détail horaire par fournisseur. Pour Infoclimat, chaque point de pluie représente un cumul GFS sur trois heures ; il n'est pas répété comme trois prévisions horaires distinctes. L'heure de dernière récupération des données en cache est affichée pour chaque source.
+- Accueil avec trois synthèses repliables par défaut des six, douze et vingt-quatre prochaines heures (température, pluie, vent, min/max et écarts entre prévisions), ainsi qu'une matrice horaire « Prochaines heures », également repliable, puis le détail horaire par fournisseur. La matrice est colorée selon la température et signale la pluie par une goutte ; pour Infoclimat, chaque goutte représente un cumul GFS sur trois heures et non trois prévisions horaires distinctes. L'heure de dernière récupération des données en cache est affichée pour chaque source.
 - Écran « Sorties » : affiche les avis de sortie et les créneaux continus d'au moins deux heures. Chaque avis combine le confort, la vigilance officielle, la pluie, le vent maximal et les températures ressenties ; les explications des facteurs déclencheurs sont affichées directement dans chaque créneau. Les créneaux sont limités à la journée ; la vigilance officielle est vérifiée pour chaque date concernée.
 - Recherche de commune, sélection par toucher et localisation ponctuelle.
 - Actualisation à l'ouverture, à la reprise et par action manuelle ; aucun suivi GPS permanent.
@@ -46,7 +46,7 @@ Les publications sont préparées directement par GitHub Actions : vérification
 
 - [Cahier des charges](docs/CAHIER_DES_CHARGES.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Méthodologie de lecture de « En Bref » et des meilleurs créneaux](docs/METHODOLOGIE_LECTURE.md)
+- [Méthodologie de lecture des synthèses et des avis de sortie](docs/METHODOLOGIE_LECTURE.md)
 - [Fournisseurs et conditions d'accès](docs/FOURNISSEURS.md)
 - [Guide de configuration](docs/GUIDE_CONFIGURATION_API.md)
 - [Compilation et Releases](docs/BUILD_ET_RELEASE.md)

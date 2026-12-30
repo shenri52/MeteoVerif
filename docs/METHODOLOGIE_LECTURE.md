@@ -2,22 +2,19 @@
 
 Cette page explique les calculs affichés dans « En Bref », les évaluations Confort et Vigilance et l'Avis de sortie. Elle décrit le fonctionnement de l'application ; elle ne constitue pas une garantie météorologique.
 
-## « En Bref » — prochaines 6 h et 12 h
+## Synthèses — prochaines 6 h, 12 h et 24 h
 
-Les horizons sont calculés à partir de l'heure de référence de l'application.
+Les trois cartes sont calculées à partir de l'heure de référence de l'application. Elles sont repliées par défaut et peuvent être ouvertes ou refermées indépendamment.
 
-- **Température :** les valeurs valides disponibles sont regroupées sur toute la période, tous modèles confondus. Min et Max sont les extrêmes de ces valeurs.
-- **Écart de température :** pour chaque heure où au moins deux modèles ont une valeur, calcul de la différence entre le maximum et le minimum des modèles ; l'écran affiche la plus grande différence horaire de la période.
-- **Vent :** Min et Max sont les extrêmes des valeurs valides disponibles sur la période. L'écart est la plus grande différence entre modèles à une même heure.
-- **Pluie :** une source est comparable seulement si ses intervalles valides couvrent exactement toute la période, sans trou ni chevauchement. Les cumuls complets des sources comparables sont ensuite additionnés puis comparés.
-- **Sources avec cumul complet :** le nombre affiché indique combien de sources sur les six disposent d'un cumul exploitable pour tout l'horizon.
-- **Pluie prévue :** le rapport « x/y sources comparables » compte les cumuls complets supérieurs ou égaux à 0,1 mm. Il ne mesure pas un accord entre tous les modèles et ne signifie pas que les sources sont indépendantes.
-- **Écart des cumuls de pluie :** différence entre le cumul complet le plus élevé et le plus faible. L'écran indique les deux montants et les sources correspondantes. Il faut au moins deux sources avec un cumul complet ; sinon l'écart est indisponible. Comme pour les autres indicateurs, l'écart apparaît dans la colonne « Écart ». Sa signification est toutefois propre à la pluie : il compare les cumuls totaux de l'horizon entre sources. Pour la température et le vent, l'écart affiché est la plus grande divergence entre sources observée à une même heure.
-- **Données incomplètes :** un cumul partiel, un intervalle qui déborde de l'horizon ou une comparaison impossible est écarté. L'écran l'indique au lieu de présenter une valeur calculée à tort.
+- **Température :** Min et Max correspondent aux valeurs finies disponibles dans les créneaux de l'horizon, tous modèles retenus confondus.
+- **Pluie :** les cumuls affichés reproduisent les quantités effectivement visibles dans la matrice horaire. Une quantité n'est retenue que si son heure d'affichage appartient à l'horizon et si la cellule de température correspondante est exploitable. Lorsqu'une source fournit plusieurs valeurs pour une même heure affichée, la dernière valeur retenue par la matrice est utilisée.
+- **Infoclimat :** les précipitations GFS sont des cumuls sur trois heures. La carte reprend le montant à l'heure où la matrice le représente ; elle ne le répartit pas artificiellement sur trois heures.
+- **Vent :** le vent moyen sur 10 minutes de MET Norway et le vent instantané fourni par les modèles Open-Meteo sont présentés séparément, car leurs définitions ne sont pas directement comparables. Les rafales sont présentées comme un maximum.
+- **Écarts entre modèles :** l'écart de température et l'écart de vent instantané sont calculés entre modèles comparables au même instant. Pour la pluie, l'écart compare les montants de sources différentes sur un intervalle strictement identique et valide, situé dans l'horizon.
+- **Sources annonçant de la pluie :** le compteur porte sur les sources disposant d'un cumul affichable ; une source est comptée comme annonçant de la pluie à partir de 0,1 mm. Ce compteur ne constitue pas un vote indépendant entre modèles.
+- **Données absentes :** les valeurs non finies, négatives ou non disponibles sont écartées. Les tirets signalent qu'aucune valeur exploitable n'est disponible pour l'indicateur concerné.
 
-**Cas particulier d'Infoclimat :** GFS fournit ici des cumuls sur trois heures, pas trois quantités horaires distinctes. L'affichage dans la matrice conserve le comportement de la version 0.19.0 : le signal du cumul est reporté sur les trois heures couvertes. Il ne faut donc pas interpréter chaque goutte comme une quantité horaire indépendante. Dans le détail fournisseur, la valeur reste identifiée comme un cumul sur trois heures.
-
-Les valeurs Min/Max mélangent les sources sur toute la période : elles donnent une enveloppe des cumuls disponibles, pas une prévision unique ni une moyenne.
+Les minima et maxima sont une enveloppe des valeurs disponibles, pas une prévision unique ni une moyenne. Les cartes résument les données affichées ; la matrice horaire et le détail par fournisseur restent disponibles pour examiner les échéances et les valeurs individuelles.
 
 ## Confort et vigilance officielle
 
