@@ -28,6 +28,18 @@ class PrecipitationAggregationTest {
         )
     }
 
+    private fun temperatureSlot(at: Instant): ForecastCardData = ForecastCardData(
+        time = at.toString(),
+        temperature = 10.0,
+        humidityPercent = null,
+        windKmh = null,
+        precipitationMm = null,
+        precipitationProbability = null,
+        feelsLike = null,
+        description = null,
+        slotKey = at.toString()
+    )
+
     @Test fun comparesMaximumRainSpreadForTheSameValidatedIntervalAndReportsItsStart() {
         val comparison = PrecipitationAggregation.compareMaxIntervalSpread(
             listOf(
@@ -63,16 +75,16 @@ class PrecipitationAggregationTest {
     }
 
     @Test fun displayedTotalUsesTheSameVisibleThreeHourAmountsAsTheHourlyMatrix() {
-        val blocks = (0 until 8).map { block(it) }
+        val blocks = listOf(temperatureSlot(start)) + (0 until 8).map { block(it) }
         assertEquals(
-            2.5,
+            1.25,
             PrecipitationAggregation.displayedWindowTotal(blocks, start, 2L)!!,
             0.000001
         )
     }
 
     @Test fun displayedTotalIncludesTheCurrentHourAndExcludesTheHorizonEnd() {
-        val blocks = listOf(block(0, 0.4), block(1, 0.7), block(2, 1.2))
+        val blocks = listOf(temperatureSlot(start), block(0, 0.4), block(1, 0.7), block(2, 1.2))
         assertEquals(
             1.1,
             PrecipitationAggregation.displayedWindowTotal(blocks, start, 6L)!!,
