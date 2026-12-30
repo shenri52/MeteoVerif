@@ -1749,7 +1749,7 @@ class MainActivity : Activity() {
                 val info = align(infoclimatForecasts)
                 val met = align(metNorwayForecasts)
                 val ukmo = align(ukmoForecasts)
-                val detailInstants = allInstants.filter { it.isBefore(periodEnd) }
+                val detailInstants = allInstants.filter { !it.isBefore(periodStart) && it.isBefore(periodEnd) }
                 val aromeDetail = align(aromeForecasts, detailInstants)
                 val arpegeDetail = align(arpegeForecasts, detailInstants)
                 val iconDetail = align(iconForecasts, detailInstants)
