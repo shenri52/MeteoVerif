@@ -62,6 +62,24 @@ class PrecipitationAggregationTest {
         assertEquals(10.0, PrecipitationAggregation.completeWindowTotal(blocks, start, end)!!, 0.000001)
     }
 
+    @Test fun displayedTotalUsesTheSameVisibleThreeHourAmountsAsTheHourlyMatrix() {
+        val blocks = (0 until 8).map { block(it) }
+        assertEquals(
+            2.5,
+            PrecipitationAggregation.displayedWindowTotal(blocks, start, 2L)!!,
+            0.000001
+        )
+    }
+
+    @Test fun displayedTotalIncludesTheCurrentHourAndExcludesTheHorizonEnd() {
+        val blocks = listOf(block(0, 0.4), block(1, 0.7), block(2, 1.2))
+        assertEquals(
+            1.1,
+            PrecipitationAggregation.displayedWindowTotal(blocks, start, 6L)!!,
+            0.000001
+        )
+    }
+
     @Test fun incompleteWindowWithMissingThreeHourBlockHasNoTotal() {
         val blocks = (0 until 8).filter { it != 3 }.map { block(it) }
         assertNull(PrecipitationAggregation.completeWindowTotal(blocks, start, end))
