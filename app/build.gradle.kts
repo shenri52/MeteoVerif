@@ -28,8 +28,8 @@ android {
         applicationId = "fr.meteoverif"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "0.20.12"
+        versionCode = 67
+        versionName = "0.20.13"
     }
 
     buildTypes {
