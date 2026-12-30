@@ -1940,7 +1940,7 @@ class MainActivity : Activity() {
             val inWindow = sources.map { (name, forecasts) ->
                 val selected = forecasts.filter { forecast ->
                     val instant = forecast.slotInstant
-                    instant != null && instant.isAfter(start) && !instant.isAfter(end)
+                    instant != null && !instant.isBefore(start) && instant.isBefore(end)
                 }
                 name to selected
             }
@@ -1948,8 +1948,10 @@ class MainActivity : Activity() {
                 forecasts.mapNotNull { forecast -> forecast.temperature?.takeIf { it.isFinite() } }
             }
 
-            val rainTotalsBySource = inWindow.mapNotNull { (name, forecasts) ->
-                PrecipitationAggregation.completeWindowTotal(forecasts, start, end)?.let { name to it }
+            // Keep the summary identical to the amounts actually rendered in the hourly matrix,
+            // including Infoclimat's three-hour blocks displayed at their window start.
+            val rainTotalsBySource = sources.mapNotNull { (name, forecasts) ->
+                PrecipitationAggregation.displayedWindowTotal(forecasts, start, hours)?.let { name to it }
             }
             val rainTotals = rainTotalsBySource.map { it.second }
             // The provider definitions are not interchangeable:
