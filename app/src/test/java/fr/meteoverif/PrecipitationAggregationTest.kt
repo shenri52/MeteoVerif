@@ -14,7 +14,7 @@ class PrecipitationAggregationTest {
         val to = from.plusSeconds(3 * 3600L)
         return ForecastCardData(
             time = to.toString(),
-            temperature = null,
+            temperature = 10.0,
             humidityPercent = null,
             windKmh = null,
             precipitationMm = amount,
@@ -27,6 +27,18 @@ class PrecipitationAggregationTest {
             precipitationDisplayAtStart = true
         )
     }
+
+    private fun temperatureSlot(at: Instant): ForecastCardData = ForecastCardData(
+        time = at.toString(),
+        temperature = 10.0,
+        humidityPercent = null,
+        windKmh = null,
+        precipitationMm = null,
+        precipitationProbability = null,
+        feelsLike = null,
+        description = null,
+        slotKey = at.toString()
+    )
 
     @Test fun comparesMaximumRainSpreadForTheSameValidatedIntervalAndReportsItsStart() {
         val comparison = PrecipitationAggregation.compareMaxIntervalSpread(
@@ -60,6 +72,30 @@ class PrecipitationAggregationTest {
     @Test fun sumsEightContiguousThreeHourBlocksOnceForTwentyFourHours() {
         val blocks = (0 until 8).map { block(it) }
         assertEquals(10.0, PrecipitationAggregation.completeWindowTotal(blocks, start, end)!!, 0.000001)
+    }
+
+    @Test fun displayedTotalUsesTheSameVisibleThreeHourAmountsAsTheHourlyMatrix() {
+        val blocks = listOf(temperatureSlot(start)) + (0 until 8).map { block(it) }
+        // Matrix values are rounded to one decimal before display (1.25 mm -> 1.3 mm).
+        assertEquals(
+            1.3,
+            PrecipitationAggregation.displayedWindowTotal(blocks, start, 2L)!!,
+            0.000001
+        )
+    }
+
+    @Test fun displayedTotalIncludesTheCurrentHourAndExcludesTheHorizonEnd() {
+        val blocks = listOf(temperatureSlot(start), block(0, 0.4), block(1, 0.7), block(2, 1.2))
+        assertEquals(
+            1.1,
+            PrecipitationAggregation.displayedWindowTotal(blocks, start, 6L)!!,
+            0.000001
+        )
+    }
+
+    @Test fun displayedTotalIgnoresRainAmountsHiddenByMissingTemperatureCells() {
+        val hidden = block(0).copy(temperature = null)
+        assertNull(PrecipitationAggregation.displayedWindowTotal(listOf(hidden), start, 6L))
     }
 
     @Test fun incompleteWindowWithMissingThreeHourBlockHasNoTotal() {

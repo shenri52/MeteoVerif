@@ -294,7 +294,11 @@ class MainActivity : Activity() {
         quickAction("Sorties") { showOutingAdvice() }
         updateNavigationSelection("Résumé")
         content.addView(quickNavigation, LinearLayout.LayoutParams(-1, -2))
-        comparisonContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        comparisonContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // Preserve the 12 dp separation previously provided by the removed "En Bref" title.
+            setPadding(0, dp(4), 0, 0)
+        }
         content.addView(comparisonContainer)
         providersContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         content.addView(providersContainer)
@@ -1745,7 +1749,7 @@ class MainActivity : Activity() {
                 val info = align(infoclimatForecasts)
                 val met = align(metNorwayForecasts)
                 val ukmo = align(ukmoForecasts)
-                val detailInstants = allInstants.filter { it.isBefore(periodEnd) }
+                val detailInstants = allInstants.filter { !it.isBefore(periodStart) && it.isBefore(periodEnd) }
                 val aromeDetail = align(aromeForecasts, detailInstants)
                 val arpegeDetail = align(arpegeForecasts, detailInstants)
                 val iconDetail = align(iconForecasts, detailInstants)
@@ -1931,18 +1935,12 @@ class MainActivity : Activity() {
 
 
     private fun renderHomeSummary(start: Instant, sources: List<Pair<String, List<ForecastCardData>>>) {
-        comparisonContainer.addView(sectionTitle("En Bref").apply {
-            // 8 dp below the source-status label + 4 dp title top padding
-            // matches the 12 dp gap below the navigation buttons above it.
-            setPadding(0, dp(4), 0, dp(10))
-        })
-
         fun addHorizonSummary(titleText: String, hours: Long) {
             val end = start.plusSeconds(hours * 3600L)
             val inWindow = sources.map { (name, forecasts) ->
                 val selected = forecasts.filter { forecast ->
                     val instant = forecast.slotInstant
-                    instant != null && instant.isAfter(start) && !instant.isAfter(end)
+                    instant != null && !instant.isBefore(start) && instant.isBefore(end)
                 }
                 name to selected
             }
@@ -1950,8 +1948,10 @@ class MainActivity : Activity() {
                 forecasts.mapNotNull { forecast -> forecast.temperature?.takeIf { it.isFinite() } }
             }
 
-            val rainTotalsBySource = inWindow.mapNotNull { (name, forecasts) ->
-                PrecipitationAggregation.completeWindowTotal(forecasts, start, end)?.let { name to it }
+            // Keep the summary identical to the amounts actually rendered in the hourly matrix,
+            // including Infoclimat's three-hour blocks displayed at their window start.
+            val rainTotalsBySource = sources.mapNotNull { (name, forecasts) ->
+                PrecipitationAggregation.displayedWindowTotal(forecasts, start, hours)?.let { name to it }
             }
             val rainTotals = rainTotalsBySource.map { it.second }
             // The provider definitions are not interchangeable:
@@ -2026,7 +2026,7 @@ class MainActivity : Activity() {
             val tenMinuteWind = formatRange(tenMinuteWinds.minOrNull(), tenMinuteWinds.maxOrNull(), " km/h", 0)
             val instantaneousWind = formatRange(instantaneousWinds.minOrNull(), instantaneousWinds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
-            val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(inWindow, start, end)
+            val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(sources, start, end)
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
             val rainSourceCount = rainTotalsBySource.size
 
@@ -2081,8 +2081,9 @@ class MainActivity : Activity() {
             comparisonContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
 
-        addHorizonSummary("6 prochaines heures pleines", 6L)
-        addHorizonSummary("12 prochaines heures pleines", 12L)
+        addHorizonSummary("Prochaines 6 heures", 6L)
+        addHorizonSummary("Prochaines 12 heures", 12L)
+        addHorizonSummary("Prochaines 24h", 24L)
     }
 
 
@@ -2102,49 +2103,11 @@ class MainActivity : Activity() {
             return
         }
         renderHomeSummary(start, sources)
-        comparisonContainer.addView(sectionTitle("Évolution sur 24 h"))
-        val table = card()
-        fun tableRow(values: List<String>, header: Boolean = false, shaded: Boolean = false) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                if (header) setBackgroundColor(tableHeaderColor)
-                else if (shaded) setBackgroundColor(tableStripeColor)
-                setPadding(dp(5), dp(10), dp(5), dp(10))
-            }
-            val weights = listOf(1.45f, 1.25f, 0.85f, 0.95f)
-            values.forEachIndexed { index, value ->
-                val cell = label(value, if (header) 10f else 11f, if (header) muted else ink, header || index == 0)
-                cell.gravity = if (index == 0) Gravity.CENTER_VERTICAL else Gravity.CENTER
-                cell.maxLines = 2
-                row.addView(cell, LinearLayout.LayoutParams(0, -2, weights[index]))
-            }
-            table.addView(row, LinearLayout.LayoutParams(-1, -2))
-        }
-        tableRow(listOf("Modèle", "Température\n(min / max)", "Pluie", "Vent\nmax"), header = true)
-        sources.forEachIndexed { index, (name, values) ->
-            val horizonEnd = start.plusSeconds(24 * 3600L)
-            val withinHorizon = values.filter { forecast ->
-                val validAt = forecast.slotInstant
-                validAt != null && !validAt.isBefore(start) && !validAt.isAfter(horizonEnd)
-            }
-            val t = withinHorizon.mapNotNull { it.temperature?.takeIf { temp -> temp.isFinite() } }
-            val p = values.filter { forecast ->
-                val intervalStart = forecast.precipitationStartInstant
-                val intervalEnd = forecast.precipitationEndInstant
-                intervalStart != null && intervalEnd != null &&
-                    !intervalStart.isBefore(start) && !intervalEnd.isAfter(horizonEnd) &&
-                    intervalStart.isBefore(intervalEnd)
-            }.mapNotNull { it.precipitationMmValidated }
-            val w = withinHorizon.mapNotNull { it.windKmh?.takeIf { speed -> speed.isFinite() && speed >= 0.0 } }
-            val temp = if (t.isEmpty()) "—" else String.format(Locale.FRANCE, "%.1f / %.1f°", t.minOrNull(), t.maxOrNull())
-            val rain = if (p.isEmpty()) "—" else String.format(Locale.FRANCE, "%.1f mm", p.sum())
-            val wind = w.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
-            tableRow(listOf(displayModelName(name), temp, rain, wind), shaded = index % 2 == 1)
-        }
-        comparisonContainer.addView(table, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-        comparisonContainer.addView(sectionTitle("Évolution sur 24 h par heure"))
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
+        matrixCard.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) })
+        matrixCard.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
+            setPadding(0, 0, 0, dp(8))
+        })
         val zone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
             .getString("timezone", "Europe/Paris") ?: "Europe/Paris"
         val matrixRow = LinearLayout(this).apply {
