@@ -2129,8 +2129,25 @@ class MainActivity : Activity() {
         }
         renderHomeSummary(start, sources)
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
-        matrixCard.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) })
-        matrixCard.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
+        val matrixHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Prochaines heures, déplier"
+        }
+        matrixHeader.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        val matrixExpandIndicator = label("⌄", 20f, blue, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(2), 0)
+        }
+        matrixHeader.addView(matrixExpandIndicator, LinearLayout.LayoutParams(-2, -2))
+        val matrixDetails = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        matrixDetails.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
             setPadding(0, 0, 0, dp(8))
         })
         val zone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -2147,11 +2164,19 @@ class MainActivity : Activity() {
         }
         matrixScroll.addView(TemperatureMatrixView(sources, start, zone))
         matrixRow.addView(matrixScroll, LinearLayout.LayoutParams(0, -2, 1f))
-        matrixCard.addView(matrixRow, LinearLayout.LayoutParams(-1, -2))
-        matrixCard.addView(justifiedLabel(
+        matrixDetails.addView(matrixRow, LinearLayout.LayoutParams(-1, -2))
+        matrixDetails.addView(justifiedLabel(
             "Couleur de fond : température.\nGoutte bleue : pluie prévue ; quantité en mm lorsqu'elle est disponible.\nPour Infoclimat, les gouttes couvrent les 3 heures concernées par le cumul ; elles ne représentent pas trois cumuls horaires distincts.",
             10f, muted
         ).apply { setPadding(dp(2), dp(8), dp(2), 0) })
+        matrixCard.addView(matrixHeader, LinearLayout.LayoutParams(-1, -2))
+        matrixCard.addView(matrixDetails, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        matrixHeader.setOnClickListener {
+            val expanded = matrixDetails.visibility != View.VISIBLE
+            matrixDetails.visibility = if (expanded) View.VISIBLE else View.GONE
+            matrixExpandIndicator.text = if (expanded) "⌃" else "⌄"
+            matrixHeader.contentDescription = "Prochaines heures, ${if (expanded) "replier" else "déplier"}"
+        }
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
