@@ -56,6 +56,22 @@ internal object PrecipitationAggregation {
             }.maxByOrNull { it.spread }
     }
 
+    /** Sum exactly the precipitation amounts placed in the hourly matrix for this horizon. */
+    fun displayedWindowTotal(
+        forecasts: List<ForecastCardData>,
+        start: Instant,
+        hours: Long
+    ): Double? {
+        if (hours <= 0L) return null
+        val visibleAmounts = forecasts.mapNotNull { forecast ->
+            val displayInstant = forecast.precipitationDisplayInstant() ?: return@mapNotNull null
+            val amount = forecast.precipitationMmForDisplay ?: return@mapNotNull null
+            val hour = (displayInstant.epochSecond - start.epochSecond) / 3600L
+            if (hour in 0 until hours) hour to amount else null
+        }.toMap().values
+        return visibleAmounts.takeIf { it.isNotEmpty() }?.sum()
+    }
+
     fun completeWindowTotal(
         forecasts: List<ForecastCardData>,
         start: Instant,
