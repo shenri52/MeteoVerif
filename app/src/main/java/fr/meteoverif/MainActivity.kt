@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private val chartAxisColor: Int get() = if (isDarkMode) Color.rgb(123, 139, 160) else Color.rgb(155, 166, 180)
     private val rainEmptyColor: Int get() = if (isDarkMode) Color.rgb(65, 78, 97) else Color.rgb(225, 231, 239)
     private val worker = Executors.newSingleThreadExecutor()
+    private val updateCheckInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var cityInput: EditText
     private lateinit var searchStatus: TextView
@@ -1092,6 +1093,10 @@ class MainActivity : Activity() {
     }
 
     private fun checkForUpdates(automatic: Boolean = false) {
+        if (!updateCheckInProgress.compareAndSet(false, true)) {
+            if (!automatic) android.widget.Toast.makeText(this, "Une vérification est déjà en cours.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if (!automatic) android.widget.Toast.makeText(this, "Recherche d'une nouvelle version…", android.widget.Toast.LENGTH_SHORT).show()
         worker.execute {
             try {
@@ -1159,6 +1164,8 @@ class MainActivity : Activity() {
                             .setPositiveButton("Fermer", null).show()
                     }
                 }
+            } finally {
+                updateCheckInProgress.set(false)
             }
         }
     }
@@ -1202,6 +1209,10 @@ class MainActivity : Activity() {
             packageManager.getPackageArchiveInfo(apkFile.absolutePath, signatureFlags)
         }.getOrNull() ?: return false
         if (archive.packageName != packageName) return false
+        val installed = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull() ?: return false
+        val installedVersionCode = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
+        val downloadedVersionCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+        if (!UpdateSecurity.isNewerVersionCode(installedVersionCode, downloadedVersionCode)) return false
         @Suppress("DEPRECATION")
         val signatures = if (Build.VERSION.SDK_INT >= 28) {
             archive.signingInfo?.apkContentsSigners
@@ -1292,8 +1303,9 @@ class MainActivity : Activity() {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            prefs.edit().remove("pending_update_uri").apply()
             startActivity(intent)
+            // Keep the pending URI if Android cannot launch the installer.
+            prefs.edit().remove("pending_update_uri").apply()
         } catch (error: Exception) {
             AlertDialog.Builder(this).setTitle("Installation impossible")
                 .setMessage(error.message ?: "Android n'a pas pu ouvrir le programme d'installation.")
@@ -2457,24 +2469,39 @@ class MainActivity : Activity() {
         mainHandler.postDelayed({ finishWith(null) }, 20_000L)
         if (Build.VERSION.SDK_INT >= 30) {
             val requestedProviderIndexes = mutableSetOf<Int>()
+            var activeProviderRequests = 0
+
+            fun requestNextUntriedProvider() {
+                val nextIndex = providers.indices.firstOrNull { it !in requestedProviderIndexes }
+                if (nextIndex != null) requestProvider(nextIndex)
+                else if (activeProviderRequests == 0) finishWith(null)
+            }
+
             fun requestProvider(index: Int) {
-                if (completed || !requestedProviderIndexes.add(index)) return
-                if (index >= providers.size) {
-                    finishWith(null)
-                    return
+                if (completed || index !in providers.indices || !requestedProviderIndexes.add(index)) return
+                activeProviderRequests++
+                fun onProviderResult(location: Location?) {
+                    if (completed) return
+                    activeProviderRequests--
+                    if (location != null) finishWith(location)
+                    else requestNextUntriedProvider()
                 }
                 try {
                     manager.getCurrentLocation(providers[index], null, mainExecutor) { location ->
-                        if (location != null) finishWith(location) else requestProvider(index + 1)
+                        onProviderResult(location)
                     }
                 } catch (_: SecurityException) {
-                    requestProvider(index + 1)
+                    activeProviderRequests--
+                    requestNextUntriedProvider()
                 } catch (_: IllegalArgumentException) {
-                    requestProvider(index + 1)
+                    activeProviderRequests--
+                    requestNextUntriedProvider()
                 }
             }
+
             requestProvider(0)
-            // Do not wait indefinitely for a GPS fix indoors; let the network provider try too.
+            // Let another provider start after 8 s, but do not finish while an earlier
+            // provider still has an outstanding location request.
             if (providers.size > 1) {
                 mainHandler.postDelayed({ requestProvider(1) }, 8_000L)
             }
