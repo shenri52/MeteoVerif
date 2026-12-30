@@ -63,12 +63,20 @@ internal object PrecipitationAggregation {
         hours: Long
     ): Double? {
         if (hours <= 0L) return null
+        // The matrix only paints a rain amount when the same hour also has a
+        // usable temperature cell. Reproduce both maps and their last-value-wins behavior.
+        val visibleTemperatureHours = forecasts.mapNotNull { forecast ->
+            val instant = forecast.slotInstant ?: return@mapNotNull null
+            val temperature = forecast.temperature?.takeIf { it.isFinite() } ?: return@mapNotNull null
+            val hour = (instant.epochSecond - start.epochSecond) / 3600L
+            if (hour >= 0L && hour < hours) hour to temperature else null
+        }.toMap().keys
         val visibleAmounts = forecasts.mapNotNull { forecast ->
             val displayInstant = forecast.precipitationDisplayInstant() ?: return@mapNotNull null
             val amount = forecast.precipitationMmForDisplay ?: return@mapNotNull null
             val hour = (displayInstant.epochSecond - start.epochSecond) / 3600L
             if (hour >= 0L && hour < hours) hour to amount else null
-        }.toMap().values
+        }.toMap().filterKeys { it in visibleTemperatureHours }.values
         return visibleAmounts.takeIf { it.isNotEmpty() }?.sum()
     }
 
