@@ -2026,7 +2026,7 @@ class MainActivity : Activity() {
             val tenMinuteWind = formatRange(tenMinuteWinds.minOrNull(), tenMinuteWinds.maxOrNull(), " km/h", 0)
             val instantaneousWind = formatRange(instantaneousWinds.minOrNull(), instantaneousWinds.maxOrNull(), " km/h", 0)
             val gustMax = gusts.maxOrNull()?.let { String.format(Locale.FRANCE, "%.0f km/h", it) } ?: "—"
-            val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(inWindow, start, end)
+            val rainSpreadComparison = PrecipitationAggregation.compareMaxIntervalSpread(sources, start, end)
             val rainySources = rainTotalsBySource.count { it.second >= 0.1 }
             val rainSourceCount = rainTotalsBySource.size
 
