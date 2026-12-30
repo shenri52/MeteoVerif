@@ -29,7 +29,7 @@ buildscript {
     }
 
     dependencies {
-        classpath("com.android.tools.build:gradle:9.6.0")
+        classpath("com.android.tools.build:gradle:9.4.1")
         // Explicitly pin the built-in Kotlin compiler/plugin version selected by AGP 9.6.
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
     }
