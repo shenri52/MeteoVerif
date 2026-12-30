@@ -14,7 +14,7 @@ class PrecipitationAggregationTest {
         val to = from.plusSeconds(3 * 3600L)
         return ForecastCardData(
             time = to.toString(),
-            temperature = null,
+            temperature = 10.0,
             humidityPercent = null,
             windKmh = null,
             precipitationMm = amount,
@@ -78,6 +78,11 @@ class PrecipitationAggregationTest {
             PrecipitationAggregation.displayedWindowTotal(blocks, start, 6L)!!,
             0.000001
         )
+    }
+
+    @Test fun displayedTotalIgnoresRainAmountsHiddenByMissingTemperatureCells() {
+        val hidden = block(0).copy(temperature = null)
+        assertNull(PrecipitationAggregation.displayedWindowTotal(listOf(hidden), start, 6L))
     }
 
     @Test fun incompleteWindowWithMissingThreeHourBlockHasNoTotal() {
