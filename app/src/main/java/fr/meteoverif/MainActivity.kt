@@ -721,11 +721,9 @@ class MainActivity : Activity() {
                 setPadding(dp(4), dp(4), dp(4), dp(4))
                 setOnClickListener {
                     val departmentSlug = prefs.getString("vigilance_department_page_slug", null)
-                        ?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
-                    val officialPageUrl = departmentSlug?.let {
-                        val dayPath = if (forTomorrow) "/demain" else ""
-                        "https://vigilance.meteofrance.fr/fr/$it$dayPath"
-                    } ?: "https://vigilance.meteofrance.fr/"
+                    val officialPageUrl = DepartmentLookup.departmentPageUrl(
+                        departmentCode, departmentSlug, forTomorrow
+                    )
                     runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(officialPageUrl)))
                     }.onFailure {
@@ -743,7 +741,11 @@ class MainActivity : Activity() {
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    addView(dateLabel, LinearLayout.LayoutParams(-1, dp(30)))
+                    dateLabel.maxLines = 1
+                    dateLabel.ellipsize = android.text.TextUtils.TruncateAt.END
+                    addView(dateLabel, LinearLayout.LayoutParams(-1, -2).apply {
+                        bottomMargin = dp(2)
+                    })
                     addView(button, LinearLayout.LayoutParams(-1, dp(52)))
                 }
             buttons.addView(dayColumn(todayDate, todayButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -762,22 +764,33 @@ class MainActivity : Activity() {
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
 
-            // Older installations may already have the department code but not its display name.
-            if (prefs.getString("vigilance_department_name", null).isNullOrBlank() &&
+            // Older installations may already have the department code but lack its name or page slug.
+            if ((prefs.getString("vigilance_department_name", null).isNullOrBlank() ||
+                    prefs.getString("vigilance_department_page_slug", null).isNullOrBlank()) &&
                 !departmentLookupInProgress
             ) {
                 departmentLookupInProgress = true
                 worker.execute {
-                    val resolvedName = runCatching {
-                        DepartmentLookup.findDepartmentName(departmentCode)
+                    val resolvedDetails = runCatching {
+                        DepartmentLookup.findDepartmentDetails(departmentCode)
                     }.getOrNull()
                     mainHandler.post {
                         departmentLookupInProgress = false
                         if (!isFinishing && !isDestroyed &&
                             prefs.getString("vigilance_department_code", null) == departmentCode &&
-                            !resolvedName.isNullOrBlank()
+                            resolvedDetails != null
                         ) {
-                            prefs.edit().putString("vigilance_department_name", resolvedName).apply()
+                            val (resolvedName, resolvedPageSlug) = resolvedDetails
+                            prefs.edit().apply {
+                                if (prefs.getString("vigilance_department_name", null).isNullOrBlank()) {
+                                    putString("vigilance_department_name", resolvedName)
+                                }
+                                if (prefs.getString("vigilance_department_page_slug", null).isNullOrBlank() &&
+                                    !resolvedPageSlug.isNullOrBlank()
+                                ) {
+                                    putString("vigilance_department_page_slug", resolvedPageSlug)
+                                }
+                            }.apply()
                             if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                         }
                     }

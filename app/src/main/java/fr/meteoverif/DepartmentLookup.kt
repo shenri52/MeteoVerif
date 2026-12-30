@@ -64,6 +64,19 @@ object DepartmentLookup {
         }
     }
 
+    internal fun departmentPageUrl(departmentCode: String, departmentSlug: String?, forTomorrow: Boolean): String {
+        val validCode = departmentCode.takeIf { it.matches(Regex("(?:[0-9]{2,3}|2A|2B)")) }
+            ?: return "https://vigilance.meteofrance.fr/"
+        val validSlug = departmentSlug?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
+        if (validSlug != null) {
+            val dayPath = if (forTomorrow) "/demain" else ""
+            return "https://vigilance.meteofrance.fr/fr/$validSlug$dayPath"
+        }
+        // Keep the department-specific destination for legacy installations
+        // where the department code is known but the display slug is unavailable.
+        return "https://vigilance.meteofrance.fr/fr/widget-vigilance/vigilance-departement/$validCode"
+    }
+
     internal fun departmentPageSlugFromName(name: String): String? {
         val normalized = Normalizer.normalize(name, Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
