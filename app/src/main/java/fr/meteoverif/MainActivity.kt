@@ -1904,10 +1904,6 @@ class MainActivity : Activity() {
             isFocusable = true
         }
         heading.addView(title(item.name, 13f), LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(label(
-            item.lastUpdatedAt?.let { "Actualisé le ${formatSourceUpdate(it)}" } ?: "Actualisation inconnue",
-            9f, muted
-        ).apply { gravity = Gravity.END; maxLines = 1 })
         val chevron = label(if (expanded) "▾" else "▸", 20f, blue, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), 0, dp(2), 0)
