@@ -2209,7 +2209,7 @@ class MainActivity : Activity() {
             val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
                 .format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE))
             comparisonContainer.addView(label(
-                "Données météo récupérées le $formatted", 11f, muted
+                "Actualisation météo terminée le $formatted", 11f, muted
             ).apply { setPadding(0, 0, 0, dp(8)) })
         }
         if (availableSources == 0) {
