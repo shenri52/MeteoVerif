@@ -2188,9 +2188,9 @@ class MainActivity : Activity() {
         ).apply { setPadding(0, 0, 0, dp(8)) })
         latestForecastRefreshAt?.let { refreshedAt ->
             val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
-                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE))
+                .format(DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm", Locale.FRANCE))
             comparisonContainer.addView(label(
-                "Actualisation météo terminée le $formatted", 11f, muted
+                "Actualisé le $formatted", 9f, muted
             ).apply { setPadding(0, 0, 0, dp(8)) })
         }
         if (availableSources == 0) {
