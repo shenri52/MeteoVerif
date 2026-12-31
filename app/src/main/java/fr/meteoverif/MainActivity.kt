@@ -1388,7 +1388,7 @@ class MainActivity : Activity() {
         val summaryMethod = card()
         summaryMethod.addView(title("Synthèses des prochaines 6, 12, 24 et 48 heures", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les quatre cartes peuvent être ouvertes ou repliées séparément. La matrice « Prochaines heures » reste limitée à 24 heures et est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
+            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les quatre cartes peuvent être ouvertes ou repliées séparément. La matrice « Prochaines 24 h par heure » reste limitée à 24 heures et est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -2216,7 +2216,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
         }
-        matrixHeader.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) },
+        matrixHeader.addView(title("Prochaines 24 h par heure", 15f).apply { setTextColor(blue) },
             LinearLayout.LayoutParams(0, -2, 1f))
         val matrixExpandIndicator = label(if (matrixExpanded) "▾" else "▸", 20f, blue, true).apply {
             gravity = Gravity.CENTER
@@ -2227,7 +2227,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             visibility = if (matrixExpanded) View.VISIBLE else View.GONE
         }
-        matrixDetails.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
+        matrixDetails.addView(label("Prévisions détaillées, heure par heure.", 11f, muted).apply {
             setPadding(0, 0, 0, dp(8))
         })
         val zone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -2255,10 +2255,10 @@ class MainActivity : Activity() {
             matrixExpanded = !matrixExpanded
             matrixDetails.visibility = if (matrixExpanded) View.VISIBLE else View.GONE
             matrixExpandIndicator.text = if (matrixExpanded) "▾" else "▸"
-            matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
+            matrixHeader.contentDescription = "Prochaines 24 h par heure, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
             matrixPrefs.edit().putBoolean(matrixPreferenceKey, matrixExpanded).apply()
         }
-        matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
+        matrixHeader.contentDescription = "Prochaines 24 h par heure, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         add48HourTrend()
     }
