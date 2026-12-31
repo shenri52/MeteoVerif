@@ -794,10 +794,12 @@ class MainActivity : Activity() {
                     }.getOrNull()
                     mainHandler.post {
                         departmentLookupInProgress = false
-                        if (!isFinishing && !isDestroyed &&
-                            prefs.getString("vigilance_department_code", null) == departmentCode &&
-                            resolvedDetails != null
-                        ) {
+                        if (isFinishing || isDestroyed) return@post
+                        if (prefs.getString("vigilance_department_code", null) != departmentCode) {
+                            renderOfficialVigilanceCard()
+                            return@post
+                        }
+                        if (resolvedDetails != null) {
                             val (resolvedName, resolvedPageSlug) = resolvedDetails
                             prefs.edit().apply {
                                 if (prefs.getString("vigilance_department_name", null).isNullOrBlank()) {
@@ -809,7 +811,7 @@ class MainActivity : Activity() {
                                     putString("vigilance_department_page_slug", resolvedPageSlug)
                                 }
                             }.apply()
-                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                            renderOfficialVigilanceCard()
                         }
                     }
                 }
@@ -1350,7 +1352,7 @@ class MainActivity : Activity() {
         val identity = card().apply { gravity = Gravity.CENTER_HORIZONTAL }
         identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Logo Météo 24h" }, LinearLayout.LayoutParams(dp(92), dp(78)).apply { bottomMargin = dp(6) })
         identity.addView(label("Météo 24h", 18f, blue, true).apply { gravity = Gravity.CENTER })
-        identity.addView(label("Compare six sources de prévisions météo sur 24 heures. Les horaires sont affichés en heure locale.", 13f, ink).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) })
+        identity.addView(label("Compare six sources de prévisions météo sur 24 heures et présente une tendance sur 48 heures. Les horaires sont affichés en heure locale.", 13f, ink).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) })
         pageContent.addView(identity, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val privacy = card()
         privacy.addView(title("Confidentialité", 15f).apply { setTextColor(blue) })
