@@ -1875,7 +1875,6 @@ class MainActivity : Activity() {
                     if (allInstants.isEmpty()) "Aucune échéance horaire reçue" else ""
                 weatherStatus.visibility = if (allInstants.isEmpty()) View.VISIBLE else View.GONE
                 refreshInProgress = false
-                refreshInProgress = false
                 refreshButton.isEnabled = true
                 refreshButton.text = "Actualiser"
             }
