@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     private val navigationButtons = linkedMapOf<String, Button>()
     private val providerHourScrolls = mutableListOf<HorizontalScrollView>()
     private lateinit var refreshButton: Button
-    private lateinit var refreshCompletedLabel: TextView
+    private var latestForecastRefreshAt: Long? = null
     private var refreshInProgress = false
     private var departmentLookupInProgress = false
     private var outingAdvicePanel: LinearLayout? = null
@@ -267,14 +267,7 @@ class MainActivity : Activity() {
             setOnClickListener { refreshWeather(forceRefresh = true) }
         }
         content.addView(refreshButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
-            topMargin = dp(2); bottomMargin = dp(4)
-        })
-        refreshCompletedLabel = label("Actualisation en attente", 11f, muted).apply {
-            gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-        }
-        content.addView(refreshCompletedLabel, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(8)
+            topMargin = dp(2); bottomMargin = dp(12)
         })
         weatherStatus = label("Chargement des prévisions…", 13f, muted)
         content.addView(weatherStatus)
@@ -416,6 +409,7 @@ class MainActivity : Activity() {
         departmentCode: String,
         todayButton: Button,
         tomorrowButton: Button,
+        updatedLabel: TextView,
         prefs: android.content.SharedPreferences
     ) {
         val now = System.currentTimeMillis()
@@ -475,6 +469,15 @@ class MainActivity : Activity() {
             } else {
                 applyOfficialVigilanceUnavailableButton(tomorrowButton, formatVigilanceDate(tomorrow))
             }
+            val latestReadAt = listOfNotNull(
+                currentSuccessAt.takeIf { currentUsable },
+                tomorrowSuccessAt.takeIf { tomorrowUsable }
+            ).maxOrNull()
+            updatedLabel.text = latestReadAt?.let { readAt ->
+                val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
+                    .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+                "Actualisé à $time"
+            } ?: "Actualisation indisponible"
         }
 
         renderCachedButtons()
@@ -549,6 +552,15 @@ class MainActivity : Activity() {
                     applyOfficialVigilanceUnavailableButton(tomorrowButton, formatVigilanceDate(tomorrow))
                 }
 
+                val latestReadAt = listOfNotNull(
+                    todayReadAt.takeIf { displayedToday != null },
+                    tomorrowReadAt.takeIf { displayedTomorrow != null }
+                ).maxOrNull()
+                updatedLabel.text = latestReadAt?.let { readAt ->
+                    val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+                    "Actualisé à $time"
+                } ?: "Actualisation indisponible"
                 outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
@@ -704,6 +716,12 @@ class MainActivity : Activity() {
             }
             header.addView(label("$departmentName ($departmentCode)", 13f, ink, true), 
                 LinearLayout.LayoutParams(0, -2, 1f))
+            val updatedLabel = label("Actualisation…", 11f, muted).apply {
+                gravity = Gravity.END
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+                maxLines = 1
+            }
+            header.addView(updatedLabel, LinearLayout.LayoutParams(-2, -2))
             panel.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(10)
             })
@@ -770,7 +788,7 @@ class MainActivity : Activity() {
             })
             panel.addView(buttons)
             updateOfficialVigilanceButtons(
-                departmentCode, todayButton, tomorrowButton, prefs
+                departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
             )
 
             panel.addView(justifiedLabel(
@@ -1640,6 +1658,7 @@ class MainActivity : Activity() {
     private fun refreshWeather(forceRefresh: Boolean = false) {
         if (refreshInProgress) return
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        latestForecastRefreshAt = prefs.getLong("forecast_last_refresh_completed_at", 0L).takeIf { it > 0L }
         val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
         val longitude = prefs.getString("longitude", null)?.toDoubleOrNull()
         val timezone = prefs.getString("timezone", "Europe/Paris") ?: "Europe/Paris"
@@ -1811,6 +1830,8 @@ class MainActivity : Activity() {
                 val infoDetail = align(infoclimatForecasts, detailInstants)
                 val metDetail = align(metNorwayForecasts, detailInstants)
                 val ukmoDetail = align(ukmoForecasts, detailInstants)
+                latestForecastRefreshAt = System.currentTimeMillis()
+                currentPrefs.edit().putLong("forecast_last_refresh_completed_at", latestForecastRefreshAt!!).apply()
                 val comparisonSources = listOf(
                     "Météo-France" to arome,
                     "ARPEGE" to arpege,
@@ -1853,9 +1874,7 @@ class MainActivity : Activity() {
                 weatherStatus.text =
                     if (allInstants.isEmpty()) "Aucune échéance horaire reçue" else ""
                 weatherStatus.visibility = if (allInstants.isEmpty()) View.VISIBLE else View.GONE
-                refreshCompletedLabel.text = "Actualisation terminée à " +
-                    Instant.ofEpochMilli(System.currentTimeMillis()).atZone(ZoneId.of("Europe/Paris"))
-                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
+                refreshInProgress = false
                 refreshInProgress = false
                 refreshButton.isEnabled = true
                 refreshButton.text = "Actualiser"
@@ -2187,6 +2206,13 @@ class MainActivity : Activity() {
             "Sources avec au moins une donnée exploitable : ${availableSources}/${sources.size}",
             12f, if (availableSources == sources.size) Color.rgb(35, 130, 85) else muted, true
         ).apply { setPadding(0, 0, 0, dp(8)) })
+        latestForecastRefreshAt?.let { refreshedAt ->
+            val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
+                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE))
+            comparisonContainer.addView(label(
+                "Données météo récupérées le $formatted", 11f, muted
+            ).apply { setPadding(0, 0, 0, dp(8)) })
+        }
         if (availableSources == 0) {
             comparisonContainer.addView(card().apply {
                 addView(label("Aucune prévision exploitable pour le moment. Utilisez « Actualiser » pour réessayer.", 13f, muted))
