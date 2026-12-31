@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var searchPanel: LinearLayout
     private lateinit var selectedCity: TextView
     private lateinit var weatherStatus: TextView
+    private lateinit var vigilanceContainer: LinearLayout
     private lateinit var providersContainer: LinearLayout
     private lateinit var outingsContainer: LinearLayout
     private var latestForecastSources: List<Pair<String, List<ForecastCardData>>> = emptyList()
@@ -269,6 +270,11 @@ class MainActivity : Activity() {
         })
         weatherStatus = label("Chargement des prévisions…", 13f, muted)
         content.addView(weatherStatus)
+        vigilanceContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(vigilanceContainer, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(8)
+        })
+        renderOfficialVigilanceCard()
         val quickNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -326,7 +332,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (firstResume) firstResume = false else if (::providersContainer.isInitialized) refreshWeather()
+        if (firstResume) {
+            firstResume = false
+        } else if (::providersContainer.isInitialized) {
+            renderOfficialVigilanceCard()
+            refreshWeather()
+        }
         installPendingUpdateIfAllowed()
         maybeCheckForUpdates()
     }
@@ -625,6 +636,12 @@ class MainActivity : Activity() {
         button.background = rounded(backgroundColor, 12)
     }
 
+    private fun renderOfficialVigilanceCard() {
+        if (!::vigilanceContainer.isInitialized) return
+        vigilanceContainer.removeAllViews()
+        addOfficialVigilanceCard()
+    }
+
     private fun addOfficialVigilanceCard() {
         val panel = card()
         panel.addView(title("Vigilance officielle - Météo-France", 15f).apply {
@@ -662,6 +679,7 @@ class MainActivity : Activity() {
                             prefs.getString("latitude", null)?.toDoubleOrNull() == latitude &&
                             prefs.getString("longitude", null)?.toDoubleOrNull() == longitude
                         if (!sameLocation) {
+                            renderOfficialVigilanceCard()
                             if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                             return@post
                         }
@@ -671,7 +689,7 @@ class MainActivity : Activity() {
                                 .putString("vigilance_department_name", resolvedName)
                                 .putString("vigilance_department_page_slug", resolvedPageSlug)
                                 .apply()
-                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                            renderOfficialVigilanceCard()
                         } else {
                             status.text = "Département indisponible. Vérifiez la connexion puis réessayez."
                         }
@@ -684,7 +702,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 setOnClickListener {
                     if (!departmentLookupInProgress && !isFinishing && !isDestroyed) {
-                        renderOutingAdviceContent()
+                        renderOfficialVigilanceCard()
                     }
                 }
             }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
@@ -707,19 +725,36 @@ class MainActivity : Activity() {
                 bottomMargin = dp(10)
             })
 
+            val todayDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris"))), 12f, ink, true)
+            val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
+            todayDate.maxLines = 1
+            tomorrowDate.maxLines = 1
+            todayDate.ellipsize = android.text.TextUtils.TruncateAt.END
+            tomorrowDate.ellipsize = android.text.TextUtils.TruncateAt.END
+            val dates = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginEnd = dp(4)
+            })
+            dates.addView(tomorrowDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(4)
+            })
+            panel.addView(dates, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(2)
+            })
             val buttons = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.TOP
             }
-            val todayDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris"))), 12f, ink, true)
-            val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
             fun createVigilanceButton(forTomorrow: Boolean): Button = Button(this).apply {
                 isAllCaps = false
-                textSize = 13f
+                textSize = 12f
                 maxLines = 2
-                minHeight = dp(54)
-                minimumHeight = dp(54)
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(dp(4), 0, dp(4), 0)
                 setOnClickListener {
                     val departmentSlug = prefs.getString("vigilance_department_page_slug", null)
                     val officialPageUrl = DepartmentLookup.departmentPageUrl(
@@ -738,29 +773,22 @@ class MainActivity : Activity() {
             }
             val todayButton = createVigilanceButton(forTomorrow = false)
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
-            fun dayColumn(dateLabel: TextView, button: Button): LinearLayout =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    dateLabel.maxLines = 1
-                    dateLabel.ellipsize = android.text.TextUtils.TruncateAt.END
-                    addView(dateLabel, LinearLayout.LayoutParams(-1, -2).apply {
-                        bottomMargin = dp(2)
-                    })
-                    addView(button, LinearLayout.LayoutParams(-1, dp(52)))
-                }
-            buttons.addView(dayColumn(todayDate, todayButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
+            // Each vigilance button matches the one-third width and 38 dp height
+            // of a main navigation button, while the date labels retain half-width columns.
+            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
+            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
-            buttons.addView(dayColumn(tomorrowDate, tomorrowButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
+            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(4)
             })
+            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
             panel.addView(buttons)
             updateOfficialVigilanceButtons(
                 departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
             )
 
-            panel.addView(label(
+            panel.addView(justifiedLabel(
                 "Si le niveau de vigilance ne peut être vérifié, le bouton conserve une couleur neutre.",
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
@@ -777,10 +805,12 @@ class MainActivity : Activity() {
                     }.getOrNull()
                     mainHandler.post {
                         departmentLookupInProgress = false
-                        if (!isFinishing && !isDestroyed &&
-                            prefs.getString("vigilance_department_code", null) == departmentCode &&
-                            resolvedDetails != null
-                        ) {
+                        if (isFinishing || isDestroyed) return@post
+                        if (prefs.getString("vigilance_department_code", null) != departmentCode) {
+                            renderOfficialVigilanceCard()
+                            return@post
+                        }
+                        if (resolvedDetails != null) {
                             val (resolvedName, resolvedPageSlug) = resolvedDetails
                             prefs.edit().apply {
                                 if (prefs.getString("vigilance_department_name", null).isNullOrBlank()) {
@@ -792,23 +822,20 @@ class MainActivity : Activity() {
                                     putString("vigilance_department_page_slug", resolvedPageSlug)
                                 }
                             }.apply()
-                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                            renderOfficialVigilanceCard()
                         }
                     }
                 }
             }
         }
 
-        outingsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(8)
-        })
+        vigilanceContainer.addView(panel, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun renderOutingAdviceContent() {
         lastRenderedOutingVigilanceSignature = null
         outingsContainer.removeAllViews()
         outingAdvicePanel = null
-        addOfficialVigilanceCard()
 
         val outingPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         outingAdvicePanel = outingPanel
@@ -855,7 +882,13 @@ class MainActivity : Activity() {
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
         val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
         val longitude = prefs.getString("longitude", null)?.toDoubleOrNull()
-        val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
+        // Keep the previous 24 h + 3 h look-ahead for outing assessments.
+        // The added 48 h summary must not alter persistent-rain decisions in Sorties.
+        val outingAssessmentEnd = periodStart.plusSeconds(27 * 3600L)
+        val outingInputs = buildComfortRiskInputs().filter {
+            !it.validAt.isBefore(periodStart) && !it.validAt.isAfter(outingAssessmentEnd)
+        }
+        val inputs = ComfortRiskAssessment.markPersistentRain(outingInputs)
         val forecastsByProvider = hourlySources.associate { (name, forecasts) ->
             name to forecasts.associateBy { it.slotKey }
         }
@@ -1336,7 +1369,7 @@ class MainActivity : Activity() {
         val identity = card().apply { gravity = Gravity.CENTER_HORIZONTAL }
         identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Logo Météo 24h" }, LinearLayout.LayoutParams(dp(92), dp(78)).apply { bottomMargin = dp(6) })
         identity.addView(label("Météo 24h", 18f, blue, true).apply { gravity = Gravity.CENTER })
-        identity.addView(label("Compare six sources de prévisions météo sur 24 heures. Les horaires sont affichés en heure locale.", 13f, ink).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) })
+        identity.addView(label("Compare six sources de prévisions météo sur 24 heures et présente une tendance sur 48 heures. Les horaires sont affichés en heure locale.", 13f, ink).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) })
         pageContent.addView(identity, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val privacy = card()
         privacy.addView(title("Confidentialité", 15f).apply { setTextColor(blue) })
@@ -1353,9 +1386,9 @@ class MainActivity : Activity() {
         pageContent.addView(developer, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
         pageContent.addView(sectionTitle("Méthodologie des calculs"))
         val summaryMethod = card()
-        summaryMethod.addView(title("Synthèses des prochaines 6, 12 et 24 heures", 14f).apply { setTextColor(blue) })
+        summaryMethod.addView(title("Synthèses des prochaines 6, 12, 24 et 48 heures", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les trois cartes sont repliées par défaut et peuvent être ouvertes séparément. La matrice « Prochaines heures » est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
+            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les quatre cartes peuvent être ouvertes ou repliées séparément. La matrice « Prochaines 24 h par heure » reste limitée à 24 heures et est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1585,6 +1618,7 @@ class MainActivity : Activity() {
         searchResults.removeAllViews()
         searchVisible = false
         searchPanel.visibility = View.GONE
+        renderOfficialVigilanceCard()
         if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
         refreshWeather(forceRefresh = true)
     }
@@ -1638,7 +1672,8 @@ class MainActivity : Activity() {
         worker.execute {
             val periodStart = java.time.ZonedDateTime.now(SafeTimeZone.from(timezone))
                 .withMinute(0).withSecond(0).withNano(0).toInstant()
-            val periodEnd = periodStart.plusSeconds(24 * 3600L)
+            val detailPeriodEnd = periodStart.plusSeconds(24 * 3600L)
+            val periodEnd = periodStart.plusSeconds(48 * 3600L)
 
             // Six independent requests run concurrently. A failed provider keeps its own
             // status and cannot prevent the other providers from returning usable data.
@@ -1782,7 +1817,9 @@ class MainActivity : Activity() {
                 val info = align(infoclimatForecasts)
                 val met = align(metNorwayForecasts)
                 val ukmo = align(ukmoForecasts)
-                val detailInstants = allInstants.filter { !it.isBefore(periodStart) && it.isBefore(periodEnd) }
+                val detailInstants = allInstants.filter {
+                    !it.isBefore(periodStart) && it.isBefore(detailPeriodEnd)
+                }
                 val aromeDetail = align(aromeForecasts, detailInstants)
                 val arpegeDetail = align(arpegeForecasts, detailInstants)
                 val iconDetail = align(iconForecasts, detailInstants)
@@ -1967,7 +2004,10 @@ class MainActivity : Activity() {
     }
 
 
-    private fun renderHomeSummary(start: Instant, sources: List<Pair<String, List<ForecastCardData>>>) {
+    private fun renderHomeSummary(
+        start: Instant,
+        sources: List<Pair<String, List<ForecastCardData>>>
+    ): () -> Unit {
         fun addHorizonSummary(titleText: String, hours: Long) {
             val end = start.plusSeconds(hours * 3600L)
             val inWindow = sources.map { (name, forecasts) ->
@@ -2146,6 +2186,7 @@ class MainActivity : Activity() {
         addHorizonSummary("Prochaines 6 heures", 6L)
         addHorizonSummary("Prochaines 12 heures", 12L)
         addHorizonSummary("Prochaines 24h", 24L)
+        return { addHorizonSummary("Tendance des prochaines 48 h", 48L) }
     }
 
 
@@ -2164,7 +2205,7 @@ class MainActivity : Activity() {
             })
             return
         }
-        renderHomeSummary(start, sources)
+        val add48HourTrend = renderHomeSummary(start, sources)
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
         val matrixPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
         val matrixPreferenceKey = "upcoming_matrix_expanded"
@@ -2175,7 +2216,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
         }
-        matrixHeader.addView(title("Prochaines heures", 15f).apply { setTextColor(blue) },
+        matrixHeader.addView(title("Prochaines 24 h par heure", 15f).apply { setTextColor(blue) },
             LinearLayout.LayoutParams(0, -2, 1f))
         val matrixExpandIndicator = label(if (matrixExpanded) "▾" else "▸", 20f, blue, true).apply {
             gravity = Gravity.CENTER
@@ -2186,7 +2227,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             visibility = if (matrixExpanded) View.VISIBLE else View.GONE
         }
-        matrixDetails.addView(label("Évolution sur 24 h par heure", 11f, muted).apply {
+        matrixDetails.addView(label("Prévisions détaillées, heure par heure.", 11f, muted).apply {
             setPadding(0, 0, 0, dp(8))
         })
         val zone = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -2214,10 +2255,11 @@ class MainActivity : Activity() {
             matrixExpanded = !matrixExpanded
             matrixDetails.visibility = if (matrixExpanded) View.VISIBLE else View.GONE
             matrixExpandIndicator.text = if (matrixExpanded) "▾" else "▸"
-            matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
+            matrixHeader.contentDescription = "Prochaines 24 h par heure, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
             matrixPrefs.edit().putBoolean(matrixPreferenceKey, matrixExpanded).apply()
         }
-        matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
+        matrixHeader.contentDescription = "Prochaines 24 h par heure, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
+        add48HourTrend()
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
@@ -2601,6 +2643,7 @@ class MainActivity : Activity() {
                 cityInput.setText(locationInfo.first.substringBefore(","))
                 searchVisible = false
                 searchPanel.visibility = View.GONE
+                renderOfficialVigilanceCard()
                 if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                 refreshWeather(forceRefresh = true)
             }
