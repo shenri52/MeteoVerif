@@ -93,6 +93,15 @@ class PrecipitationAggregationTest {
         )
     }
 
+    @Test fun displayedTotalSupportsTheFullFortyEightHourHorizon() {
+        val blocks = listOf(temperatureSlot(start)) + (0 until 16).map { block(it) }
+        assertEquals(
+            20.8,
+            PrecipitationAggregation.displayedWindowTotal(blocks, start, 48L)!!,
+            0.000001
+        )
+    }
+
     @Test fun displayedTotalIgnoresRainAmountsHiddenByMissingTemperatureCells() {
         val hidden = block(0).copy(temperature = null)
         assertNull(PrecipitationAggregation.displayedWindowTotal(listOf(hidden), start, 6L))
