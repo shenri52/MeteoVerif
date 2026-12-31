@@ -720,12 +720,29 @@ class MainActivity : Activity() {
                 bottomMargin = dp(10)
             })
 
+            val todayDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris"))), 12f, ink, true)
+            val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
+            todayDate.maxLines = 1
+            tomorrowDate.maxLines = 1
+            todayDate.ellipsize = android.text.TextUtils.TruncateAt.END
+            tomorrowDate.ellipsize = android.text.TextUtils.TruncateAt.END
+            val dates = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginEnd = dp(4)
+            })
+            dates.addView(tomorrowDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(4)
+            })
+            panel.addView(dates, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(2)
+            })
             val buttons = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.TOP
             }
-            val todayDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris"))), 12f, ink, true)
-            val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
             fun createVigilanceButton(forTomorrow: Boolean): Button = Button(this).apply {
                 isAllCaps = false
                 textSize = 12f
@@ -751,24 +768,13 @@ class MainActivity : Activity() {
             }
             val todayButton = createVigilanceButton(forTomorrow = false)
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
-            fun dayColumn(dateLabel: TextView, button: Button): LinearLayout =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    dateLabel.maxLines = 1
-                    dateLabel.ellipsize = android.text.TextUtils.TruncateAt.END
-                    addView(dateLabel, LinearLayout.LayoutParams(-1, -2).apply {
-                        bottomMargin = dp(2)
-                    })
-                    addView(button, LinearLayout.LayoutParams(-1, dp(38)))
-                }
-            // The two vigilance buttons use the same one-third width and 38 dp height
-            // as the three main navigation buttons, while remaining centered.
+            // Each vigilance button matches the one-third width and 38 dp height
+            // of a main navigation button, while the date labels retain half-width columns.
             buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
-            buttons.addView(dayColumn(todayDate, todayButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
+            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
-            buttons.addView(dayColumn(tomorrowDate, tomorrowButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
+            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(4)
             })
             buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
