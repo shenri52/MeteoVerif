@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private val navigationButtons = linkedMapOf<String, Button>()
     private val providerHourScrolls = mutableListOf<HorizontalScrollView>()
     private lateinit var refreshButton: Button
+    private var latestForecastRefreshAt: Long? = null
     private var refreshInProgress = false
     private var departmentLookupInProgress = false
     private var outingAdvicePanel: LinearLayout? = null
@@ -731,9 +732,12 @@ class MainActivity : Activity() {
             tomorrowDate.maxLines = 1
             todayDate.ellipsize = android.text.TextUtils.TruncateAt.END
             tomorrowDate.ellipsize = android.text.TextUtils.TruncateAt.END
+            todayDate.gravity = Gravity.CENTER
+            tomorrowDate.gravity = Gravity.CENTER
             val dates = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(8), 0, dp(8), 0)
             }
             dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
@@ -747,6 +751,7 @@ class MainActivity : Activity() {
             val buttons = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.TOP
+                setPadding(dp(8), 0, dp(8), 0)
             }
             fun createVigilanceButton(forTomorrow: Boolean): Button = Button(this).apply {
                 isAllCaps = false
@@ -773,16 +778,14 @@ class MainActivity : Activity() {
             }
             val todayButton = createVigilanceButton(forTomorrow = false)
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
-            // Each vigilance button matches the one-third width and 38 dp height
-            // of a main navigation button, while the date labels retain half-width columns.
-            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
+            // Equal outer and central gaps; the two buttons share the remaining width.
+            // Their dates use the same columns and are centered directly above them.
             buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
             buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(4)
             })
-            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
             panel.addView(buttons)
             updateOfficialVigilanceButtons(
                 departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
@@ -1655,6 +1658,7 @@ class MainActivity : Activity() {
     private fun refreshWeather(forceRefresh: Boolean = false) {
         if (refreshInProgress) return
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        latestForecastRefreshAt = prefs.getLong("forecast_last_refresh_completed_at", 0L).takeIf { it > 0L }
         val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
         val longitude = prefs.getString("longitude", null)?.toDoubleOrNull()
         val timezone = prefs.getString("timezone", "Europe/Paris") ?: "Europe/Paris"
@@ -1782,21 +1786,6 @@ class MainActivity : Activity() {
                 }
             }
 
-            val infoclimatUpdatedAt = InfoclimatClient.lastFetchedAt(this, latitude, longitude)
-            val aromeUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "meteofrance_arome_france_hd"
-            )
-            val arpegeUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "meteofrance_arpege_europe"
-            )
-            val iconUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "icon_eu"
-            )
-            val ukmoUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "ukmo_global_deterministic_10km"
-            )
-            val metNorwayUpdatedAt = MetNorwayClient.lastFetchedAt(this, latitude, longitude)
-
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
                 val currentPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -1826,6 +1815,8 @@ class MainActivity : Activity() {
                 val infoDetail = align(infoclimatForecasts, detailInstants)
                 val metDetail = align(metNorwayForecasts, detailInstants)
                 val ukmoDetail = align(ukmoForecasts, detailInstants)
+                latestForecastRefreshAt = System.currentTimeMillis()
+                currentPrefs.edit().putLong("forecast_last_refresh_completed_at", latestForecastRefreshAt!!).apply()
                 val comparisonSources = listOf(
                     "Météo-France" to arome,
                     "ARPEGE" to arpege,
@@ -1841,27 +1832,27 @@ class MainActivity : Activity() {
                     listOf(
                         ProviderSection(
                             "Météo-France", "AROME HD · Open-Meteo",
-                            aromeDetail, aromeStatus, aromeUpdatedAt
+                            aromeDetail, aromeStatus
                         ),
                         ProviderSection(
                             "ARPEGE Europe", "Modèle Météo-France · 11 km · Open-Meteo",
-                            arpegeDetail, arpegeStatus, arpegeUpdatedAt
+                            arpegeDetail, arpegeStatus
                         ),
                         ProviderSection(
                             "ICON", "Modèle DWD · Open-Meteo",
-                            iconDetail, iconStatus, iconUpdatedAt
+                            iconDetail, iconStatus
                         ),
                         ProviderSection(
                             "Infoclimat", "GFS · cumuls de pluie sur 3 h",
-                            infoDetail, infoclimatStatus, infoclimatUpdatedAt
+                            infoDetail, infoclimatStatus
                         ),
                         ProviderSection(
                             "UKMO · Met Office", "Modèle global 10 km · retard ~4 h",
-                            ukmoDetail, ukmoStatus, ukmoUpdatedAt
+                            ukmoDetail, ukmoStatus
                         ),
                         ProviderSection(
                             "MET Norway", "Modèle global ECMWF HRES",
-                            metDetail, metNorwayStatus, metNorwayUpdatedAt
+                            metDetail, metNorwayStatus
                         )
                     )
                 )
@@ -1898,10 +1889,6 @@ class MainActivity : Activity() {
             isFocusable = true
         }
         heading.addView(title(item.name, 13f), LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(label(
-            item.lastUpdatedAt?.let { "Actualisé le ${formatSourceUpdate(it)}" } ?: "Actualisation inconnue",
-            9f, muted
-        ).apply { gravity = Gravity.END; maxLines = 1 })
         val chevron = label(if (expanded) "▾" else "▸", 20f, blue, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), 0, dp(2), 0)
@@ -2199,6 +2186,13 @@ class MainActivity : Activity() {
             "Sources avec au moins une donnée exploitable : ${availableSources}/${sources.size}",
             12f, if (availableSources == sources.size) Color.rgb(35, 130, 85) else muted, true
         ).apply { setPadding(0, 0, 0, dp(8)) })
+        latestForecastRefreshAt?.let { refreshedAt ->
+            val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
+                .format(DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm", Locale.FRANCE))
+            comparisonContainer.addView(label(
+                "Actualisé le $formatted", 9f, muted
+            ).apply { setPadding(0, 0, 0, dp(8)) })
+        }
         if (availableSources == 0) {
             comparisonContainer.addView(card().apply {
                 addView(label("Aucune prévision exploitable pour le moment. Utilisez « Actualiser » pour réessayer.", 13f, muted))
@@ -2678,10 +2672,6 @@ class MainActivity : Activity() {
     private fun formatDateTime(instant: Instant, timezone: String): String =
         DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.FRANCE).withZone(SafeTimeZone.from(timezone)).format(instant)
 
-    private fun formatSourceUpdate(timestamp: Long): String =
-        DateTimeFormatter.ofPattern("dd/MM à HH:mm", Locale.FRANCE)
-            .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(timestamp))
-
     override fun onDestroy() {
         if (updateReceiverRegistered) {
             try { unregisterReceiver(updateReceiver) } catch (_: IllegalArgumentException) {}
@@ -2733,8 +2723,7 @@ class MainActivity : Activity() {
         val name: String,
         val subtitle: String,
         val forecasts: List<ForecastCardData>,
-        val status: String,
-        val lastUpdatedAt: Long? = null
+        val status: String
     )
 
 }
