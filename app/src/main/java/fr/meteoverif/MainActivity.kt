@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private val navigationButtons = linkedMapOf<String, Button>()
     private val providerHourScrolls = mutableListOf<HorizontalScrollView>()
     private lateinit var refreshButton: Button
+    private lateinit var vigilanceUpdatedLabel: TextView
     private var refreshInProgress = false
     private var departmentLookupInProgress = false
     private var outingAdvicePanel: LinearLayout? = null
@@ -266,7 +267,14 @@ class MainActivity : Activity() {
             setOnClickListener { refreshWeather(forceRefresh = true) }
         }
         content.addView(refreshButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
-            topMargin = dp(2); bottomMargin = dp(12)
+            topMargin = dp(2); bottomMargin = dp(4)
+        })
+        vigilanceUpdatedLabel = label("Actualisation indisponible", 11f, muted).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }
+        content.addView(vigilanceUpdatedLabel, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(8)
         })
         weatherStatus = label("Chargement des prévisions…", 13f, muted)
         content.addView(weatherStatus)
@@ -408,7 +416,6 @@ class MainActivity : Activity() {
         departmentCode: String,
         todayButton: Button,
         tomorrowButton: Button,
-        updatedLabel: TextView,
         prefs: android.content.SharedPreferences
     ) {
         val now = System.currentTimeMillis()
@@ -472,7 +479,7 @@ class MainActivity : Activity() {
                 currentSuccessAt.takeIf { currentUsable },
                 tomorrowSuccessAt.takeIf { tomorrowUsable }
             ).maxOrNull()
-            updatedLabel.text = latestReadAt?.let { readAt ->
+            vigilanceUpdatedLabel.text = latestReadAt?.let { readAt ->
                 val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
                     .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
                 "Actualisé à $time"
@@ -555,7 +562,7 @@ class MainActivity : Activity() {
                     todayReadAt.takeIf { displayedToday != null },
                     tomorrowReadAt.takeIf { displayedTomorrow != null }
                 ).maxOrNull()
-                updatedLabel.text = latestReadAt?.let { readAt ->
+                vigilanceUpdatedLabel.text = latestReadAt?.let { readAt ->
                     val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
                         .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
                     "Actualisé à $time"
@@ -654,6 +661,7 @@ class MainActivity : Activity() {
             ?.takeIf { it.matches(Regex("(?:[0-9]{2,3}|2A|2B)")) }
 
         if (departmentCode == null) {
+            vigilanceUpdatedLabel.text = "Actualisation indisponible"
             val status = label("Détermination du département de la ville sélectionnée…", 12f, muted)
             panel.addView(status)
             val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
@@ -715,12 +723,6 @@ class MainActivity : Activity() {
             }
             header.addView(label("$departmentName ($departmentCode)", 13f, ink, true), 
                 LinearLayout.LayoutParams(0, -2, 1f))
-            val updatedLabel = label("Actualisation…", 11f, muted).apply {
-                gravity = Gravity.END
-                textAlignment = View.TEXT_ALIGNMENT_VIEW_END
-                maxLines = 1
-            }
-            header.addView(updatedLabel, LinearLayout.LayoutParams(-2, -2))
             panel.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(10)
             })
@@ -731,9 +733,12 @@ class MainActivity : Activity() {
             tomorrowDate.maxLines = 1
             todayDate.ellipsize = android.text.TextUtils.TruncateAt.END
             tomorrowDate.ellipsize = android.text.TextUtils.TruncateAt.END
+            todayDate.gravity = Gravity.CENTER
+            tomorrowDate.gravity = Gravity.CENTER
             val dates = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(8), 0, dp(8), 0)
             }
             dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
@@ -747,6 +752,7 @@ class MainActivity : Activity() {
             val buttons = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.TOP
+                setPadding(dp(8), 0, dp(8), 0)
             }
             fun createVigilanceButton(forTomorrow: Boolean): Button = Button(this).apply {
                 isAllCaps = false
@@ -773,19 +779,17 @@ class MainActivity : Activity() {
             }
             val todayButton = createVigilanceButton(forTomorrow = false)
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
-            // Each vigilance button matches the one-third width and 38 dp height
-            // of a main navigation button, while the date labels retain half-width columns.
-            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
+            // Equal outer and central gaps; the two buttons share the remaining width.
+            // Their dates use the same columns and are centered directly above them.
             buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
             buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(4)
             })
-            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
             panel.addView(buttons)
             updateOfficialVigilanceButtons(
-                departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
+                departmentCode, todayButton, tomorrowButton, prefs
             )
 
             panel.addView(justifiedLabel(
