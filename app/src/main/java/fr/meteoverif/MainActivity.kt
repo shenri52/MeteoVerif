@@ -1786,21 +1786,6 @@ class MainActivity : Activity() {
                 }
             }
 
-            val infoclimatUpdatedAt = InfoclimatClient.lastFetchedAt(this, latitude, longitude)
-            val aromeUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "meteofrance_arome_france_hd"
-            )
-            val arpegeUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "meteofrance_arpege_europe"
-            )
-            val iconUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "icon_eu"
-            )
-            val ukmoUpdatedAt = OpenMeteoClient.lastFetchedAt(
-                this, latitude, longitude, timezone, "ukmo_global_deterministic_10km"
-            )
-            val metNorwayUpdatedAt = MetNorwayClient.lastFetchedAt(this, latitude, longitude)
-
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
                 val currentPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -1847,27 +1832,27 @@ class MainActivity : Activity() {
                     listOf(
                         ProviderSection(
                             "Météo-France", "AROME HD · Open-Meteo",
-                            aromeDetail, aromeStatus, aromeUpdatedAt
+                            aromeDetail, aromeStatus
                         ),
                         ProviderSection(
                             "ARPEGE Europe", "Modèle Météo-France · 11 km · Open-Meteo",
-                            arpegeDetail, arpegeStatus, arpegeUpdatedAt
+                            arpegeDetail, arpegeStatus
                         ),
                         ProviderSection(
                             "ICON", "Modèle DWD · Open-Meteo",
-                            iconDetail, iconStatus, iconUpdatedAt
+                            iconDetail, iconStatus
                         ),
                         ProviderSection(
                             "Infoclimat", "GFS · cumuls de pluie sur 3 h",
-                            infoDetail, infoclimatStatus, infoclimatUpdatedAt
+                            infoDetail, infoclimatStatus
                         ),
                         ProviderSection(
                             "UKMO · Met Office", "Modèle global 10 km · retard ~4 h",
-                            ukmoDetail, ukmoStatus, ukmoUpdatedAt
+                            ukmoDetail, ukmoStatus
                         ),
                         ProviderSection(
                             "MET Norway", "Modèle global ECMWF HRES",
-                            metDetail, metNorwayStatus, metNorwayUpdatedAt
+                            metDetail, metNorwayStatus
                         )
                     )
                 )
@@ -2687,10 +2672,6 @@ class MainActivity : Activity() {
     private fun formatDateTime(instant: Instant, timezone: String): String =
         DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.FRANCE).withZone(SafeTimeZone.from(timezone)).format(instant)
 
-    private fun formatSourceUpdate(timestamp: Long): String =
-        DateTimeFormatter.ofPattern("dd/MM à HH:mm", Locale.FRANCE)
-            .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(timestamp))
-
     override fun onDestroy() {
         if (updateReceiverRegistered) {
             try { unregisterReceiver(updateReceiver) } catch (_: IllegalArgumentException) {}
@@ -2742,8 +2723,7 @@ class MainActivity : Activity() {
         val name: String,
         val subtitle: String,
         val forecasts: List<ForecastCardData>,
-        val status: String,
-        val lastUpdatedAt: Long? = null
+        val status: String
     )
 
 }
