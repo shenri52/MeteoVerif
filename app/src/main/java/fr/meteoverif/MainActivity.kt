@@ -2004,7 +2004,10 @@ class MainActivity : Activity() {
     }
 
 
-    private fun renderHomeSummary(start: Instant, sources: List<Pair<String, List<ForecastCardData>>>) {
+    private fun renderHomeSummary(
+        start: Instant,
+        sources: List<Pair<String, List<ForecastCardData>>>
+    ): () -> Unit {
         fun addHorizonSummary(titleText: String, hours: Long) {
             val end = start.plusSeconds(hours * 3600L)
             val inWindow = sources.map { (name, forecasts) ->
@@ -2183,7 +2186,7 @@ class MainActivity : Activity() {
         addHorizonSummary("Prochaines 6 heures", 6L)
         addHorizonSummary("Prochaines 12 heures", 12L)
         addHorizonSummary("Prochaines 24h", 24L)
-        addHorizonSummary("Tendance des prochaines 48 h", 48L)
+        return { addHorizonSummary("Tendance des prochaines 48 h", 48L) }
     }
 
 
@@ -2202,7 +2205,7 @@ class MainActivity : Activity() {
             })
             return
         }
-        renderHomeSummary(start, sources)
+        val add48HourTrend = renderHomeSummary(start, sources)
         val matrixCard = card().apply { setPadding(dp(8), dp(10), dp(8), dp(10)) }
         val matrixPrefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
         val matrixPreferenceKey = "upcoming_matrix_expanded"
@@ -2257,6 +2260,7 @@ class MainActivity : Activity() {
         }
         matrixHeader.contentDescription = "Prochaines heures, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
         comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        add48HourTrend()
     }
 
     private inner class TemperatureMatrixLabelsView(
