@@ -332,7 +332,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (firstResume) firstResume = false else if (::providersContainer.isInitialized) refreshWeather()
+        if (firstResume) {
+            firstResume = false
+        } else if (::providersContainer.isInitialized) {
+            renderOfficialVigilanceCard()
+            refreshWeather()
+        }
         installPendingUpdateIfAllowed()
         maybeCheckForUpdates()
     }
