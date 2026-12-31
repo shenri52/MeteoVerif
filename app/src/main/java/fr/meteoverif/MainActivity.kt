@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var searchPanel: LinearLayout
     private lateinit var selectedCity: TextView
     private lateinit var weatherStatus: TextView
+    private lateinit var vigilanceContainer: LinearLayout
     private lateinit var providersContainer: LinearLayout
     private lateinit var outingsContainer: LinearLayout
     private var latestForecastSources: List<Pair<String, List<ForecastCardData>>> = emptyList()
@@ -269,6 +270,11 @@ class MainActivity : Activity() {
         })
         weatherStatus = label("Chargement des prévisions…", 13f, muted)
         content.addView(weatherStatus)
+        vigilanceContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(vigilanceContainer, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(8)
+        })
+        renderOfficialVigilanceCard()
         val quickNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -625,6 +631,12 @@ class MainActivity : Activity() {
         button.background = rounded(backgroundColor, 12)
     }
 
+    private fun renderOfficialVigilanceCard() {
+        if (!::vigilanceContainer.isInitialized) return
+        vigilanceContainer.removeAllViews()
+        addOfficialVigilanceCard()
+    }
+
     private fun addOfficialVigilanceCard() {
         val panel = card()
         panel.addView(title("Vigilance officielle - Météo-France", 15f).apply {
@@ -662,6 +674,7 @@ class MainActivity : Activity() {
                             prefs.getString("latitude", null)?.toDoubleOrNull() == latitude &&
                             prefs.getString("longitude", null)?.toDoubleOrNull() == longitude
                         if (!sameLocation) {
+                            renderOfficialVigilanceCard()
                             if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                             return@post
                         }
@@ -671,7 +684,7 @@ class MainActivity : Activity() {
                                 .putString("vigilance_department_name", resolvedName)
                                 .putString("vigilance_department_page_slug", resolvedPageSlug)
                                 .apply()
-                            if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
+                            renderOfficialVigilanceCard()
                         } else {
                             status.text = "Département indisponible. Vérifiez la connexion puis réessayez."
                         }
@@ -684,7 +697,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 setOnClickListener {
                     if (!departmentLookupInProgress && !isFinishing && !isDestroyed) {
-                        renderOutingAdviceContent()
+                        renderOfficialVigilanceCard()
                     }
                 }
             }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
@@ -715,11 +728,11 @@ class MainActivity : Activity() {
             val tomorrowDate = label(formatVigilanceDate(java.time.LocalDate.now(ZoneId.of("Europe/Paris")).plusDays(1)), 12f, ink, true)
             fun createVigilanceButton(forTomorrow: Boolean): Button = Button(this).apply {
                 isAllCaps = false
-                textSize = 13f
+                textSize = 12f
                 maxLines = 2
-                minHeight = dp(54)
-                minimumHeight = dp(54)
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(dp(4), 0, dp(4), 0)
                 setOnClickListener {
                     val departmentSlug = prefs.getString("vigilance_department_page_slug", null)
                     val officialPageUrl = DepartmentLookup.departmentPageUrl(
@@ -747,20 +760,24 @@ class MainActivity : Activity() {
                     addView(dateLabel, LinearLayout.LayoutParams(-1, -2).apply {
                         bottomMargin = dp(2)
                     })
-                    addView(button, LinearLayout.LayoutParams(-1, dp(52)))
+                    addView(button, LinearLayout.LayoutParams(-1, dp(38)))
                 }
+            // The two vigilance buttons use the same one-third width and 38 dp height
+            // as the three main navigation buttons, while remaining centered.
+            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
             buttons.addView(dayColumn(todayDate, todayButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
             })
             buttons.addView(dayColumn(tomorrowDate, tomorrowButton), LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = dp(4)
             })
+            buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
             panel.addView(buttons)
             updateOfficialVigilanceButtons(
                 departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
             )
 
-            panel.addView(label(
+            panel.addView(justifiedLabel(
                 "Si le niveau de vigilance ne peut être vérifié, le bouton conserve une couleur neutre.",
                 10f, muted
             ).apply { setPadding(0, dp(6), 0, 0) })
@@ -799,16 +816,13 @@ class MainActivity : Activity() {
             }
         }
 
-        outingsContainer.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(8)
-        })
+        vigilanceContainer.addView(panel, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun renderOutingAdviceContent() {
         lastRenderedOutingVigilanceSignature = null
         outingsContainer.removeAllViews()
         outingAdvicePanel = null
-        addOfficialVigilanceCard()
 
         val outingPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         outingAdvicePanel = outingPanel
@@ -1353,9 +1367,9 @@ class MainActivity : Activity() {
         pageContent.addView(developer, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
         pageContent.addView(sectionTitle("Méthodologie des calculs"))
         val summaryMethod = card()
-        summaryMethod.addView(title("Synthèses des prochaines 6, 12 et 24 heures", 14f).apply { setTextColor(blue) })
+        summaryMethod.addView(title("Synthèses des prochaines 6, 12, 24 et 48 heures", 14f).apply { setTextColor(blue) })
         summaryMethod.addView(justifiedLabel(
-            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les trois cartes sont repliées par défaut et peuvent être ouvertes séparément. La matrice « Prochaines heures » est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
+            "Chaque carte présente les valeurs minimales et maximales disponibles dans son horizon : température, pluie, vent moyen sur 10 minutes de MET Norway, vent instantané des modèles Open-Meteo et rafales maximales. Les quatre cartes sont repliées par défaut et peuvent être ouvertes séparément. La matrice « Prochaines heures » reste limitée à 24 heures et est également repliable.\n\nPour la pluie, les cumuls affichés sont calculés à partir des quantités réellement représentées dans la matrice horaire, y compris les cumuls de trois heures d'Infoclimat positionnés au début de leur intervalle. Les écarts entre modèles ne sont comparés que lorsque les données portent sur le même instant ou le même intervalle valide. Le vent moyen de MET Norway reste distinct du vent instantané des autres modèles ; les définitions incompatibles ne sont pas mélangées. Les tirets indiquent qu'une donnée ou une comparaison n'est pas disponible.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(summaryMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1585,6 +1599,7 @@ class MainActivity : Activity() {
         searchResults.removeAllViews()
         searchVisible = false
         searchPanel.visibility = View.GONE
+        renderOfficialVigilanceCard()
         if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
         refreshWeather(forceRefresh = true)
     }
@@ -1638,7 +1653,8 @@ class MainActivity : Activity() {
         worker.execute {
             val periodStart = java.time.ZonedDateTime.now(SafeTimeZone.from(timezone))
                 .withMinute(0).withSecond(0).withNano(0).toInstant()
-            val periodEnd = periodStart.plusSeconds(24 * 3600L)
+            val detailPeriodEnd = periodStart.plusSeconds(24 * 3600L)
+            val periodEnd = periodStart.plusSeconds(48 * 3600L)
 
             // Six independent requests run concurrently. A failed provider keeps its own
             // status and cannot prevent the other providers from returning usable data.
@@ -1782,7 +1798,9 @@ class MainActivity : Activity() {
                 val info = align(infoclimatForecasts)
                 val met = align(metNorwayForecasts)
                 val ukmo = align(ukmoForecasts)
-                val detailInstants = allInstants.filter { !it.isBefore(periodStart) && it.isBefore(periodEnd) }
+                val detailInstants = allInstants.filter {
+                    !it.isBefore(periodStart) && it.isBefore(detailPeriodEnd)
+                }
                 val aromeDetail = align(aromeForecasts, detailInstants)
                 val arpegeDetail = align(arpegeForecasts, detailInstants)
                 val iconDetail = align(iconForecasts, detailInstants)
@@ -2146,6 +2164,7 @@ class MainActivity : Activity() {
         addHorizonSummary("Prochaines 6 heures", 6L)
         addHorizonSummary("Prochaines 12 heures", 12L)
         addHorizonSummary("Prochaines 24h", 24L)
+        addHorizonSummary("Tendance des prochaines 48 h", 48L)
     }
 
 
@@ -2601,6 +2620,7 @@ class MainActivity : Activity() {
                 cityInput.setText(locationInfo.first.substringBefore(","))
                 searchVisible = false
                 searchPanel.visibility = View.GONE
+                renderOfficialVigilanceCard()
                 if (outingsContainer.visibility == View.VISIBLE) renderOutingAdviceContent()
                 refreshWeather(forceRefresh = true)
             }

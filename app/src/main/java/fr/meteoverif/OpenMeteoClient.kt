@@ -29,7 +29,7 @@ object OpenMeteoClient {
 
     fun fetchCached(context: Context, latitude: Double, longitude: Double, timezone: String, model: String, forceRefresh: Boolean = false): WeatherSnapshot {
         val prefs = context.getSharedPreferences("open_meteo_cache", Context.MODE_PRIVATE)
-        WeatherCachePruner.prune(prefs, "forecast_utc_v2_", "_at", CACHE_TTL_MS, maxEntries = 24)
+        WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
         val key = cacheKey(latitude, longitude, timezone, model)
         val cached = prefs.getString(key, null)
         val fetchedAt = prefs.getLong(key + "_at", 0L)
@@ -52,7 +52,7 @@ object OpenMeteoClient {
     }
 
     private fun cacheKey(latitude: Double, longitude: Double, timezone: String, model: String): String =
-        "forecast_utc_v2_" + model + "_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_') + "_" + timezoneCacheSegment(timezone)
+        "forecast_utc_v3_" + model + "_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_') + "_" + timezoneCacheSegment(timezone)
 
     internal fun timezoneCacheSegment(timezone: String): String =
         java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(timezone.toByteArray(Charsets.UTF_8))
@@ -102,7 +102,7 @@ object OpenMeteoClient {
         val address = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=$latitude&longitude=$longitude" +
             "&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability,apparent_temperature,weather_code" +
-            "&models=$model&forecast_days=2&timezone=UTC&timeformat=unixtime" +
+            "&models=$model&forecast_days=3&timezone=UTC&timeformat=unixtime" +
             "&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm"
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 12000; readTimeout = 12000
@@ -127,7 +127,7 @@ object OpenMeteoClient {
             val codes = hourlyData?.optJSONArray("weather_code")
             val zone = ZoneId.of(timezone)
             val startInstant = java.time.ZonedDateTime.now(zone).withMinute(0).withSecond(0).withNano(0).toInstant()
-            val endInstant = startInstant.plusSeconds(27 * 3600L)
+            val endInstant = startInstant.plusSeconds(48 * 3600L)
             val selected = if (times == null) emptyList() else (0 until times.length()).filter { index ->
                 try {
                     val instant = Instant.ofEpochSecond(times.getLong(index))
