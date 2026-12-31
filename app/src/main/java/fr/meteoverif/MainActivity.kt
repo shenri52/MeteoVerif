@@ -877,7 +877,13 @@ class MainActivity : Activity() {
         val hourlySources = latestForecastSources.filter { it.first != "Infoclimat" }
         val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
         val longitude = prefs.getString("longitude", null)?.toDoubleOrNull()
-        val inputs = ComfortRiskAssessment.markPersistentRain(buildComfortRiskInputs())
+        // Keep the previous 24 h + 3 h look-ahead for outing assessments.
+        // The added 48 h summary must not alter persistent-rain decisions in Sorties.
+        val outingAssessmentEnd = periodStart.plusSeconds(27 * 3600L)
+        val outingInputs = buildComfortRiskInputs().filter {
+            !it.validAt.isBefore(periodStart) && !it.validAt.isAfter(outingAssessmentEnd)
+        }
+        val inputs = ComfortRiskAssessment.markPersistentRain(outingInputs)
         val forecastsByProvider = hourlySources.associate { (name, forecasts) ->
             name to forecasts.associateBy { it.slotKey }
         }
