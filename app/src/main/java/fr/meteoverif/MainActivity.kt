@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     private val navigationButtons = linkedMapOf<String, Button>()
     private val providerHourScrolls = mutableListOf<HorizontalScrollView>()
     private lateinit var refreshButton: Button
-    private lateinit var vigilanceUpdatedLabel: TextView
+    private lateinit var refreshCompletedLabel: TextView
     private var refreshInProgress = false
     private var departmentLookupInProgress = false
     private var outingAdvicePanel: LinearLayout? = null
@@ -269,11 +269,11 @@ class MainActivity : Activity() {
         content.addView(refreshButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
             topMargin = dp(2); bottomMargin = dp(4)
         })
-        vigilanceUpdatedLabel = label("Actualisation indisponible", 11f, muted).apply {
+        refreshCompletedLabel = label("Actualisation en attente", 11f, muted).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
         }
-        content.addView(vigilanceUpdatedLabel, LinearLayout.LayoutParams(-1, -2).apply {
+        content.addView(refreshCompletedLabel, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(8)
         })
         weatherStatus = label("Chargement des prévisions…", 13f, muted)
@@ -475,15 +475,6 @@ class MainActivity : Activity() {
             } else {
                 applyOfficialVigilanceUnavailableButton(tomorrowButton, formatVigilanceDate(tomorrow))
             }
-            val latestReadAt = listOfNotNull(
-                currentSuccessAt.takeIf { currentUsable },
-                tomorrowSuccessAt.takeIf { tomorrowUsable }
-            ).maxOrNull()
-            vigilanceUpdatedLabel.text = latestReadAt?.let { readAt ->
-                val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
-                    .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
-                "Actualisé à $time"
-            } ?: "Actualisation indisponible"
         }
 
         renderCachedButtons()
@@ -558,15 +549,6 @@ class MainActivity : Activity() {
                     applyOfficialVigilanceUnavailableButton(tomorrowButton, formatVigilanceDate(tomorrow))
                 }
 
-                val latestReadAt = listOfNotNull(
-                    todayReadAt.takeIf { displayedToday != null },
-                    tomorrowReadAt.takeIf { displayedTomorrow != null }
-                ).maxOrNull()
-                vigilanceUpdatedLabel.text = latestReadAt?.let { readAt ->
-                    val time = Instant.ofEpochMilli(readAt).atZone(ZoneId.of("Europe/Paris"))
-                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
-                    "Actualisé à $time"
-                } ?: "Actualisation indisponible"
                 outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
@@ -661,7 +643,6 @@ class MainActivity : Activity() {
             ?.takeIf { it.matches(Regex("(?:[0-9]{2,3}|2A|2B)")) }
 
         if (departmentCode == null) {
-            vigilanceUpdatedLabel.text = "Actualisation indisponible"
             val status = label("Détermination du département de la ville sélectionnée…", 12f, muted)
             panel.addView(status)
             val latitude = prefs.getString("latitude", null)?.toDoubleOrNull()
@@ -1872,6 +1853,9 @@ class MainActivity : Activity() {
                 weatherStatus.text =
                     if (allInstants.isEmpty()) "Aucune échéance horaire reçue" else ""
                 weatherStatus.visibility = if (allInstants.isEmpty()) View.VISIBLE else View.GONE
+                refreshCompletedLabel.text = "Actualisation terminée à " +
+                    Instant.ofEpochMilli(System.currentTimeMillis()).atZone(ZoneId.of("Europe/Paris"))
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
                 refreshInProgress = false
                 refreshButton.isEnabled = true
                 refreshButton.text = "Actualiser"
