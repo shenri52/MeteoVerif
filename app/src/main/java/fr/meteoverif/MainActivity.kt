@@ -2259,8 +2259,8 @@ class MainActivity : Activity() {
             matrixPrefs.edit().putBoolean(matrixPreferenceKey, matrixExpanded).apply()
         }
         matrixHeader.contentDescription = "Prochaines 24 h par heure, ${if (matrixExpanded) "section ouverte" else "section repliée"}"
-        comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         add48HourTrend()
+        comparisonContainer.addView(matrixCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
     private inner class TemperatureMatrixLabelsView(
