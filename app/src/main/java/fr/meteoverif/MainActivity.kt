@@ -496,10 +496,12 @@ class MainActivity : Activity() {
                 "Actualisé à $time"
             } ?: "Actualisation indisponible"
             renderVigilancePhenomena(
-                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentUsable }, !currentUsable
+                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentUsable },
+                !currentUsable || now - currentSuccessAt > 15L * 60L * 1000L
             )
             renderVigilancePhenomena(
-                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowUsable }, !tomorrowUsable
+                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowUsable },
+                !tomorrowUsable || now - tomorrowSuccessAt > 15L * 60L * 1000L
             )
         }
 
