@@ -43,12 +43,14 @@ object InfoclimatClient {
         val windowEnd = windowStart.plusSeconds(51 * 3600L)
         val decoded = cached?.let { runCatching { decodeCached(JSONObject(it)) }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
+        val cacheHasRelevantHours = decoded != null &&
+            ForecastCachePolicy.hasRelevantHours(decoded.map { it.validAt }, windowStart, windowEnd)
 
         if (cached != null && decoded == null) {
             // A malformed or incomplete cache must not prevent a fresh provider request.
             prefs.edit().remove(key).remove(key + "_at").apply()
         }
-        if (!forceRefresh && decoded != null && fetchedAt in 1L..now &&
+        if (!forceRefresh && cacheHasRelevantHours && fetchedAt in 1L..now &&
             now - fetchedAt < CACHE_TTL_MS
         ) {
             statusPrefs.edit().putBoolean("infoclimat:$key", false).apply()
@@ -65,8 +67,7 @@ object InfoclimatClient {
             WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
             fresh
         } catch (error: Exception) {
-            val stillRelevant = decoded != null && fetchedAt in 1L..now &&
-                ForecastCachePolicy.hasRelevantHours(decoded.map { it.validAt }, windowStart, windowEnd)
+            val stillRelevant = cacheHasRelevantHours && fetchedAt in 1L..now
             if (stillRelevant) {
                 // Preserve the cached three-hour products only while their forecast instants remain visible.
                 statusPrefs.edit().putBoolean("infoclimat:$key", true).apply()
