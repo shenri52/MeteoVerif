@@ -366,7 +366,7 @@ class MeteoFranceVigilanceClientTest {
 
     @Test
     fun recognizesTomorrowWhenItsDateWrapsToTheNextTextLine() {
-        val bulletin = page(yellowTomorrow = "Haute-Marne (52)")
+        val bulletin = page(yellowTomorrow = "Haute-Marne (52)Crues")
             .replace(
                 "Vigilance météo et crues pour Dimanche 27 décembre",
                 "Vigilance météo et crues pour\nDimanche 27 décembre"
