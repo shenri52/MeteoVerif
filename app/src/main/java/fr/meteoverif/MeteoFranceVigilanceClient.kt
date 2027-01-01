@@ -181,8 +181,20 @@ internal object MeteoFranceVigilanceClient {
         if (codePattern.containsMatchIn(orange)) return DepartmentVigilance.ORANGE
 
         if (yellowListStart != null) {
-            val listedYellowCount = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
-                .findAll(yellow).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().count()
+            val departmentCodePattern = Regex("\\(([0-9]{2,3}|2A|2B)\\)", RegexOption.IGNORE_CASE)
+            val redOrOrangeCodes = (red + "\\n" + orange)
+                .let { source ->
+                    departmentCodePattern.findAll(source)
+                        .map { it.groupValues[1].uppercase(Locale.ROOT) }
+                        .toSet()
+                }
+            // The official yellow total counts departments whose MAXIMUM daily
+            // level is yellow. The phenomenon lists can also mention departments
+            // already orange/red for another phenomenon, so exclude those overlaps.
+            val listedYellowCount = departmentCodePattern.findAll(yellow)
+                .map { it.groupValues[1].uppercase(Locale.ROOT) }
+                .distinct()
+                .count { it !in redOrOrangeCodes }
             if (yellowCount != null && listedYellowCount != yellowCount) return null
         }
 
