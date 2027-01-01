@@ -12,8 +12,8 @@ import kotlin.math.asin
 
 /**
  * Approximate sunrise and sunset using the NOAA solar-position equations.
- * This is used only to keep night hours out of suggested leisure outings;
- * it is not a source of weather or safety information.
+ * This is used only to label forecast periods as day or night;
+ * it never changes the weather assessment or whether an outing is advised.
  */
 internal object DaylightCalculator {
     data class DaylightPeriod(val sunrise: Instant, val sunset: Instant)
