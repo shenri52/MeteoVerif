@@ -312,24 +312,10 @@ internal object OutingAssessment {
     fun details(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (hours.isEmpty()) return "Aucune donnée exploitable pour cette période."
 
-        // Separate the official warning from weather factors. This prevents a yellow
-        // warning (or orange/red warning) from making unrelated forecast signals look
-        // like the cause, while still showing weather factors that would independently
-        // have downgraded the outing advice.
-        val vigilance = hours.map { it.officialVigilance }.distinct()
+        // Official vigilance and its phenomenon list are displayed together in
+        // the dedicated "Pourquoi ?" section by the UI. Keep this block focused
+        // exclusively on the weather indicators that contributed to the advice.
         val lines = mutableListOf<String>()
-        val contributingVigilance = vigilance.filterNotNull().filter {
-            it == DepartmentVigilance.YELLOW ||
-                it == DepartmentVigilance.ORANGE ||
-                it == DepartmentVigilance.RED
-        }
-        if (contributingVigilance.isNotEmpty()) {
-            val label = contributingVigilance.maxByOrNull { it.ordinal }!!.label.lowercase(Locale.FRENCH)
-            lines += "Vigilance officielle Météo-France : $label."
-        } else if (vigilance.any { it == null }) {
-            lines += "Vigilance officielle : non vérifiable sur toute la période."
-        }
-
         val weatherOnlyHours = hours.map { it.copy(officialVigilance = DepartmentVigilance.GREEN) }
         val weatherOnlyWorst = weatherOnlyHours.map(::evaluate)
             .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
@@ -431,7 +417,7 @@ internal object OutingAssessment {
         }
 
         if (advice == OutingAdvice.NOT_EVALUABLE) {
-            lines += "Les données météo essentielles ou la vigilance officielle sont insuffisantes."
+            lines += "Les données météo essentielles sont insuffisantes."
         }
         val indicators = lines.distinct()
         if (indicators.isEmpty()) return "Aucun indicateur météo n'a déclassé cet avis."
@@ -441,7 +427,7 @@ internal object OutingAssessment {
 
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
-            return "Avis indisponible : vigilance officielle ou prévisions essentielles manquantes."
+            return "Avis indisponible : prévisions essentielles manquantes."
         }
         if (hours.isEmpty()) return "Aucune prévision exploitable pour cette période."
 
@@ -450,7 +436,6 @@ internal object OutingAssessment {
         }.distinct().size
         val maxWind = hours.mapNotNull(::maxWind).maxOrNull()
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
-        val vigilance = hours.mapNotNull { it.officialVigilance }.maxByOrNull { it.ordinal }
         val reasons = mutableListOf<String>()
         val dangerousGust = hours.any { hour ->
             hour.modelSignals.any { it.gustKmh?.let { gust -> gust.isFinite() && gust >= 100.0 } == true }
@@ -467,11 +452,7 @@ internal object OutingAssessment {
             if (dangerousGust) reasons += "rafales très fortes"
             if ((thermalWorst?.rank ?: 0) >= 4) reasons += "chaleur ou froid extrême"
             if (severeRain) reasons += "forte pluie confirmée"
-            if (vigilance == DepartmentVigilance.ORANGE || vigilance == DepartmentVigilance.RED) {
-                reasons += "vigilance ${vigilance.label.lowercase(Locale.FRENCH)}"
-            }
         } else {
-            if (vigilance == DepartmentVigilance.YELLOW) reasons += "vigilance jaune"
             if (wetFamilies > 0) reasons += "pluie probable"
             if (dangerousGust) reasons += "rafales très fortes"
             if ((maxWind ?: 0.0) > OUTING_WIND_COMFORT_LIMIT_KMH) {
