@@ -363,4 +363,23 @@ class MeteoFranceVigilanceClientTest {
         )
     }
 
+
+    @Test
+    fun recognizesTomorrowWhenItsDateWrapsToTheNextTextLine() {
+        val bulletin = page(yellowTomorrow = "Haute-Marne (52)")
+            .replace(
+                "Vigilance météo et crues pour Dimanche 27 décembre",
+                "Vigilance météo et crues pour\\nDimanche 27 décembre"
+            )
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "52", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.YELLOW, levels?.tomorrow)
+        assertEquals(
+            mapOf(VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW),
+            levels?.tomorrowPhenomena
+        )
+    }
+
 }
