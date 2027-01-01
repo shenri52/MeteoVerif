@@ -176,8 +176,16 @@ internal object MeteoFranceVigilanceClient {
                 ?.let { it to DepartmentVigilance.RED } ?: return null,
             section("Nom des départements en vigilance orange", "Définition de la vigilance jaune")
                 ?.let { it to DepartmentVigilance.ORANGE } ?: return null,
-            section("Nom des départements en vigilance jaune", "Votre vigilance en outre-mer")
-                ?.let { it to DepartmentVigilance.YELLOW } ?: return null
+            run {
+                val start = dayText.indexOf("Nom des départements en vigilance jaune", ignoreCase = true)
+                if (start < 0) return null
+                val end = listOf(
+                    dayText.indexOf("Définition de la vigilance verte", start, ignoreCase = true),
+                    dayText.indexOf("Nom des départements en vigilance verte", start, ignoreCase = true),
+                    dayText.indexOf("Votre vigilance en outre-mer", start, ignoreCase = true)
+                ).filter { it >= 0 }.minOrNull() ?: dayText.length
+                dayText.substring(start, end) to DepartmentVigilance.YELLOW
+            }
         )
         val code = Regex.escape(departmentCode)
         val entryPattern = Regex(
