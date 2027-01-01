@@ -210,7 +210,7 @@ internal object OutingAssessment {
             }
             val isolatedHazard = group.size == 1 &&
                 worst.rank >= OutingAdvice.AVOID.rank
-            // A single evaluable daylight hour is already a usable outing slot.
+            // A single evaluable hour, by day or night, is already a valid period.
             result += OutingWindow(
                 start = group.first().validAt,
                 endExclusive = group.last().validAt.plusSeconds(HOUR_SECONDS),
