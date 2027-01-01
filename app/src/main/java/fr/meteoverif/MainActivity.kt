@@ -959,8 +959,8 @@ class MainActivity : Activity() {
                 isDaylight = if (latitude != null && longitude != null) {
                     DaylightCalculator.isDaylight(
                         instant.plusSeconds(1800L), latitude, longitude, zone
-                    ) == true
-                } else false,
+                    )
+                } else null,
                 comfortEvidence = modelHour.models.flatMap { model ->
                     buildList {
                         val threshold = ComfortLevel.UNFAVORABLE.rank
@@ -1015,9 +1015,13 @@ class MainActivity : Activity() {
                         setStroke(dp(1), dividerColor)
                     }
                 }
-                val periodIcon = if (window.hours.firstOrNull()?.isDaylight == false) "🌙" else "☀️"
+                val periodIcon = when (window.hours.firstOrNull()?.isDaylight) {
+                    true -> "☀️ "
+                    false -> "🌙 "
+                    null -> ""
+                }
                 panel.addView(title(
-                    "$periodIcon ${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
+                    "${periodIcon}${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
                 ).apply {
                     setTextColor(
