@@ -109,11 +109,11 @@ internal object MeteoFranceVigilanceClient {
             when {
                 parseHeadingDate(headingText, expectedToday) == expectedToday -> {
                     today = parseDayLevel(block, departmentCode)
-                    todayPhenomena = today?.let { parseDayPhenomena(block, departmentCode) }
+                    todayPhenomena = today?.let { parseDayPhenomena(block, departmentCode, it) }
                 }
                 parseHeadingDate(headingText, expectedTomorrow) == expectedTomorrow -> {
                     tomorrow = parseDayLevel(block, departmentCode)
-                    tomorrowPhenomena = tomorrow?.let { parseDayPhenomena(block, departmentCode) }
+                    tomorrowPhenomena = tomorrow?.let { parseDayPhenomena(block, departmentCode, it) }
                 }
             }
         }
@@ -163,7 +163,8 @@ internal object MeteoFranceVigilanceClient {
      */
     private fun parseDayPhenomena(
         dayText: String,
-        departmentCode: String
+        departmentCode: String,
+        expectedDepartmentLevel: DepartmentVigilance
     ): Map<VigilancePhenomenon, DepartmentVigilance>? {
         fun section(startMarker: String, endMarker: String): String? {
             val start = dayText.indexOf(startMarker, ignoreCase = true)
@@ -227,6 +228,10 @@ internal object MeteoFranceVigilanceClient {
                 }
             }
         }
+        // The extracted phenomena must reproduce the official department maximum.
+        // Otherwise the detail is incomplete and must not be presented as complete.
+        val extractedMaximum = result.values.maxByOrNull { it.ordinal }
+        if (extractedMaximum != expectedDepartmentLevel) return null
         return result
     }
 
