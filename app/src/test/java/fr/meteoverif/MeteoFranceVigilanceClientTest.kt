@@ -256,4 +256,37 @@ class MeteoFranceVigilanceClientTest {
         assertEquals(DepartmentVigilance.GREEN, levels?.tomorrow)
     }
 
+
+    @Test
+    fun yellowCountIgnoresDepartmentsAlsoListedOrangeForAnotherPhenomenon() {
+        val overlapping = page(
+            orangeToday = "Aisne (02)",
+            yellowToday = "Aisne (02)\nHaute-Marne (52)"
+        ).replace("2 départements en Jaune", "1 département en Jaune")
+        assertEquals(DepartmentVigilance.YELLOW,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(overlapping, "52", LocalDate.of(2026, 12, 26)))
+        assertEquals(DepartmentVigilance.ORANGE,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(overlapping, "02", LocalDate.of(2026, 12, 26)))
+    }
+
+    @Test
+    fun yellowCountIgnoresDepartmentsAlsoListedRedForAnotherPhenomenon() {
+        val overlapping = page(
+            redToday = "Aisne (02)",
+            yellowToday = "Aisne (02)\nHaute-Marne (52)"
+        ).replace("2 départements en Jaune", "1 département en Jaune")
+        assertEquals(DepartmentVigilance.YELLOW,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(overlapping, "52", LocalDate.of(2026, 12, 26)))
+        assertEquals(DepartmentVigilance.RED,
+            MeteoFranceVigilanceClient.parseCurrentDayLevel(overlapping, "02", LocalDate.of(2026, 12, 26)))
+    }
+
+    @Test
+    fun genuinelyInconsistentYellowCountRemainsUnavailable() {
+        val inconsistent = page(yellowToday = "Haute-Marne (52)")
+            .replace("1 département en Jaune", "2 départements en Jaune")
+        assertNull(MeteoFranceVigilanceClient.parseCurrentDayLevel(
+            inconsistent, "52", LocalDate.of(2026, 12, 26)))
+    }
+
 }
