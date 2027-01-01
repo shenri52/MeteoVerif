@@ -103,6 +103,13 @@ class OutingAssessmentTest {
         assertTrue(details.contains("Vent maximal prévu toutes sources : 35 km/h"))
     }
 
+    @Test fun shortOutingExplanationDoesNotRepeatOfficialVigilance() {
+        val assessment = hour(official = DepartmentVigilance.YELLOW)
+        val explanation = OutingAssessment.explanation(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertFalse(explanation.contains("vigilance", ignoreCase = true))
+    }
     @Test fun confirmedDangerousPhenomenonIsNotHiddenWhenVigilanceIsUnavailable() {
         assertEquals(
             OutingAdvice.AVOID,
