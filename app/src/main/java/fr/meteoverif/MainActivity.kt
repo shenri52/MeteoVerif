@@ -1263,10 +1263,11 @@ class MainActivity : Activity() {
                     OutingAssessment.explanation(window.hours, window.advice),
                     10f, muted
                 ).apply { setPadding(0, dp(4), 0, dp(3)) })
-                val whyDetails = justifiedLabel(
-                    buildOutingWhyDetails(window.hours, window.advice, departmentCode),
-                    10f, muted
-                ).apply {
+                val whyDetails = label("", 10f, muted).apply {
+                    text = buildOutingWhyDetails(window.hours, window.advice, departmentCode)
+                    gravity = Gravity.START
+                    textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+                    applyInterWordJustification()
                     visibility = android.view.View.GONE
                     setPadding(0, dp(3), 0, dp(2))
                 }
