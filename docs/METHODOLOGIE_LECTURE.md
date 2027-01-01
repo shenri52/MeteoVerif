@@ -21,7 +21,7 @@ La vigilance départementale est reprise du bulletin officiel accessible de Mét
 - **Détail incomplet :** si un libellé est inconnu ou si l'extraction du bulletin est incomplète, le détail des phénomènes est déclaré indisponible dans son ensemble ; l'application n'affiche pas une liste partielle comme si elle était complète.
 - **Cache :** une lecture valide du niveau et les détails associés sont conservés au maximum six heures pour le même département et la même date. Une donnée plus ancienne ou correspondant à une autre date n'est pas réutilisée.
 - **Indépendance :** la vigilance officielle et le confort météo sont deux informations distinctes. Dans le résumé de chaque avis, « Confort » et « Vigilance » sont affichés côte à côte ; la vigilance correspond au niveau officiel départemental maximal. Le détail des phénomènes et de leur niveau propre apparaît en complément dans « Pourquoi ? ». Le confort ne peut ni abaisser ni remplacer le niveau officiel.
-- **Disposition :** sous les boutons de vigilance, les phénomènes sont répartis en deux colonnes : demain à gauche, aujourd'hui à droite. Les dates étant déjà indiquées au-dessus des boutons, elles ne sont pas répétées dans les listes.
+- **Disposition :** sous les boutons de vigilance, les phénomènes sont répartis en deux colonnes : aujourd'hui à gauche, demain à droite. Les dates étant déjà indiquées au-dessus des boutons, elles ne sont pas répétées dans les listes.
 
 ## Confort et explications
 
