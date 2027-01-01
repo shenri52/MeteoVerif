@@ -726,8 +726,9 @@ class MainActivity : Activity() {
             else -> {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) builder.append("  •  ")
-                    builder.append(entry.key.label).append(" — ")
                     val start = builder.length
+                    builder.append(entry.key.label).append(" — ")
+                    val levelStart = builder.length
                     builder.append(entry.value.label)
                     val color = when (entry.value) {
                         DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
@@ -735,6 +736,7 @@ class MainActivity : Activity() {
                         DepartmentVigilance.ORANGE -> Color.rgb(220, 100, 0)
                         DepartmentVigilance.RED -> Color.rgb(200, 25, 30)
                     }
+                    // Color the phenomenon and its associated vigilance level consistently.
                     builder.setSpan(
                         android.text.style.ForegroundColorSpan(color),
                         start, builder.length,
@@ -742,7 +744,7 @@ class MainActivity : Activity() {
                     )
                     builder.setSpan(
                         android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                        start, builder.length,
+                        levelStart, builder.length,
                         android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }
@@ -1052,10 +1054,12 @@ class MainActivity : Activity() {
             panel.addView(buttons)
             val todayPhenomenaLabel = label("", 11f, muted).apply {
                 contentDescription = "Phénomènes de vigilance d'aujourd'hui"
+                gravity = Gravity.START
                 setPadding(dp(8), dp(7), dp(8), dp(2))
             }
             val tomorrowPhenomenaLabel = label("", 11f, muted).apply {
                 contentDescription = "Phénomènes de vigilance de demain"
+                gravity = Gravity.START
                 setPadding(dp(8), dp(7), dp(8), dp(2))
             }
             val phenomenaColumns = LinearLayout(this).apply {
