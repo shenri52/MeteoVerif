@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     private lateinit var providersContainer: LinearLayout
     private lateinit var outingsContainer: LinearLayout
     private var latestForecastSources: List<Pair<String, List<ForecastCardData>>> = emptyList()
+    private var latestForecastStaleSources: List<String> = emptyList()
     private lateinit var comparisonContainer: LinearLayout
     private lateinit var rootLayout: LinearLayout
     private lateinit var mainScrollView: ScrollView
@@ -1627,10 +1628,16 @@ class MainActivity : Activity() {
 
     private fun loadForecastSource(
         emptyMessage: String,
+        staleCheck: () -> Boolean = { false },
         loader: () -> List<ForecastCardData>
     ): Pair<List<ForecastCardData>, String> = try {
         val forecasts = loader()
-        forecasts to if (forecasts.isEmpty()) emptyMessage else ""
+        val status = when {
+            forecasts.isEmpty() -> emptyMessage
+            staleCheck() -> "Prévisions en cache utilisées après échec de l'actualisation."
+            else -> ""
+        }
+        forecasts to status
     } catch (error: Exception) {
         emptyList<ForecastCardData>() to "Source indisponible : ${error.message ?: "erreur réseau"}"
     }
@@ -1683,7 +1690,10 @@ class MainActivity : Activity() {
             val sourceExecutor = Executors.newFixedThreadPool(6)
             val sourceResults = try {
                 val infoclimatTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
-                    loadForecastSource("Aucune échéance exploitable.") {
+                    loadForecastSource(
+                        "Aucune échéance exploitable.",
+                        staleCheck = { InfoclimatClient.isUsingCacheAfterFailure(this, latitude, longitude) }
+                    ) {
                         InfoclimatClient.fetchCached(this, latitude, longitude, forceRefresh)
                             .filter {
                                 !it.validAt.isBefore(periodStart) &&
@@ -1702,7 +1712,14 @@ class MainActivity : Activity() {
                     }
                 }
                 val aromeTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
-                    loadForecastSource("Aucune échéance horaire disponible.") {
+                    loadForecastSource(
+                        "Aucune échéance horaire disponible.",
+                        staleCheck = {
+                            OpenMeteoClient.isUsingCacheAfterFailure(
+                                this, latitude, longitude, timezone, "meteofrance_arome_france_hd"
+                            )
+                        }
+                    ) {
                         loadOpenMeteoSource(
                             latitude, longitude, timezone,
                             "meteofrance_arome_france_hd", forceRefresh
@@ -1710,7 +1727,14 @@ class MainActivity : Activity() {
                     }
                 }
                 val arpegeTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
-                    loadForecastSource("Aucune échéance horaire disponible.") {
+                    loadForecastSource(
+                        "Aucune échéance horaire disponible.",
+                        staleCheck = {
+                            OpenMeteoClient.isUsingCacheAfterFailure(
+                                this, latitude, longitude, timezone, "meteofrance_arpege_europe"
+                            )
+                        }
+                    ) {
                         loadOpenMeteoSource(
                             latitude, longitude, timezone,
                             "meteofrance_arpege_europe", forceRefresh
@@ -1718,12 +1742,26 @@ class MainActivity : Activity() {
                     }
                 }
                 val iconTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
-                    loadForecastSource("Aucune échéance horaire disponible.") {
+                    loadForecastSource(
+                        "Aucune échéance horaire disponible.",
+                        staleCheck = {
+                            OpenMeteoClient.isUsingCacheAfterFailure(
+                                this, latitude, longitude, timezone, "icon_eu"
+                            )
+                        }
+                    ) {
                         loadOpenMeteoSource(latitude, longitude, timezone, "icon_eu", forceRefresh)
                     }
                 }
                 val ukmoTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
-                    loadForecastSource("Aucune échéance horaire disponible.") {
+                    loadForecastSource(
+                        "Aucune échéance horaire disponible.",
+                        staleCheck = {
+                            OpenMeteoClient.isUsingCacheAfterFailure(
+                                this, latitude, longitude, timezone, "ukmo_global_deterministic_10km"
+                            )
+                        }
+                    ) {
                         loadOpenMeteoSource(
                             latitude, longitude, timezone,
                             "ukmo_global_deterministic_10km", forceRefresh
@@ -1731,7 +1769,10 @@ class MainActivity : Activity() {
                     }
                 }
                 val metNorwayTask = sourceExecutor.submit<Pair<List<ForecastCardData>, String>> {
-                    loadForecastSource("Aucune échéance exploitable.") {
+                    loadForecastSource(
+                        "Aucune échéance exploitable.",
+                        staleCheck = { MetNorwayClient.isUsingCacheAfterFailure(this, latitude, longitude) }
+                    ) {
                         MetNorwayClient.fetchCached(this, latitude, longitude, forceRefresh)
                             .hourly
                             .filter {
@@ -1764,6 +1805,15 @@ class MainActivity : Activity() {
             val (iconForecasts, iconStatus) = sourceResults[3]
             val (ukmoForecasts, ukmoStatus) = sourceResults[4]
             val (metNorwayForecasts, metNorwayStatus) = sourceResults[5]
+            latestForecastStaleSources = listOf(
+                "Infoclimat" to infoclimatStatus,
+                "Météo-France" to aromeStatus,
+                "ARPEGE" to arpegeStatus,
+                "ICON" to iconStatus,
+                "UKMO" to ukmoStatus,
+                "MET Norway" to metNorwayStatus
+            ).filter { (_, status) -> status.startsWith("Prévisions en cache utilisées") }
+                .map { it.first }
 
             // Les comparaisons utilisent l'instant exact, pas seulement HH:mm :
             // cela évite de confondre deux échéances de dates différentes.
@@ -2189,7 +2239,13 @@ class MainActivity : Activity() {
             val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
                 .format(DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm", Locale.FRANCE))
             comparisonContainer.addView(label(
-                "Actualisé le $formatted", 9f, muted
+                "Dernière tentative d'actualisation le $formatted", 9f, muted
+            ).apply { setPadding(0, 0, 0, dp(8)) })
+        }
+        if (latestForecastStaleSources.isNotEmpty()) {
+            comparisonContainer.addView(label(
+                "Cache utilisé après échec d'actualisation : ${latestForecastStaleSources.joinToString(", ")}.",
+                10f, muted
             ).apply { setPadding(0, 0, 0, dp(8)) })
         }
         if (availableSources == 0) {
