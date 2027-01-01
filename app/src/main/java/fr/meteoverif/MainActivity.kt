@@ -784,15 +784,12 @@ class MainActivity : Activity() {
             val dateLabel = formatVigilanceDate(date)
             val level = officialVigilanceForDate(date, departmentCode)
             if (level == DepartmentVigilance.GREEN) return@forEach
-            result.append("\n\nVigilance officielle — ").append(dateLabel).append(" : ")
-            if (level == null) {
-                result.append("indisponible.")
-                return@forEach
-            }
-            result.append(level.label).append(" — phénomènes : ")
+            result.append("\n\nPhénomènes en vigilance — ").append(dateLabel).append(" : ")
             val phenomena = officialVigilancePhenomenaForDate(date, departmentCode)
-            if (phenomena == null || phenomena.isEmpty()) {
-                result.append("détail indisponible.")
+            if (phenomena == null) {
+                result.append("indisponibles.")
+            } else if (phenomena.isEmpty()) {
+                result.append("aucun.")
             } else {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) result.append("  •  ")
