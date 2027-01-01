@@ -424,7 +424,7 @@ class MainActivity : Activity() {
                 "vigilance_tomorrow_day_date", "vigilance_tomorrow_day_level",
                 "vigilance_tomorrow_day_success_at", "vigilance_tomorrow_day_phenomena",
                 "vigilance_tomorrow_day_phenomena_success_at", "vigilance_phenomena_last_attempt_at"
-            ).forEach(editor::remove)
+            ).forEach { suffix -> editor.remove("${prefix}_$suffix") }
             editor.apply()
             return
         }
