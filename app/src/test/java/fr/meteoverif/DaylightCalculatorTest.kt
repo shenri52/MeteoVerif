@@ -62,6 +62,24 @@ class DaylightCalculatorTest {
     }
 
     @Test
+    fun summerEveningRemainsDaylightUntilTheCalculatedSunset() {
+        val date = LocalDate.of(2026, 6, 21)
+        val beforeSunset = date.atTime(21, 0).atZone(paris).toInstant()
+        val afterSunset = date.atTime(22, 30).atZone(paris).toInstant()
+        assertTrue(DaylightCalculator.isDaylight(beforeSunset, 48.8566, 2.3522, paris) == true)
+        assertFalse(DaylightCalculator.isDaylight(afterSunset, 48.8566, 2.3522, paris) == true)
+    }
+
+    @Test
+    fun winterAfternoonSwitchesToNightAtTheCalculatedSunset() {
+        val date = LocalDate.of(2026, 12, 21)
+        val beforeSunset = date.atTime(16, 0).atZone(paris).toInstant()
+        val afterSunset = date.atTime(17, 0).atZone(paris).toInstant()
+        assertTrue(DaylightCalculator.isDaylight(beforeSunset, 48.8566, 2.3522, paris) == true)
+        assertFalse(DaylightCalculator.isDaylight(afterSunset, 48.8566, 2.3522, paris) == true)
+    }
+
+    @Test
     fun invalidCoordinatesDoNotPretendThatItIsDaylight() {
         val instant = LocalDate.of(2026, 6, 21).atStartOfDay(paris).toInstant()
         assertTrue(DaylightCalculator.isDaylight(instant, 999.0, 2.0, paris) == null)
