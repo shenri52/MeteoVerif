@@ -39,12 +39,14 @@ object OpenMeteoClient {
         val windowEnd = windowStart.plusSeconds(48 * 3600L)
         val decoded = cached?.let { runCatching { decode(JSONObject(it), timezone) }.getOrNull() }
             ?.takeIf { it.hourly.isNotEmpty() }
+        val cacheHasRelevantHours = decoded != null &&
+            ForecastCachePolicy.hasRelevantHours(decoded.hourly.map { it.validAt }, windowStart, windowEnd)
 
         if (cached != null && decoded == null) {
             // A malformed or unusable cache must not block a fresh provider request.
             prefs.edit().remove(key).remove(key + "_at").apply()
         }
-        if (!forceRefresh && decoded != null && fetchedAt in 1L..now &&
+        if (!forceRefresh && cacheHasRelevantHours && fetchedAt in 1L..now &&
             now - fetchedAt < CACHE_TTL_MS
         ) {
             statusPrefs.edit().putBoolean("open_meteo:$key", false).apply()
@@ -61,8 +63,7 @@ object OpenMeteoClient {
             WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
             fresh
         } catch (error: Exception) {
-            val stillRelevant = decoded != null && fetchedAt in 1L..now &&
-                ForecastCachePolicy.hasRelevantHours(decoded.hourly.map { it.validAt }, windowStart, windowEnd)
+            val stillRelevant = cacheHasRelevantHours && fetchedAt in 1L..now
             if (stillRelevant) {
                 // Keep the old payload until a successful replacement is available.
                 statusPrefs.edit().putBoolean("open_meteo:$key", true).apply()
