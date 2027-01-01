@@ -1,15 +1,15 @@
 # Feuille de route — MeteoVerif
 
-Mise à jour : 27 décembre 2026.
+Mise à jour : 1er janvier 2027.
 
 ## État de la version et stratégie de publication
 
-- Version actuellement publiée et testée : **v0.19.5**, versionCode **54**.
-- La correction de présentation des écarts En Bref (PR #140) est fusionnée dans `main` ; elle sera incluse dans la prochaine version testée.
-- La PR #141, qui ne faisait qu'incrémenter la version en v0.19.6, a été fermée sans fusion et sans publication. **Aucune v0.19.6 intermédiaire ne sera testée.**
-- La prochaine version installée sur le téléphone HONOR sera la version finale intégrant l'ensemble des six évolutions ci-dessous.
-- Version cible proposée pour cette livraison intégrée : **0.20.0**, versionCode **55**. Le bump sera réalisé uniquement après la fin des évolutions et la réussite des contrôles.
-- Un seul test utilisateur sera demandé, après la Release finale.
+- Version actuellement présente sur `main` : **0.20.20**, versionCode **73**.
+- La prochaine version préparée est **0.20.21**, versionCode **74**, avec le tag attendu `v0.20.21`.
+- La PR #188 (sorties sur 24 h et créneaux d'une heure) est fusionnée ; les contrôles de compilation, tests et sécurité ont réussi sur sa branche.
+- La PR #189 porte uniquement le changement de version et doit être vérifiée après les évolutions fonctionnelles et la documentation.
+- Aucun test sur le téléphone HONOR avant disponibilité et vérification de l'APK de Release final.
+- Un seul test utilisateur sera demandé après la Release finale.
 
 ## Reste à faire
 
@@ -77,8 +77,10 @@ Les six évolutions ci-dessous constituent **un seul chantier cohérent**. Elles
 - Séparer les plages défavorables des plages de sortie acceptables afin qu'une seule heure dangereuse ne dégrade pas artificiellement toute une longue plage.
 - Conserver explicitement les heures isolées dangereuses sous la forme « Heure à éviter ».
 - Regrouper aussi les heures défavorables consécutives en période à éviter.
-- Les plages ordinaires exigent au moins deux heures continues.
-- Gérer correctement les passages à minuit sans coupure artificielle.
+- Une seule heure consécutive évaluée suffit pour afficher une période.
+- Évaluer les 24 heures, y compris la nuit ; le jour/nuit ne modifie pas le classement météo.
+- Séparer les périodes aux transitions jour/nuit uniquement pour afficher le bon pictogramme.
+- Gérer correctement les passages à minuit et les changements de date de vigilance.
 - Chaque heure doit utiliser la vigilance officielle correspondant à sa propre date.
 - Les heures avec vigilance ou données essentielles manquantes interrompent une plage ; elles ne sont jamais interprétées comme Favorables.
 - Clarifier les heures à éviter et les raisons de leur classement.
@@ -181,7 +183,11 @@ Une seule session de test sur le téléphone HONOR, après vérification de la R
 - [ ] Les heures Favorables et Possibles voisines sont regroupées.
 - [ ] Chaque plage reçoit le niveau de son heure la moins favorable.
 - [ ] Les périodes défavorables sont séparées des plages acceptables.
-- [ ] Les heures isolées dangereuses sont visibles comme « Heure à éviter ».
+- [ ] Les créneaux d'une seule heure sont affichés lorsqu'ils sont évaluables.
+- [ ] Les heures de nuit peuvent être favorables, avec précautions ou à éviter selon la météo.
+- [ ] Les pictogrammes ☀️/🌙 correspondent au lever/coucher du soleil de la commune et de la date.
+- [ ] Les heures isolées dangereuses sont visibles et les heures dangereuses consécutives sont regroupées.
+- [ ] Les transitions jour/nuit ne modifient pas le classement météo.
 - [ ] Les périodes traversant minuit sont cohérentes.
 - [ ] La vigilance officielle appliquée correspond à chaque date.
 
