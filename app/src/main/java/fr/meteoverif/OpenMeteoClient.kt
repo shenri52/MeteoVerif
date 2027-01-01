@@ -51,6 +51,7 @@ object OpenMeteoClient {
         ) {
             statusPrefs.edit().putBoolean("open_meteo:$key", false).apply()
             WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "open_meteo", prefs, "forecast_utc_v3_", "_at")
             return decoded
         }
 
@@ -61,6 +62,7 @@ object OpenMeteoClient {
                 .putLong(key + "_at", refreshedAt).apply()
             statusPrefs.edit().putBoolean("open_meteo:$key", false).apply()
             WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "open_meteo", prefs, "forecast_utc_v3_", "_at")
             fresh
         } catch (error: Exception) {
             val stillRelevant = cacheHasRelevantHours && fetchedAt in 1L..now
@@ -70,6 +72,7 @@ object OpenMeteoClient {
                 decoded!!
             } else {
                 WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "open_meteo", prefs, "forecast_utc_v3_", "_at")
                 throw error
             }
         }
