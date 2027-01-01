@@ -772,7 +772,7 @@ class MainActivity : Activity() {
             val level = officialVigilanceForDate(date, departmentCode) ?: return@forEach
             if (level == DepartmentVigilance.GREEN) return@forEach
 
-            result.append("\\n\\nVigilance officielle — ")
+            result.append("\n\nVigilance officielle — ")
                 .append(formatVigilanceDate(date))
                 .append(" : ")
             val phenomena = officialVigilancePhenomenaForDate(date, departmentCode)
