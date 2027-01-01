@@ -423,6 +423,7 @@ class MainActivity : Activity() {
         // At midnight, yesterday's bulletin for tomorrow becomes today's latest valid reading.
         val previousTomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
         val previousTomorrowPhenomena = prefs.getString("vigilance_tomorrow_day_phenomena", null)
+        val previousTomorrowPhenomenaAt = prefs.getLong("vigilance_tomorrow_day_phenomena_success_at", 0L)
         val previousTomorrowAt = prefs.getLong(
             "vigilance_tomorrow_day_success_at",
             prefs.getLong("vigilance_current_day_checked_at", 0L)
@@ -439,8 +440,10 @@ class MainActivity : Activity() {
                 .also {
                     if (previousTomorrowPhenomena != null) {
                         it.putString("vigilance_current_day_phenomena", previousTomorrowPhenomena)
+                        it.putLong("vigilance_current_day_phenomena_success_at", previousTomorrowPhenomenaAt)
                     } else {
                         it.remove("vigilance_current_day_phenomena")
+                            .remove("vigilance_current_day_phenomena_success_at")
                     }
                 }
                 .apply()
@@ -457,6 +460,9 @@ class MainActivity : Activity() {
             prefs.getString("vigilance_current_day_date", null) == today.toString()
         val currentUsable = currentMatchesDate && currentLevel != null &&
             isVigilanceReadingUsable(currentSuccessAt, now)
+        val currentPhenomenaSuccessAt = prefs.getLong("vigilance_current_day_phenomena_success_at", 0L)
+        val currentPhenomenaUsable = currentMatchesDate && currentPhenomena != null &&
+            isVigilanceReadingUsable(currentPhenomenaSuccessAt, now)
 
         val tomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
             ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
@@ -468,6 +474,9 @@ class MainActivity : Activity() {
             prefs.getString("vigilance_tomorrow_day_date", null) == tomorrow.toString()
         val tomorrowUsable = tomorrowMatchesDate && tomorrowLevel != null &&
             isVigilanceReadingUsable(tomorrowSuccessAt, now)
+        val tomorrowPhenomenaSuccessAt = prefs.getLong("vigilance_tomorrow_day_phenomena_success_at", 0L)
+        val tomorrowPhenomenaUsable = tomorrowMatchesDate && tomorrowPhenomena != null &&
+            isVigilanceReadingUsable(tomorrowPhenomenaSuccessAt, now)
 
         fun renderCachedButtons() {
             if (currentUsable) {
@@ -496,12 +505,12 @@ class MainActivity : Activity() {
                 "Actualisé à $time"
             } ?: "Actualisation indisponible"
             renderVigilancePhenomena(
-                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentUsable },
-                !currentUsable || now - currentSuccessAt > 15L * 60L * 1000L
+                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentPhenomenaUsable },
+                !currentPhenomenaUsable || now - currentPhenomenaSuccessAt > 15L * 60L * 1000L
             )
             renderVigilancePhenomena(
-                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowUsable },
-                !tomorrowUsable || now - tomorrowSuccessAt > 15L * 60L * 1000L
+                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowPhenomenaUsable },
+                !tomorrowPhenomenaUsable || now - tomorrowPhenomenaSuccessAt > 15L * 60L * 1000L
             )
         }
 
@@ -529,6 +538,10 @@ class MainActivity : Activity() {
                     checkedAt - currentSuccessAt in 0..6L * 60L * 60L * 1000L
                 val sameTomorrowCache = tomorrowMatchesDate && tomorrowLevel != null &&
                     checkedAt - tomorrowSuccessAt in 0..6L * 60L * 60L * 1000L
+                val sameCurrentPhenomenaCache = currentMatchesDate && currentPhenomena != null &&
+                    checkedAt - currentPhenomenaSuccessAt in 0..6L * 60L * 60L * 1000L
+                val sameTomorrowPhenomenaCache = tomorrowMatchesDate && tomorrowPhenomena != null &&
+                    checkedAt - tomorrowPhenomenaSuccessAt in 0..6L * 60L * 60L * 1000L
 
                 val editor = prefs.edit()
                     .putString("vigilance_level_department_code", departmentCode)
@@ -546,8 +559,10 @@ class MainActivity : Activity() {
                 }
                 if (levels?.todayPhenomena != null) {
                     editor.putString("vigilance_current_day_phenomena", encodeVigilancePhenomena(levels.todayPhenomena))
-                } else if (!sameCurrentCache) {
+                        .putLong("vigilance_current_day_phenomena_success_at", checkedAt)
+                } else if (!sameCurrentPhenomenaCache) {
                     editor.remove("vigilance_current_day_phenomena")
+                        .remove("vigilance_current_day_phenomena_success_at")
                 }
                 if (levels?.tomorrow != null) {
                     editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
@@ -560,8 +575,10 @@ class MainActivity : Activity() {
                 }
                 if (levels?.tomorrowPhenomena != null) {
                     editor.putString("vigilance_tomorrow_day_phenomena", encodeVigilancePhenomena(levels.tomorrowPhenomena))
-                } else if (!sameTomorrowCache) {
+                        .putLong("vigilance_tomorrow_day_phenomena_success_at", checkedAt)
+                } else if (!sameTomorrowPhenomenaCache) {
                     editor.remove("vigilance_tomorrow_day_phenomena")
+                        .remove("vigilance_tomorrow_day_phenomena_success_at")
                 }
                 editor.apply()
 
@@ -569,8 +586,8 @@ class MainActivity : Activity() {
                 val displayedTomorrow = levels?.tomorrow ?: if (sameTomorrowCache) tomorrowLevel else null
                 val todayReadAt = if (levels?.today != null) checkedAt else currentSuccessAt
                 val tomorrowReadAt = if (levels?.tomorrow != null) checkedAt else tomorrowSuccessAt
-                val displayedTodayPhenomena = levels?.todayPhenomena ?: if (sameCurrentCache) currentPhenomena else null
-                val displayedTomorrowPhenomena = levels?.tomorrowPhenomena ?: if (sameTomorrowCache) tomorrowPhenomena else null
+                val displayedTodayPhenomena = levels?.todayPhenomena ?: if (sameCurrentPhenomenaCache) currentPhenomena else null
+                val displayedTomorrowPhenomena = levels?.tomorrowPhenomena ?: if (sameTomorrowPhenomenaCache) tomorrowPhenomena else null
 
                 if (displayedToday != null) {
                     applyOfficialVigilanceButton(
@@ -600,11 +617,13 @@ class MainActivity : Activity() {
                 } ?: "Actualisation indisponible"
                 renderVigilancePhenomena(
                     todayPhenomenaLabel, "Aujourd'hui", displayedTodayPhenomena,
-                    levels?.todayPhenomena == null
+                    levels?.todayPhenomena == null ||
+                        checkedAt - currentPhenomenaSuccessAt > 15L * 60L * 1000L
                 )
                 renderVigilancePhenomena(
                     tomorrowPhenomenaLabel, "Demain", displayedTomorrowPhenomena,
-                    levels?.tomorrowPhenomena == null
+                    levels?.tomorrowPhenomena == null ||
+                        checkedAt - tomorrowPhenomenaSuccessAt > 15L * 60L * 1000L
                 )
                 outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
