@@ -22,9 +22,23 @@ internal fun isVigilanceReadingUsable(readAtMillis: Long, nowMillis: Long): Bool
  * vigilance page. If the page structure cannot be recognized, returns null rather
  * than assuming green.
  */
+internal enum class VigilancePhenomenon(val label: String) {
+    WIND("Vent"),
+    RAIN_FLOOD("Pluie-inondation"),
+    THUNDERSTORMS("Orages"),
+    FLOODS("Crues"),
+    SNOW_ICE("Neige-verglas"),
+    HEATWAVE("Canicule"),
+    EXTREME_COLD("Grand froid"),
+    AVALANCHES("Avalanches"),
+    COASTAL_FLOOD("Vagues-submersion")
+}
+
 internal data class DepartmentVigilanceDays(
     val today: DepartmentVigilance?,
-    val tomorrow: DepartmentVigilance?
+    val tomorrow: DepartmentVigilance?,
+    val todayPhenomena: Map<VigilancePhenomenon, DepartmentVigilance>? = null,
+    val tomorrowPhenomena: Map<VigilancePhenomenon, DepartmentVigilance>? = null
 )
 
 internal object MeteoFranceVigilanceClient {
@@ -83,6 +97,8 @@ internal object MeteoFranceVigilanceClient {
         val expectedTomorrow = expectedToday.plusDays(1)
         var today: DepartmentVigilance? = null
         var tomorrow: DepartmentVigilance? = null
+        var todayPhenomena: Map<VigilancePhenomenon, DepartmentVigilance>? = null
+        var tomorrowPhenomena: Map<VigilancePhenomenon, DepartmentVigilance>? = null
 
         // Do not assume that the first two blocks are today's and tomorrow's:
         // identify each bulletin by its own heading date before reading its lists.
@@ -91,14 +107,18 @@ internal object MeteoFranceVigilanceClient {
             val block = text.substring(heading.range.first, blockEnd)
             val headingText = headingLine(text, heading.range.first)
             when {
-                parseHeadingDate(headingText, expectedToday) == expectedToday ->
+                parseHeadingDate(headingText, expectedToday) == expectedToday -> {
                     today = parseDayLevel(block, departmentCode)
-                parseHeadingDate(headingText, expectedTomorrow) == expectedTomorrow ->
+                    todayPhenomena = today?.let { parseDayPhenomena(block, departmentCode) }
+                }
+                parseHeadingDate(headingText, expectedTomorrow) == expectedTomorrow -> {
                     tomorrow = parseDayLevel(block, departmentCode)
+                    tomorrowPhenomena = tomorrow?.let { parseDayPhenomena(block, departmentCode) }
+                }
             }
         }
 
-        return DepartmentVigilanceDays(today, tomorrow)
+        return DepartmentVigilanceDays(today, tomorrow, todayPhenomena, tomorrowPhenomena)
     }
 
     private fun headingLine(text: String, start: Int): String {
@@ -131,6 +151,73 @@ internal object MeteoFranceVigilanceClient {
         val year = match.groupValues[3].toIntOrNull() ?: expectedDate.year
         if (year != expectedDate.year) return null
         return runCatching { LocalDate.of(year, month, day) }.getOrNull()
+    }
+
+    
+    /**
+     * The accessible bulletin lists departments inside each colour section and
+     * appends the affected phenomena to each department name. A department may
+     * therefore occur in several colour sections for different phenomena.
+     */
+    private fun parseDayPhenomena(
+        dayText: String,
+        departmentCode: String
+    ): Map<VigilancePhenomenon, DepartmentVigilance>? {
+        fun section(startMarker: String, endMarker: String): String? {
+            val start = dayText.indexOf(startMarker, ignoreCase = true)
+            if (start < 0) return null
+            val end = dayText.indexOf(endMarker, start + startMarker.length, ignoreCase = true)
+            if (end < 0) return null
+            return dayText.substring(start, end)
+        }
+
+        val sections = listOf(
+            section("Nom des départements en vigilance rouge", "Définition de la vigilance orange")
+                ?.let { it to DepartmentVigilance.RED } ?: return null,
+            section("Nom des départements en vigilance orange", "Définition de la vigilance jaune")
+                ?.let { it to DepartmentVigilance.ORANGE } ?: return null,
+            section("Nom des départements en vigilance jaune", "Votre vigilance en outre-mer")
+                ?.let { it to DepartmentVigilance.YELLOW } ?: return null
+        )
+        val code = Regex.escape(departmentCode)
+        val entryPattern = Regex(
+            "(?m)^\\s*(?:[•*]\\s*)?[^\\n]*?\\(\\s*$code\\s*\\)\\s*([^\\n]*)"
+        )
+        val result = linkedMapOf<VigilancePhenomenon, DepartmentVigilance>()
+
+        sections.forEach { (content, level) ->
+            val entry = entryPattern.find(content) ?: return@forEach
+            val names = entry.groupValues[1].trim()
+                .trimEnd('.', ';')
+            if (names.isEmpty()) return null
+
+            names.split(',').forEach { rawName ->
+                val normalized = rawName.trim().lowercase(Locale.FRENCH)
+                    .replace('é', 'e')
+                    .replace('è', 'e')
+                    .replace('ê', 'e')
+                    .replace('à', 'a')
+                    .replace('û', 'u')
+                    .replace('î', 'i')
+                val phenomenon = when (normalized) {
+                    "vent", "vent violent" -> VigilancePhenomenon.WIND
+                    "pluie-inondation" -> VigilancePhenomenon.RAIN_FLOOD
+                    "orages" -> VigilancePhenomenon.THUNDERSTORMS
+                    "crues", "inondation", "inondations" -> VigilancePhenomenon.FLOODS
+                    "neige-verglas" -> VigilancePhenomenon.SNOW_ICE
+                    "canicule" -> VigilancePhenomenon.HEATWAVE
+                    "grand froid" -> VigilancePhenomenon.EXTREME_COLD
+                    "avalanches" -> VigilancePhenomenon.AVALANCHES
+                    "vagues-submersion" -> VigilancePhenomenon.COASTAL_FLOOD
+                    else -> return null
+                }
+                val previous = result[phenomenon]
+                if (previous == null || level.ordinal > previous.ordinal) {
+                    result[phenomenon] = level
+                }
+            }
+        }
+        return result
     }
 
     private fun parseDayLevel(dayText: String, departmentCode: String): DepartmentVigilance? {
