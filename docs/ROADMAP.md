@@ -25,7 +25,7 @@ Mise à jour : 1er janvier 2027.
 
 ## Evolution à terminer
 
-Aucune évolution fonctionnelle n'est actuellement engagée dans le périmètre de la prochaine release. Les demandes nouvelles devront être examinées et priorisées avant développement ; ne pas réactiver automatiquement d'anciennes pistes abandonnées.
+Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des phénomènes officiels, suppression de la répétition de la vigilance dans les avis (détail conservé dans « Pourquoi ? »), et synchronisation documentaire. Elles seront intégrées avec les prochaines évolutions retenues avant la prochaine release. Aucune autre évolution fonctionnelle n'est actuellement engagée ; les demandes nouvelles devront être examinées et priorisées avant développement.
 
 ## À étudier
 
