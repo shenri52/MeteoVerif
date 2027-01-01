@@ -328,6 +328,8 @@ internal object OutingAssessment {
                 }
             }
             lines += "Vigilance officielle Météo-France : $labels."
+        } else if (hours.any { it.officialVigilance == null }) {
+            lines += "Vigilance officielle : non vérifiable sur toute la période."
         }
         val weatherOnlyHours = hours.map { it.copy(officialVigilance = DepartmentVigilance.GREEN) }
         val weatherOnlyWorst = weatherOnlyHours.map(::evaluate)
@@ -430,7 +432,7 @@ internal object OutingAssessment {
         }
 
         if (advice == OutingAdvice.NOT_EVALUABLE) {
-            lines += "Les données météo essentielles sont insuffisantes."
+            lines += "Les données météo essentielles ou la vigilance officielle sont insuffisantes."
         }
         val indicators = lines.distinct()
         if (indicators.isEmpty()) return "Aucun indicateur météo n'a déclassé cet avis."
@@ -440,7 +442,7 @@ internal object OutingAssessment {
 
     fun explanation(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (advice == OutingAdvice.NOT_EVALUABLE) {
-            return "Avis indisponible : prévisions essentielles manquantes."
+            return "Avis indisponible : bulletin officiel ou prévisions essentielles manquants."
         }
         if (hours.isEmpty()) return "Aucune prévision exploitable pour cette période."
 

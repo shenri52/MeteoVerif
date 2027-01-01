@@ -137,10 +137,14 @@ class OutingAssessmentTest {
     }
 
     @Test fun missingVigilanceStillMakesOrdinaryOutingAdviceUnevaluable() {
-        assertEquals(
-            OutingAdvice.NOT_EVALUABLE,
-            OutingAssessment.evaluate(hour(official = null))
-        )
+        val assessment = hour(official = null)
+        assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(assessment))
+        val short = OutingAssessment.explanation(listOf(assessment), OutingAdvice.NOT_EVALUABLE)
+        val details = OutingAssessment.details(listOf(assessment), OutingAdvice.NOT_EVALUABLE)
+        assertTrue(short.contains("bulletin officiel"))
+        assertFalse(short.contains("vigilance", ignoreCase = true))
+        assertTrue(details.contains("Vigilance officielle : non vérifiable sur toute la période."))
+        assertTrue(details.contains("ou la vigilance officielle sont insuffisantes"))
     }
 
     @Test fun yellowOfficialVigilanceMeansPrecautions() {
