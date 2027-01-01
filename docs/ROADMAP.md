@@ -5,19 +5,13 @@ Mise à jour : 1er janvier 2027.
 ## État du projet
 
 - Version technique présente sur `main` : **0.20.22**, versionCode **75**.
-- Cette feuille de route et les corrections documentaires associées sont préparées séparément afin de ne pas modifier la release 0.20.22.
-- Le numéro et le tag de la prochaine release seront déterminés après sélection et intégration des prochaines évolutions fonctionnelles.
+- La version 0.20.22 (versionCode 75) constitue la base actuellement publiée et validée sur le téléphone HONOR.
+- La prochaine release visée est la **0.20.23** ; son tag sera `v0.20.23`, sous réserve de la validation finale du contenu et du bump de version.
 - Aucune évolution fonctionnelle nouvelle n'est considérée comme engagée tant qu'elle n'a pas été explicitement retenue.
 
 ## Reste à faire
 
-### Release 0.20.22
-- [ ] Publier la release GitHub avec le tag `v0.20.22` et l'APK officiel correspondant, si cela n'a pas déjà été fait.
-- [ ] Vérifier le workflow de publication, l'APK attaché, son identifiant Android, sa version, son certificat et son empreinte.
-- [ ] Effectuer une seule session de validation sur le téléphone HONOR après vérification de l'APK final.
-- [ ] Consigner le résultat du test et retirer les contrôles validés de la liste.
-
-### Préparation de la prochaine release
+### Préparation de la release 0.20.23
 - [ ] Regrouper les prochaines corrections et évolutions explicitement retenues dans une branche fonctionnelle dédiée.
 - [ ] Mettre à jour README, À propos, architecture, méthodologie et feuille de route avec le comportement réellement livré.
 - [ ] Vérifier la cohérence du code, des tests, de la documentation et des notes de release avant le bump de version.
@@ -25,7 +19,7 @@ Mise à jour : 1er janvier 2027.
 
 ## Evolution à terminer
 
-Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des phénomènes officiels et de leur rafraîchissement, affichage en deux colonnes (demain à gauche, aujourd'hui à droite), conservation du niveau départemental maximal à côté du confort dans les avis, et détail complémentaire des niveaux propres à chaque phénomène dans « Pourquoi ? ». La documentation est synchronisée avec ces choix. Ces corrections seront intégrées avec les prochaines évolutions retenues avant la prochaine release. Aucune autre évolution fonctionnelle n'est actuellement engagée ; les demandes nouvelles devront être examinées et priorisées avant développement.
+Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des phénomènes officiels et de leur rafraîchissement, affichage en deux colonnes (aujourd'hui à gauche, demain à droite), conservation du niveau départemental maximal à côté du confort dans les avis, et détail complémentaire des niveaux propres à chaque phénomène dans « Pourquoi ? ». La documentation est synchronisée avec ces choix. Ces corrections seront intégrées avec les prochaines évolutions retenues avant la prochaine release. Aucune autre évolution fonctionnelle n'est actuellement engagée ; les demandes nouvelles devront être examinées et priorisées avant développement.
 
 ## À étudier
 
@@ -43,7 +37,7 @@ Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des 
 
 ## Modification à contrôler lors du test final
 
-Une seule session sur le téléphone HONOR, après vérification de l'APK officiel.
+Une seule session sur le téléphone HONOR, après vérification de l'APK officiel de la version 0.20.23.
 
 - [ ] L'application s'installe et démarre sans régression.
 - [ ] La vigilance départementale du jour et du lendemain correspond au bulletin officiel.
