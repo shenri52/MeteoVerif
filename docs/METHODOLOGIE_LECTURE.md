@@ -30,7 +30,7 @@ Le confort et la vigilance restent indépendants : un bon confort ne peut jamais
 
 ## Avis de sortie et créneaux
 
-L'Avis de sortie est associé à chaque période continue d'au moins deux heures. Il combine le confort, la vigilance officielle et les signaux horaires de pluie, le vent maximal, les températures ressenties et les phénomènes dangereux. Les créneaux proposés sont entièrement en journée : la nuit n'est pas proposée.
+L'Avis de sortie est évalué heure par heure sur les 24 prochaines heures. Une période continue d'une heure suffit pour être affichée. Il combine le confort, la vigilance officielle et les signaux horaires de pluie, le vent maximal, les températures ressenties et les phénomènes dangereux. Les heures de jour comme de nuit sont évaluées ; les pictogrammes ☀️/🌙 indiquent uniquement le moment de la journée et ne modifient pas le classement météo.
 
 - **Vote horaire :** quatre familles sont utilisées : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'est pas compté dans le vote horaire, car ses cumuls de pluie portent sur trois heures ; son cumul reste traité sur son intervalle réel.
 - **Couverture :** au moins deux familles indépendantes doivent fournir les données nécessaires pour la pluie, le vent et les températures.
@@ -39,7 +39,7 @@ L'Avis de sortie est associé à chaque période continue d'au moins deux heures
 - **Température et confort :** les niveaux de chaleur et de froid du moteur de confort sont réutilisés. Le niveau le moins favorable reste retenu.
 - **Vigilance :** une vigilance jaune impose des précautions, quel que soit le phénomène jaune. C'est un choix conservateur : l'application ne connaît ni le parcours ni l'exposition exacte de la promenade (par exemple proximité d'un cours d'eau en cas de crues ou exposition à la chaleur en cas de canicule). Orange ou rouge conduit à éviter la sortie. Une vigilance indisponible ou des données essentielles manquantes ne produisent aucun avis rassurant.
 
-Les heures consécutives sont regroupées selon l'avis le moins favorable. Une période doit comporter au moins deux heures continues et ne traverse pas la nuit. Chaque heure utilise le bulletin Météo-France correspondant à sa propre date.
+Les heures consécutives de même catégorie sont regroupées selon l'avis le moins favorable. Une seule heure évaluée suffit. Les heures dangereuses isolées sont conservées et les heures dangereuses consécutives sont regroupées en une plage continue. Une transition jour/nuit peut séparer les périodes uniquement pour adapter le pictogramme ; elle ne change pas l'avis météo. Chaque heure utilise le bulletin Météo-France correspondant à sa propre date.
 
 Les seuils sont des repères prudents de l'application, pas des seuils officiels ni une garantie de sécurité.
 
