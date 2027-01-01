@@ -273,16 +273,27 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(rainCount = 1, dryCount = 1)))
     }
 
-    @Test fun windowsRequireTwoConsecutiveDaylightHours() {
+    @Test fun windowsAcceptOneOrMoreConsecutiveDaylightHours() {
         val daytimeStart = Instant.parse("2026-12-26T10:00:00Z")
         val first = hour(at = daytimeStart)
         val second = hour(at = daytimeStart.plusSeconds(3600L))
         val single = OutingAssessment.windows(listOf(first))
         val daytimeWindow = OutingAssessment.windows(listOf(first, second))
-        assertTrue(single.isEmpty())
+        assertEquals(1, single.size)
+        assertEquals(daytimeStart, single.single().start)
+        assertEquals(daytimeStart.plusSeconds(3600L), single.single().endExclusive)
         assertEquals(1, daytimeWindow.size)
         assertEquals(daytimeStart, daytimeWindow.single().start)
         assertEquals(daytimeStart.plusSeconds(7200L), daytimeWindow.single().endExclusive)
+    }
+
+    @Test fun isolatedYellowVigilanceHourIsDisplayedAsOneHourWithPrecautions() {
+        val window = OutingAssessment.windows(
+            listOf(hour(official = DepartmentVigilance.YELLOW))
+        ).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+        assertFalse(window.isIsolatedHazard)
+        assertEquals(3600L, window.endExclusive.epochSecond - window.start.epochSecond)
     }
 
     @Test fun adjacentFavourableAndPossibleHoursAreGroupedAndLabelledByWorstHour() {
@@ -318,17 +329,39 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.AVOID, windows[1].advice)
     }
 
-    @Test fun nightHoursAreExcludedAndCannotBridgeTwoDaytimePeriods() {
+    @Test fun nightHoursAreEvaluatedAndSplitFromDaytimeWithTheirOwnPeriod() {
         val firstDayHour = hour(at = start)
         val nightHour = hour(at = start.plusSeconds(3600L), isDaylight = false)
         val nextDayHour = hour(at = start.plusSeconds(2 * 3600L))
-        assertTrue(
-            OutingAssessment.windows(listOf(firstDayHour, nightHour, nextDayHour)).isEmpty()
-        )
+        val windows = OutingAssessment.windows(listOf(firstDayHour, nightHour, nextDayHour))
+        assertEquals(3, windows.size)
+        assertEquals(firstDayHour.validAt, windows[0].start)
+        assertEquals(nightHour.validAt, windows[1].start)
+        assertEquals(OutingAdvice.FAVORABLE, windows[1].advice)
+        assertEquals(listOf(nightHour), windows[1].hours)
+        assertEquals(nextDayHour.validAt, windows[2].start)
     }
 
-    @Test fun isolatedFavourableHourIsNotPresentedAsAValidOutingWindow() {
-        assertTrue(OutingAssessment.windows(listOf(hour())).isEmpty())
+    @Test fun consecutiveNightAvoidHoursAreGroupedIntoOneContinuousPeriod() {
+        val firstNightHour = hour(at = start, official = DepartmentVigilance.ORANGE, isDaylight = false)
+        val secondNightHour = hour(
+            at = start.plusSeconds(3600L),
+            official = DepartmentVigilance.ORANGE,
+            isDaylight = false
+        )
+        val window = OutingAssessment.windows(listOf(firstNightHour, secondNightHour)).single()
+        assertEquals(OutingAdvice.AVOID, window.advice)
+        assertEquals(firstNightHour.validAt, window.start)
+        assertEquals(secondNightHour.validAt.plusSeconds(3600L), window.endExclusive)
+        assertEquals(2, window.hours.size)
+        assertEquals(false, window.hours.first().isDaylight)
+    }
+
+    @Test fun isolatedFavourableHourIsPresentedAsAValidOneHourOutingWindow() {
+        val window = OutingAssessment.windows(listOf(hour())).single()
+        assertEquals(OutingAdvice.FAVORABLE, window.advice)
+        assertFalse(window.isIsolatedHazard)
+        assertEquals(3600L, window.endExclusive.epochSecond - window.start.epochSecond)
     }
 
     @Test fun independentFamiliesPreventMeteoFranceDoubleVote() {
@@ -912,6 +945,52 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.FAVORABLE, windows[0].advice)
         assertEquals(OutingAdvice.AVOID, windows[1].advice)
         assertEquals(secondDay, windows[1].start)
+    }
+
+
+    @Test fun daylightChangesOnlyTheLabelGroupingNotTheWeatherAdvice() {
+        val daytime = hour(official = DepartmentVigilance.GREEN, isDaylight = true)
+        val nighttime = hour(official = DepartmentVigilance.GREEN, isDaylight = false)
+        assertEquals(OutingAssessment.evaluate(daytime), OutingAssessment.evaluate(nighttime))
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(nighttime))
+    }
+
+    @Test fun consecutiveAvoidHoursRemainGroupedWithinTheSameNightPeriod() {
+        val first = hour(at = start, official = DepartmentVigilance.ORANGE, isDaylight = false)
+        val second = hour(
+            at = start.plusSeconds(3600L),
+            official = DepartmentVigilance.ORANGE,
+            isDaylight = false
+        )
+        val window = OutingAssessment.windows(listOf(first, second)).single()
+        assertEquals(OutingAdvice.AVOID, window.advice)
+        assertEquals(2, window.hours.size)
+        assertEquals(7200L, window.endExclusive.epochSecond - window.start.epochSecond)
+        assertFalse(window.isIsolatedHazard)
+    }
+
+    @Test fun missingDaylightCoordinatesDoNotChangeTheWeatherAdvice() {
+        val knownNight = hour(official = DepartmentVigilance.GREEN, isDaylight = false)
+        val unknownLight = knownNight.copy(isDaylight = null)
+        assertEquals(OutingAssessment.evaluate(knownNight), OutingAssessment.evaluate(unknownLight))
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(unknownLight))
+    }
+
+
+    @Test fun allTwentyFourForecastHoursRemainRepresentedAcrossDayAndNight() {
+        val hours = (0 until 24).map { index ->
+            hour(
+                at = start.plusSeconds(index * 3600L),
+                official = DepartmentVigilance.GREEN,
+                isDaylight = index in 7..17
+            )
+        }
+        val windows = OutingAssessment.windows(hours)
+        assertEquals(24, windows.sumOf { it.hours.size })
+        assertTrue(windows.all { it.advice == OutingAdvice.FAVORABLE })
+        assertEquals(24L * 3600L, windows.sumOf {
+            it.endExclusive.epochSecond - it.start.epochSecond
+        })
     }
 
 }

@@ -847,8 +847,8 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The outing periods are derived from the same hourly comfort assessments.
-     * They stay within daylight; official vigilance is looked up for each date.
+     * Outing periods cover all 24 hours. Day/night only changes the icon and
+     * separates adjacent periods; it never excludes an hourly assessment.
      */
     private fun renderOutingAdviceSection(container: LinearLayout) {
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -872,11 +872,7 @@ class MainActivity : Activity() {
         container.removeAllViews()
         container.addView(sectionTitle("Avis de sortie"))
         container.addView(label(
-            "☀️ Les créneaux proposés sont en journée.",
-            11f, muted
-        ))
-        container.addView(label(
-            "🌙 La nuit n'est pas proposée.",
+            "☀️ Jour  •  🌙 Nuit — les prévisions sont évaluées sur 24 h.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
@@ -959,9 +955,12 @@ class MainActivity : Activity() {
                     it.phenomena.comfort?.rank == ComfortLevel.DISCOURAGED.rank
                 },
                 modelSignals = modelSignals,
+                // This flag only controls the sun/moon icon and separates day from night.
                 isDaylight = if (latitude != null && longitude != null) {
-                    DaylightCalculator.coversDaylightInterval(instant, 3600L, latitude, longitude, zone) == true
-                } else false,
+                    DaylightCalculator.isDaylight(
+                        instant.plusSeconds(1800L), latitude, longitude, zone
+                    )
+                } else null,
                 comfortEvidence = modelHour.models.flatMap { model ->
                     buildList {
                         val threshold = ComfortLevel.UNFAVORABLE.rank
@@ -1016,8 +1015,13 @@ class MainActivity : Activity() {
                         setStroke(dp(1), dividerColor)
                     }
                 }
+                val periodIcon = when (window.hours.firstOrNull()?.isDaylight) {
+                    true -> "☀️ "
+                    false -> "🌙 "
+                    null -> ""
+                }
                 panel.addView(title(
-                    "☀️ ${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
+                    "${periodIcon}${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
                 ).apply {
                     setTextColor(
@@ -1081,18 +1085,13 @@ class MainActivity : Activity() {
         }
 
         if (windows.isEmpty()) {
-            val daylightHours = assessedHours.filter { it.isDaylight }
-            val allDaylightHoursUnevaluable = daylightHours.isEmpty() ||
-                daylightHours.all { OutingAssessment.evaluate(it) == OutingAdvice.NOT_EVALUABLE }
+            val allHoursUnevaluable = assessedHours.isEmpty() ||
+                assessedHours.all { OutingAssessment.evaluate(it) == OutingAdvice.NOT_EVALUABLE }
             val emptyMessage = when {
-                latitude == null || longitude == null ->
-                    "La position de la commune est indisponible : les horaires de jour ne peuvent pas être déterminés."
-                daylightHours.isEmpty() ->
-                    "Aucun horaire entièrement compris entre le lever et le coucher du soleil n'est disponible."
-                allDaylightHoursUnevaluable ->
-                    "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles."
+                allHoursUnevaluable ->
+                    "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles sur les heures examinées."
                 else ->
-                    "Aucun créneau continu d'au moins deux heures n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
+                    "Aucun créneau d'au moins une heure n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
             }
             val empty = card()
             empty.addView(justifiedLabel(emptyMessage, 11f, muted))
@@ -1407,7 +1406,7 @@ class MainActivity : Activity() {
         val slotsMethod = card()
         slotsMethod.addView(title("Avis de sortie et créneaux", 14f).apply { setTextColor(blue) })
         slotsMethod.addView(justifiedLabel(
-            "L'avis de sortie est associé à chaque période continue d'au moins deux heures, uniquement en journée. Il combine le confort, la vigilance officielle et les signaux de pluie, de vent, de température et les phénomènes dangereux. Les avis sont : Bonne sortie, Avec précautions, À éviter et Avis non évaluable.\n\nLe vote horaire utilise quatre familles indépendantes : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'est pas compté dans ce vote, car ses cumuls de pluie portent sur trois heures ; son cumul reste évalué sur son intervalle réel. Au moins deux familles doivent fournir les données nécessaires.\n\nPour la pluie, une intensité horaire connue d'au moins 0,3 mm/h peut imposer des précautions. Si l'intensité est connue et reste sous 0,3 mm/h, le seul signal de pluie ne dégrade pas le classement ; si l'intensité manque mais que la pluie est annoncée, l'application conserve une approche prudente. Un cumul supérieur à 1 mm sur le créneau pour une famille peut également imposer des précautions. Un type de précipitation non identifié rend l'évaluation incomplète, mais ne suffit pas à lui seul à dégrader le confort. Une forte pluie ne conduit à « À éviter » que si au moins deux familles indépendantes prévoient au moins 2,5 mm/h.\n\nUn vent supérieur à 28 km/h, une chaleur ou un froid gênant, ou un phénomène dangereux signalé peut aussi imposer des précautions. Une vigilance jaune impose normalement des précautions, mais un danger marqué (phénomène dangereux, rafale d'au moins 100 km/h, confort thermique déconseillé ou forte pluie confirmée par deux familles) peut conduire à « À éviter ». Une vigilance orange ou rouge conduit à éviter la sortie. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid du moteur de confort.\n\nLa nuit n'est pas proposée. Chaque heure utilise le bulletin officiel correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé.",
+            "L'avis de sortie est associé à chaque période continue d'au moins deux heures, uniquement en journée. Il combine le confort, la vigilance officielle et les signaux de pluie, de vent, de température et les phénomènes dangereux. Les avis sont : Bonne sortie, Avec précautions, À éviter et Avis non évaluable.\n\nLe vote horaire utilise quatre familles indépendantes : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'est pas compté dans ce vote, car ses cumuls de pluie portent sur trois heures ; son cumul reste évalué sur son intervalle réel. Au moins deux familles doivent fournir les données nécessaires.\n\nPour la pluie, une intensité horaire connue d'au moins 0,3 mm/h peut imposer des précautions. Si l'intensité est connue et reste sous 0,3 mm/h, le seul signal de pluie ne dégrade pas le classement ; si l'intensité manque mais que la pluie est annoncée, l'application conserve une approche prudente. Un cumul supérieur à 1 mm sur le créneau pour une famille peut également imposer des précautions. Un type de précipitation non identifié rend l'évaluation incomplète, mais ne suffit pas à lui seul à dégrader le confort. Une forte pluie ne conduit à « À éviter » que si au moins deux familles indépendantes prévoient au moins 2,5 mm/h.\n\nUn vent supérieur à 28 km/h, une chaleur ou un froid gênant, ou un phénomène dangereux signalé peut aussi imposer des précautions. Une vigilance jaune impose normalement des précautions, mais un danger marqué (phénomène dangereux, rafale d'au moins 100 km/h, confort thermique déconseillé ou forte pluie confirmée par deux familles) peut conduire à « À éviter ». Une vigilance orange ou rouge conduit à éviter la sortie. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid du moteur de confort.\n\nLes créneaux sont évalués sur 24 h, de jour comme de nuit. Les pictogrammes indiquent uniquement le moment de la journée et ne modifient pas l'avis météo. Chaque heure utilise le bulletin officiel correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         slotsMethod.addView(justifiedLabel(

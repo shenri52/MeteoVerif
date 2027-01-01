@@ -37,7 +37,7 @@ internal data class OutingHourInput(
     val thermalComfort: ComfortLevel?,
     val dangerousPhenomenon: Boolean = false,
     val modelSignals: List<OutingModelSignal> = emptyList(),
-    val isDaylight: Boolean = true,
+    val isDaylight: Boolean? = true,
     // Evidence from every model that actually worsened the shared comfort assessment.
     // Kept separate from modelSignals so excluded sources (e.g. 3-hour rain totals)
     // can explain comfort without gaining an hourly family vote.
@@ -185,12 +185,13 @@ internal object OutingAssessment {
     }
 
     /**
-     * Group consecutive evaluable daylight hours even when their individual advice differs.
-     * Night hours are excluded and split periods. A one-hour unfavourable or discouraged
-     * daytime signal is retained as an isolated hazard alert.
+     * Group consecutive evaluable hours across the full 24-hour forecast.
+     * Day/night boundaries split periods for clear sun/moon labelling, but
+     * nighttime hours are assessed and displayed exactly like daytime hours.
+     * A one-hour discouraged signal is retained as an isolated hazard alert.
      */
     fun windows(hours: List<OutingHourInput>): List<OutingWindow> {
-        val sorted = hours.filter { it.isDaylight }.sortedBy { it.validAt }
+        val sorted = hours.sortedBy { it.validAt }
         val result = mutableListOf<OutingWindow>()
         var group = mutableListOf<OutingHourInput>()
 
@@ -209,15 +210,14 @@ internal object OutingAssessment {
             }
             val isolatedHazard = group.size == 1 &&
                 worst.rank >= OutingAdvice.AVOID.rank
-            if (group.size >= 2 || isolatedHazard) {
-                result += OutingWindow(
-                    start = group.first().validAt,
-                    endExclusive = group.last().validAt.plusSeconds(HOUR_SECONDS),
-                    advice = worst,
-                    hours = group.toList(),
-                    isIsolatedHazard = isolatedHazard
-                )
-            }
+            // A single evaluable hour, by day or night, is already a valid period.
+            result += OutingWindow(
+                start = group.first().validAt,
+                endExclusive = group.last().validAt.plusSeconds(HOUR_SECONDS),
+                advice = worst,
+                hours = group.toList(),
+                isIsolatedHazard = isolatedHazard
+            )
             group = mutableListOf()
         }
 
@@ -237,7 +237,8 @@ internal object OutingAssessment {
             val previousClass = previous?.let { adviceClass(evaluate(it)) }
             val currentClass = adviceClass(advice)
             if (previous != null &&
-                (previous.validAt.plusSeconds(HOUR_SECONDS) != hour.validAt || previousClass != currentClass)
+                (previous.validAt.plusSeconds(HOUR_SECONDS) != hour.validAt ||
+                    previousClass != currentClass || previous.isDaylight != hour.isDaylight)
             ) {
                 flushGroup()
             }
