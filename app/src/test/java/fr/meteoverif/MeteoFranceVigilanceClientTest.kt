@@ -294,7 +294,7 @@ class MeteoFranceVigilanceClientTest {
     fun extractsEachPhenomenonAtItsOwnVigilanceLevel() {
         val bulletin = page(
             orangeToday = "Aisne (02)Vent",
-            yellowToday = "Aisne (02)Crues\\nHaute-Marne (52)Pluie-inondation",
+            yellowToday = "Aisne (02)Crues\nHaute-Marne (52)Pluie-inondation",
             yellowTomorrow = "Aisne (02)Neige-verglas"
         ).replace("2 départements en Jaune", "1 département en Jaune")
         val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
@@ -369,7 +369,7 @@ class MeteoFranceVigilanceClientTest {
         val bulletin = page(yellowTomorrow = "Haute-Marne (52)")
             .replace(
                 "Vigilance météo et crues pour Dimanche 27 décembre",
-                "Vigilance météo et crues pour\\nDimanche 27 décembre"
+                "Vigilance météo et crues pour\nDimanche 27 décembre"
             )
         val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
             bulletin, "52", LocalDate.of(2026, 12, 26)
