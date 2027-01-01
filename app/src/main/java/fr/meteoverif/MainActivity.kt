@@ -2247,7 +2247,7 @@ class MainActivity : Activity() {
             val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
                 .format(DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm", Locale.FRANCE))
             comparisonContainer.addView(label(
-                "Dernière actualisation réussie le $formatted", 9f, muted
+                "Dernière actualisation des prévisions le $formatted", 9f, muted
             ).apply { setPadding(0, 0, 0, dp(8)) })
         }
         if (latestForecastStaleSources.isNotEmpty()) {
