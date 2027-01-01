@@ -209,15 +209,14 @@ internal object OutingAssessment {
             }
             val isolatedHazard = group.size == 1 &&
                 worst.rank >= OutingAdvice.AVOID.rank
-            if (group.size >= 2 || isolatedHazard) {
-                result += OutingWindow(
-                    start = group.first().validAt,
-                    endExclusive = group.last().validAt.plusSeconds(HOUR_SECONDS),
-                    advice = worst,
-                    hours = group.toList(),
-                    isIsolatedHazard = isolatedHazard
-                )
-            }
+            // A single evaluable daylight hour is already a usable outing slot.
+            result += OutingWindow(
+                start = group.first().validAt,
+                endExclusive = group.last().validAt.plusSeconds(HOUR_SECONDS),
+                advice = worst,
+                hours = group.toList(),
+                isIsolatedHazard = isolatedHazard
+            )
             group = mutableListOf()
         }
 
