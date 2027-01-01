@@ -19,7 +19,100 @@ Mise à jour : 1er janvier 2027.
 
 ## Evolution à terminer
 
-Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des phénomènes officiels et de leur rafraîchissement, affichage en deux colonnes (aujourd'hui à gauche, demain à droite), conservation du niveau départemental maximal à côté du confort dans les avis, et détail complémentaire des niveaux propres à chaque phénomène dans « Pourquoi ? ». La documentation est synchronisée avec ces choix. Ces corrections seront intégrées avec les prochaines évolutions retenues avant la prochaine release. Aucune autre évolution fonctionnelle n'est actuellement engagée ; les demandes nouvelles devront être examinées et priorisées avant développement.
+Les six évolutions ci-dessous constituent **un seul chantier cohérent**. Elles doivent être analysées, développées, testées et relues ensemble. Aucune ne doit être considérée terminée uniquement parce qu'une partie du code a été modifiée. Les seuils non validés ne doivent pas être inventés.
+
+### 1. Pluie persistante — intensité, cumul et durée
+- Réexaminer la dégradation provoquée par une pluie faible mais persistante.
+- Distinguer explicitement :
+  - l'intensité moyenne en mm/h calculée à partir de la durée réelle du cumul ;
+  - le cumul réellement prévu sur l'intervalle fourni ;
+  - la durée pendant laquelle des intervalles successifs indiquent des précipitations.
+- Éviter les faux positifs dus à une pluie très faible, sans masquer une pluie réellement gênante.
+- Conserver les intervalles réels : un cumul sur trois heures ne doit jamais être ventilé artificiellement sur trois heures horaires.
+- Étudier les pistes de 0,5 mm/h et 2 mm sans les considérer comme des seuils validés.
+- La persistance doit reposer sur au moins deux intervalles distincts, consécutifs et mesurables ; un seul cumul de trois heures ne prouve pas une pluie continue.
+- La durée doit dégrader le confort de manière progressive, sans transformer automatiquement une bruine en niveau maximal.
+- Un signal persistant peut relever le risque au minimum au niveau modéré, mais ne constitue pas un risque d'inondation.
+- Vérifier les conséquences sur Confort, Risque, Avis de sortie, les explications et les cumuls affichés.
+- Tester pluie faible persistante, pluie modérée persistante, pluie forte brève, cumul nul avec probabilité positive, données manquantes, intervalles qui se chevauchent et intervalles non contigus.
+
+### 2. Créneaux de sortie — regroupement, durée et heures à éviter
+- Regrouper les heures Favorables et Possibles consécutives dans des plages cohérentes, même si leur avis horaire diffère.
+- Qualifier chaque plage selon son heure la moins favorable ; ne pas présenter une plage comme Favorable si une de ses heures est seulement Possible.
+- Séparer les plages défavorables des plages de sortie acceptables afin qu'une seule heure dangereuse ne dégrade pas artificiellement toute une longue plage.
+- Conserver explicitement les heures isolées dangereuses sous la forme « Heure à éviter ».
+- Regrouper aussi les heures défavorables consécutives en période à éviter.
+- Une seule heure consécutive évaluée suffit pour afficher une période.
+- Évaluer les 24 heures, y compris la nuit ; le jour/nuit ne modifie pas le classement météo.
+- Séparer les périodes aux transitions jour/nuit uniquement pour afficher le bon pictogramme.
+- Gérer correctement les passages à minuit et les changements de date de vigilance.
+- Chaque heure doit utiliser la vigilance officielle correspondant à sa propre date.
+- Les heures avec vigilance ou données essentielles manquantes interrompent une plage ; elles ne sont jamais interprétées comme Favorables.
+- Clarifier les heures à éviter et les raisons de leur classement.
+- Vérifier que les créneaux proposés correspondent aux conditions réelles sur toute leur durée.
+
+### 3. Vent et rafales — compatibilité des sources et prudence
+- Clarifier que MET Norway est actuellement la seule source intégrée fournissant un vent moyen sur 10 minutes compatible avec les seuils Beaufort.
+- Ne pas classer les valeurs instantanées Open-Meteo avec des seuils conçus pour un vent moyen de 10 minutes.
+- Conserver néanmoins les valeurs instantanées comme signaux indépendants ; ne jamais laisser une valeur dangereuse disparaître dans une moyenne.
+- Distinguer le vent moyen et les rafales dans les calculs, les cartes et les explications.
+- Conserver la définition propre à chaque rafale : maximum sur 3 secondes pour MET Norway, maximum de l'heure précédente à durée inconnue pour Open-Meteo.
+- Conserver le signal fort existant autour de 100 km/h pour les rafales, en précisant qu'il s'agit d'un repère intérieur des terres et non d'un seuil universel.
+- Ne pas inventer de seuils intermédiaires de rafales tant que les définitions ne sont pas comparables.
+- Réexaminer le rôle de MET Norway lorsqu'il est la seule source compatible et afficher clairement cette limite.
+- Vérifier la cohérence entre Avis de sortie et Confort.
+- Le repère actuel de 30 km/h dans l'Avis de sortie est un critère de confort opérationnel, pas un seuil officiel de danger ; le conserver distinct des seuils de risque.
+- Aucun signal dangereux valide provenant d'un seul modèle ne doit être masqué.
+
+### 4. Confort thermique — température réelle, ressentie et durée
+- Rendre le niveau « Très favorable » accessible lorsque les conditions le permettent, sans dégrader artificiellement le risque.
+- Réexaminer l'intervalle actuel 0–20 °C classé uniformément « Favorable ».
+- Utiliser l'Humidex strictement au-dessus de 15 °C lorsque température et humidité sont valides, conformément à l'indication de Météo-France sur le domaine d'affichage de cet indice.
+- Distinguer les niveaux de confort des niveaux de risque Humidex : inconfort et danger ne sont pas la même évaluation.
+- Conserver le Windchill uniquement dans le domaine documenté de la formule et avec un vent moyen compatible.
+- Distinguer température réelle, température ressentie fournie par le modèle, Humidex et Windchill ; ne pas additionner des indices qui comptent déjà le vent ou l'humidité.
+- Étudier l'humidité et la durée d'exposition sans inventer de seuil médical individuel.
+- Sur une plage, retenir la condition thermique la moins favorable rencontrée.
+- Vérifier que le niveau annoncé correspond aux conditions ressenties et que le risque reste indépendant du confort.
+- Aucun nouveau seuil thermique ne doit être activé sans justification et tests.
+
+### 5. Explications des évaluations — traçabilité et cohérence
+- Corriger les formulations confuses et les doubles négations.
+- Expliquer clairement les raisons des niveaux Favorable, Possible ou À éviter.
+- Donner des valeurs vérifiables lorsque c'est pertinent : température réelle, Humidex/Windchill, intensité de pluie, vent moyen compatible, rafales, heure et source.
+- Distinguer les valeurs brutes des indices calculés et des seuils utilisés.
+- Indiquer explicitement lorsqu'une seule source est compatible avec un calcul.
+- Faire correspondre chaque explication aux facteurs qui ont réellement déclenché le niveau.
+- Ne pas attribuer une cause à un modèle qui n'a pas fourni la donnée correspondante.
+- Signaler les données manquantes, incompatibles ou de définition inconnue.
+- Respecter systématiquement la règle du confort le moins favorable et du risque le plus élevé en cas de doute.
+- Ne jamais permettre au confort de compenser un risque.
+
+### 6. Majorité des modèles — familles indépendantes
+- Réexaminer la règle actuelle des 75 % par fournisseur, qui peut compter plusieurs fois une même famille.
+- Étudier et appliquer un vote par familles météorologiques :
+  - Météo-France : AROME et ARPEGE ;
+  - ECMWF : MET Norway / HRES ;
+  - DWD : ICON ;
+  - UKMO : Global ;
+  - NOAA : GFS / Infoclimat.
+- Une famille ne dispose que d'un seul vote par heure, même si elle fournit plusieurs produits.
+- Une famille vote « pluie » dès qu'un de ses modèles disponibles prévoit de la pluie ; elle ne vote « sec » que si tous ses modèles disponibles sont secs.
+- Appliquer le repère de 75 % aux familles disponibles, avec au moins trois familles ayant des données horaires compatibles.
+- Traiter séparément les données manquantes et les sources incompatibles ; ne pas les convertir en vote sec.
+- Le GFS Infoclimat sur trois heures ne doit pas être injecté dans un vote horaire si son intervalle n'est pas compatible avec l'heure ; conserver son cumul réel sur sa période.
+- Ne jamais laisser une majorité masquer un signal dangereux valide d'un seul modèle.
+- Le vote familial sert à l'Avis de sortie ; le moteur Confort/Risque continue de retenir le signal valide le plus défavorable sans moyenne ni vote majoritaire.
+- Tester les cas de famille représentée par plusieurs modèles, familles manquantes, sources incompatibles et désaccords.
+
+### Vérification croisée obligatoire des six évolutions
+- Une pluie persistante peut dégrader le confort sans que son faible cumul soit assimilé à un danger d'inondation.
+- Un vote de familles favorable ne doit jamais effacer une rafale dangereuse ou un orage identifié.
+- Une plage Favorable/Possible doit être séparée des heures dangereuses, et recevoir le niveau de son heure la moins favorable.
+- Un bon confort thermique ne peut jamais compenser une vigilance officielle élevée ou un signal de risque.
+- Les explications doivent refléter les règles réellement appliquées, pas une interprétation simplifiée.
+- Une donnée absente ne doit jamais être comptée comme une absence de danger.
+- Les passages à minuit doivent préserver le découpage des vigilances par date.
 
 ## À étudier
 
@@ -27,6 +120,17 @@ Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des 
 - **Nettoyage des APK téléchargés par le mécanisme intégré :** lors d'une future intervention sur le programme de mise à jour, vérifier que l'APK téléchargé est supprimé après confirmation d'une installation réussie. Ne pas confondre ces fichiers avec les APK de test téléchargés manuellement depuis les artefacts GitHub Actions.
 
 ## Évolutions déjà réalisées
+
+### Évolutions antérieures déjà réalisées
+- Tableau horaire : colonne des modèles fixe.
+- Détail : sections des modèles repliables indépendamment, état mémorisé.
+- Nom affiché : « Météo 24h ».
+- En Bref 6 h/12 h : rafales maximales, nombre de sources avec pluie, heure et sources responsables des écarts.
+- Présentation harmonisée des écarts température, pluie et vent ; libellés Min période, Max période, Écart modèles et explication des différences entre étendue et écart entre modèles (PR #140 fusionnée).
+- Correction des quantités de pluie nulles et affichage des cumuls Infoclimat.
+- Mise à jour intégrée, vérification du certificat de signature et contrôles de publication existants.
+
+Aucune fiabilité statistique, archive météo, station d'observation, marée, sélection automatique du meilleur modèle, AROME 15 minutes, historique Météo-France ou scanner de sécurité supplémentaire n'est prévue : ces pistes ont été abandonnées ou exclues.
 
 - **PR #187 — Comptage de vigilance :** un département n'est compté qu'au niveau maximal ; les recouvrements entre listes jaune, orange et rouge ne gonflent plus les totaux.
 - **PR #188 — Avis de sortie :** correction des avis entièrement vides, évaluation sur 24 heures jour et nuit, conservation des créneaux évaluables d'une heure et distinction jour/nuit sans effet sur le classement météo.
