@@ -2228,18 +2228,26 @@ class MainActivity : Activity() {
 
     private fun renderComparison(start: Instant, sources: List<Pair<String, List<ForecastCardData>>>) {
         comparisonContainer.removeAllViews()
+        val availabilityEnd = start.plusSeconds(24 * 3600L)
         val availableSources = sources.count { (_, forecasts) ->
-            forecasts.any { it.temperature != null || it.windKmh != null || it.precipitationMmValidated != null || it.precipitationProbabilityForDisplay != null || it.humidityPercent != null }
+            forecasts.any { forecast ->
+                val instant = forecast.slotInstant
+                instant != null && !instant.isBefore(start) && instant.isBefore(availabilityEnd) &&
+                    (forecast.temperature != null || forecast.windKmh != null ||
+                        forecast.precipitationMmValidated != null ||
+                        forecast.precipitationProbabilityForDisplay != null ||
+                        forecast.humidityPercent != null)
+            }
         }
         comparisonContainer.addView(label(
-            "Sources avec au moins une donnée exploitable : ${availableSources}/${sources.size}",
+            "Sources avec au moins une donnée exploitable sur les prochaines 24 h : ${availableSources}/${sources.size}",
             12f, if (availableSources == sources.size) Color.rgb(35, 130, 85) else muted, true
         ).apply { setPadding(0, 0, 0, dp(8)) })
         latestForecastRefreshAt?.let { refreshedAt ->
             val formatted = Instant.ofEpochMilli(refreshedAt).atZone(ZoneId.of("Europe/Paris"))
                 .format(DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm", Locale.FRANCE))
             comparisonContainer.addView(label(
-                "Dernière tentative d'actualisation le $formatted", 9f, muted
+                "Dernière actualisation réussie le $formatted", 9f, muted
             ).apply { setPadding(0, 0, 0, dp(8)) })
         }
         if (latestForecastStaleSources.isNotEmpty()) {
