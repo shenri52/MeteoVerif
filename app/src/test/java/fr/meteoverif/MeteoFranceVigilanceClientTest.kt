@@ -289,4 +289,49 @@ class MeteoFranceVigilanceClientTest {
             inconsistent, "52", LocalDate.of(2026, 12, 26)))
     }
 
+
+    @Test
+    fun extractsEachPhenomenonAtItsOwnVigilanceLevel() {
+        val bulletin = page(
+            orangeToday = "Aisne (02)Vent",
+            yellowToday = "Aisne (02)Crues\\nHaute-Marne (52)Pluie-inondation",
+            yellowTomorrow = "Aisne (02)Neige-verglas"
+        ).replace("2 départements en Jaune", "1 département en Jaune")
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "02", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.ORANGE, levels?.today)
+        assertEquals(
+            mapOf(
+                VigilancePhenomenon.WIND to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW
+            ),
+            levels?.todayPhenomena
+        )
+        assertEquals(
+            mapOf(VigilancePhenomenon.SNOW_ICE to DepartmentVigilance.YELLOW),
+            levels?.tomorrowPhenomena
+        )
+    }
+
+    @Test
+    fun emptyPhenomenonMapIsValidWhenDepartmentHasNoAlert() {
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            page(), "02", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(emptyMap<VigilancePhenomenon, DepartmentVigilance>(), levels?.todayPhenomena)
+        assertEquals(emptyMap<VigilancePhenomenon, DepartmentVigilance>(), levels?.tomorrowPhenomena)
+    }
+
+    @Test
+    fun unknownPhenomenonDoesNotProduceAnIncompletePhenomenonSnapshot() {
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            page(orangeToday = "Aisne (02)Vent, Phénomène inconnu"),
+            "02", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(DepartmentVigilance.ORANGE, levels?.today)
+        assertNull(levels?.todayPhenomena)
+    }
+
 }
