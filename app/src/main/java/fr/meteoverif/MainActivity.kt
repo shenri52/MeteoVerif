@@ -777,12 +777,12 @@ class MainActivity : Activity() {
         hours.map { it.validAt.atZone(zone).toLocalDate() }.distinct().forEach { date ->
             val dateLabel = formatVigilanceDate(date)
             val level = officialVigilanceForDate(date, departmentCode)
+            if (level == DepartmentVigilance.GREEN) return@forEach
             result.append("\n\nVigilance officielle — ").append(dateLabel).append(" : ")
             if (level == null) {
                 result.append("indisponible.")
                 return@forEach
             }
-            if (level == DepartmentVigilance.GREEN) return@forEach
             result.append(level.label).append(" — phénomènes : ")
             val phenomena = officialVigilancePhenomenaForDate(date, departmentCode)
             if (phenomena == null || phenomena.isEmpty()) {
