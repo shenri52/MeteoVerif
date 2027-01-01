@@ -947,4 +947,33 @@ class OutingAssessmentTest {
         assertEquals(secondDay, windows[1].start)
     }
 
+
+    @Test fun daylightChangesOnlyTheLabelGroupingNotTheWeatherAdvice() {
+        val daytime = hour(official = DepartmentVigilance.GREEN, isDaylight = true)
+        val nighttime = hour(official = DepartmentVigilance.GREEN, isDaylight = false)
+        assertEquals(OutingAssessment.evaluate(daytime), OutingAssessment.evaluate(nighttime))
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(nighttime))
+    }
+
+    @Test fun consecutiveAvoidHoursRemainGroupedWithinTheSameNightPeriod() {
+        val first = hour(at = start, official = DepartmentVigilance.ORANGE, isDaylight = false)
+        val second = hour(
+            at = start.plusSeconds(3600L),
+            official = DepartmentVigilance.ORANGE,
+            isDaylight = false
+        )
+        val window = OutingAssessment.windows(listOf(first, second)).single()
+        assertEquals(OutingAdvice.AVOID, window.advice)
+        assertEquals(2, window.hours.size)
+        assertEquals(7200L, window.endExclusive.epochSecond - window.start.epochSecond)
+        assertFalse(window.isIsolatedHazard)
+    }
+
+    @Test fun missingDaylightCoordinatesDoNotChangeTheWeatherAdvice() {
+        val knownNight = hour(official = DepartmentVigilance.GREEN, isDaylight = false)
+        val unknownLight = knownNight.copy(isDaylight = null)
+        assertEquals(OutingAssessment.evaluate(knownNight), OutingAssessment.evaluate(unknownLight))
+        assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(unknownLight))
+    }
+
 }
