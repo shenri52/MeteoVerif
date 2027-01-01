@@ -354,7 +354,7 @@ class OutingAssessmentTest {
         assertEquals(firstNightHour.validAt, window.start)
         assertEquals(secondNightHour.validAt.plusSeconds(3600L), window.endExclusive)
         assertEquals(2, window.hours.size)
-        assertFalse(window.hours.first().isDaylight)
+        assertEquals(false, window.hours.first().isDaylight)
     }
 
     @Test fun isolatedFavourableHourIsPresentedAsAValidOneHourOutingWindow() {
