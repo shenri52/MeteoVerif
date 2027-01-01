@@ -731,6 +731,83 @@ class MainActivity : Activity() {
         return runCatching { DepartmentVigilance.valueOf(levelName) }.getOrNull()
     }
 
+    private fun officialVigilancePhenomenaForDate(
+        date: java.time.LocalDate,
+        departmentCode: String?
+    ): Map<VigilancePhenomenon, DepartmentVigilance>? {
+        if (departmentCode.isNullOrBlank()) return null
+        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val today = java.time.LocalDate.now(ZoneId.of("Europe/Paris"))
+        val now = System.currentTimeMillis()
+        if (prefs.getString("vigilance_level_department_code", null) != departmentCode ||
+            prefs.getString("vigilance_current_day_date", null) != today.toString()
+        ) return null
+
+        val rawAndReadAt = when (date) {
+            today -> prefs.getString("vigilance_current_day_phenomena", null) to
+                prefs.getLong("vigilance_current_day_phenomena_success_at", 0L)
+            today.plusDays(1) -> if (
+                prefs.getString("vigilance_tomorrow_day_date", null) == date.toString()
+            ) {
+                prefs.getString("vigilance_tomorrow_day_phenomena", null) to
+                    prefs.getLong("vigilance_tomorrow_day_phenomena_success_at", 0L)
+            } else null to 0L
+            else -> null to 0L
+        }
+        val (raw, readAt) = rawAndReadAt
+        if (raw == null || !isVigilanceReadingUsable(readAt, now)) return null
+        return decodeVigilancePhenomena(raw)
+    }
+
+    private fun buildOutingWhyDetails(
+        hours: List<OutingHourInput>,
+        advice: OutingAdvice,
+        departmentCode: String?
+    ): CharSequence {
+        val result = android.text.SpannableStringBuilder(
+            OutingAssessment.details(hours, advice)
+        )
+        val zone = ZoneId.of("Europe/Paris")
+        hours.map { it.validAt.atZone(zone).toLocalDate() }.distinct().forEach { date ->
+            val level = officialVigilanceForDate(date, departmentCode) ?: return@forEach
+            if (level == DepartmentVigilance.GREEN) return@forEach
+
+            result.append("\\n\\nVigilance officielle — ")
+                .append(formatVigilanceDate(date))
+                .append(" : ")
+            val phenomena = officialVigilancePhenomenaForDate(date, departmentCode)
+            if (phenomena == null) {
+                result.append("détail des phénomènes indisponible.")
+            } else if (phenomena.isEmpty()) {
+                result.append("aucun phénomène non vert identifié.")
+            } else {
+                phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
+                    if (index > 0) result.append("  •  ")
+                    result.append(entry.key.label).append(" — ")
+                    val start = result.length
+                    result.append(entry.value.label)
+                    val color = when (entry.value) {
+                        DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
+                        DepartmentVigilance.YELLOW -> Color.rgb(170, 125, 0)
+                        DepartmentVigilance.ORANGE -> Color.rgb(220, 100, 0)
+                        DepartmentVigilance.RED -> Color.rgb(200, 25, 30)
+                    }
+                    result.setSpan(
+                        android.text.style.ForegroundColorSpan(color),
+                        start, result.length,
+                        android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                    result.setSpan(
+                        android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        start, result.length,
+                        android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            }
+        }
+        return result
+    }
+
     private fun buildComfortRiskInputs(): List<ForecastAssessmentInput> =
         latestForecastSources.flatMap { (provider, forecasts) ->
             forecasts.mapNotNull { forecast -> forecast.toComfortRiskInput(provider) }
@@ -998,6 +1075,7 @@ class MainActivity : Activity() {
             (0 until 24).forEach { index ->
                 val date = periodStart.plusSeconds(index * 3600L).atZone(zone).toLocalDate()
                 append('|').append(date).append(':').append(officialVigilanceForDate(date, departmentCode))
+                append(':').append(officialVigilancePhenomenaForDate(date, departmentCode))
             }
         }
         if (container.childCount > 0 && lastRenderedOutingVigilanceSignature == vigilanceSignature) return
@@ -1186,7 +1264,7 @@ class MainActivity : Activity() {
                     10f, muted
                 ).apply { setPadding(0, dp(4), 0, dp(3)) })
                 val whyDetails = justifiedLabel(
-                    OutingAssessment.details(window.hours, window.advice),
+                    buildOutingWhyDetails(window.hours, window.advice, departmentCode),
                     10f, muted
                 ).apply {
                     visibility = android.view.View.GONE
