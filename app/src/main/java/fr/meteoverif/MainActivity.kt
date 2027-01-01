@@ -505,19 +505,25 @@ class MainActivity : Activity() {
                 "Actualisé à $time"
             } ?: "Actualisation indisponible"
             renderVigilancePhenomena(
-                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentPhenomenaUsable },
+                todayPhenomenaLabel, currentPhenomena.takeIf { currentPhenomenaUsable },
                 !currentPhenomenaUsable || now - currentPhenomenaSuccessAt > 15L * 60L * 1000L
             )
             renderVigilancePhenomena(
-                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowPhenomenaUsable },
+                tomorrowPhenomenaLabel, tomorrowPhenomena.takeIf { tomorrowPhenomenaUsable },
                 !tomorrowPhenomenaUsable || now - tomorrowPhenomenaSuccessAt > 15L * 60L * 1000L
             )
         }
 
         renderCachedButtons()
         // Throttle requests from the last attempt, including when a bulletin is unavailable.
+        val nonGreenPhenomenaMissing =
+            (currentUsable && currentLevel != DepartmentVigilance.GREEN && !currentPhenomenaUsable) ||
+                (tomorrowUsable && tomorrowLevel != DepartmentVigilance.GREEN && !tomorrowPhenomenaUsable)
+        val lastPhenomenaAttemptAt = prefs.getLong("vigilance_phenomena_last_attempt_at", 0L)
+        val phenomenaRetryDue = now - lastPhenomenaAttemptAt >= 5L * 60L * 1000L
         val cacheIsFresh = currentMatchesDate &&
-            now - currentCheckedAt in 0..15L * 60L * 1000L
+            now - currentCheckedAt in 0..15L * 60L * 1000L &&
+            (!nonGreenPhenomenaMissing || !phenomenaRetryDue)
         if (cacheIsFresh) {
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
@@ -544,6 +550,7 @@ class MainActivity : Activity() {
                     checkedAt - tomorrowPhenomenaSuccessAt in 0..6L * 60L * 60L * 1000L
 
                 val editor = prefs.edit()
+                    .putLong("vigilance_phenomena_last_attempt_at", checkedAt)
                     .putString("vigilance_level_department_code", departmentCode)
                     .putString("vigilance_current_day_date", today.toString())
                     .putString("vigilance_tomorrow_day_date", tomorrow.toString())
@@ -620,13 +627,13 @@ class MainActivity : Activity() {
                     "Actualisé à $time"
                 } ?: "Actualisation indisponible"
                 renderVigilancePhenomena(
-                    todayPhenomenaLabel, "Aujourd'hui", displayedTodayPhenomena,
+                    todayPhenomenaLabel, displayedTodayPhenomena,
                     displayedTodayPhenomena != null &&
                         checkedAt - (if (levels?.todayPhenomena != null) checkedAt else currentPhenomenaSuccessAt) >
                             15L * 60L * 1000L
                 )
                 renderVigilancePhenomena(
-                    tomorrowPhenomenaLabel, "Demain", displayedTomorrowPhenomena,
+                    tomorrowPhenomenaLabel, displayedTomorrowPhenomena,
                     displayedTomorrowPhenomena != null &&
                         checkedAt - (if (levels?.tomorrowPhenomena != null) checkedAt else tomorrowPhenomenaSuccessAt) >
                             15L * 60L * 1000L
@@ -660,11 +667,10 @@ class MainActivity : Activity() {
 
     private fun renderVigilancePhenomena(
         view: TextView,
-        dayLabel: String,
         phenomena: Map<VigilancePhenomenon, DepartmentVigilance>?,
         stale: Boolean
     ) {
-        val builder = android.text.SpannableStringBuilder("$dayLabel : ")
+        val builder = android.text.SpannableStringBuilder()
         when {
             phenomena == null -> builder.append("Phénomènes indisponibles")
             phenomena.isEmpty() -> builder.append("Aucun phénomène en vigilance.")
@@ -948,10 +954,11 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), 0, dp(8), 0)
             }
-            dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            // Tomorrow is the left column; today is the right column.
+            dates.addView(tomorrowDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
             })
-            dates.addView(tomorrowDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = dp(4)
             })
             panel.addView(dates, LinearLayout.LayoutParams(-1, -2).apply {
@@ -989,21 +996,32 @@ class MainActivity : Activity() {
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
             // Equal outer and central gaps; the two buttons share the remaining width.
             // Their dates use the same columns and are centered directly above them.
-            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            // Tomorrow occupies the left column; today occupies the right column.
+            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
-            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(4)
             })
             panel.addView(buttons)
             val todayPhenomenaLabel = label("", 11f, muted).apply {
-                setPadding(dp(8), dp(7), dp(8), 0)
+                setPadding(dp(8), dp(7), dp(8), dp(2))
             }
             val tomorrowPhenomenaLabel = label("", 11f, muted).apply {
-                setPadding(dp(8), dp(3), dp(8), dp(2))
+                setPadding(dp(8), dp(7), dp(8), dp(2))
             }
-            panel.addView(todayPhenomenaLabel)
-            panel.addView(tomorrowPhenomenaLabel)
+            val phenomenaColumns = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+                setPadding(dp(8), 0, dp(8), 0)
+            }
+            phenomenaColumns.addView(tomorrowPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginEnd = dp(4)
+            })
+            phenomenaColumns.addView(todayPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(4)
+            })
+            panel.addView(phenomenaColumns)
             updateOfficialVigilanceButtons(
                 departmentCode, todayButton, tomorrowButton, updatedLabel, prefs,
                 todayPhenomenaLabel, tomorrowPhenomenaLabel
@@ -1224,6 +1242,8 @@ class MainActivity : Activity() {
             selectedWindows.forEach { window ->
                 val relatedHours = window.hours.mapNotNull { modelHoursByInstant[it.validAt] }
                 val comfort = relatedHours.mapNotNull { it.comfort }.maxByOrNull { it.rank }
+                val risk = if (relatedHours.any { it.risk == null }) null
+                    else relatedHours.mapNotNull { it.risk }.maxByOrNull { it.rank }
                 val panel = card().apply {
                     elevation = 0f
                     background = GradientDrawable().apply {
@@ -1261,7 +1281,7 @@ class MainActivity : Activity() {
                     }
                 })
                 panel.addView(label(
-                    "Confort : ${comfort?.label ?: "Non évalué"}",
+                    "Confort : ${comfort?.label ?: "Non évalué"}  |  Vigilance : ${risk?.label ?: "Non évalué"}",
                     11f, ink, true
                 ))
                 panel.addView(justifiedLabel(
