@@ -406,6 +406,53 @@ class MainActivity : Activity() {
     }
 
 
+    private fun pruneVigilanceCache(
+        prefs: android.content.SharedPreferences,
+        departmentCode: String,
+        today: java.time.LocalDate,
+        tomorrow: java.time.LocalDate,
+        now: Long
+    ) {
+        val editor = prefs.edit()
+        val storedDepartment = prefs.getString("vigilance_level_department_code", null)
+        if (storedDepartment != departmentCode) {
+            listOf(
+                "vigilance_level_department_code",
+                "vigilance_current_day_date", "vigilance_current_day_level",
+                "vigilance_current_day_checked_at", "vigilance_current_day_success_at",
+                "vigilance_current_day_phenomena", "vigilance_current_day_phenomena_success_at",
+                "vigilance_tomorrow_day_date", "vigilance_tomorrow_day_level",
+                "vigilance_tomorrow_day_success_at", "vigilance_tomorrow_day_phenomena",
+                "vigilance_tomorrow_day_phenomena_success_at", "vigilance_phenomena_last_attempt_at"
+            ).forEach { key -> editor.remove(key) }
+            editor.apply()
+            return
+        }
+
+        fun purgeDay(prefix: String, expectedDate: java.time.LocalDate) {
+            if (prefs.getString("${prefix}_date", null) != expectedDate.toString()) {
+                listOf("date", "level", "checked_at", "success_at", "phenomena", "phenomena_success_at")
+                    .forEach { editor.remove("${prefix}_${it}") }
+                return
+            }
+            val levelAt = prefs.getLong("${prefix}_success_at", 0L)
+            if (levelAt <= 0L || levelAt > now || now - levelAt > 6L * 60L * 60L * 1000L) {
+                editor.remove("${prefix}_level").remove("${prefix}_success_at")
+            }
+            val phenomenaAt = prefs.getLong("${prefix}_phenomena_success_at", 0L)
+            if (phenomenaAt <= 0L || phenomenaAt > now || now - phenomenaAt > 6L * 60L * 60L * 1000L) {
+                editor.remove("${prefix}_phenomena").remove("${prefix}_phenomena_success_at")
+            }
+        }
+        purgeDay("vigilance_current_day", today)
+        purgeDay("vigilance_tomorrow_day", tomorrow)
+        val lastAttempt = prefs.getLong("vigilance_phenomena_last_attempt_at", 0L)
+        if (lastAttempt <= 0L || lastAttempt > now || now - lastAttempt > 6L * 60L * 60L * 1000L) {
+            editor.remove("vigilance_phenomena_last_attempt_at")
+        }
+        editor.apply()
+    }
+
     private fun updateOfficialVigilanceButtons(
         departmentCode: String,
         todayButton: Button,
@@ -448,6 +495,8 @@ class MainActivity : Activity() {
                 }
                 .apply()
         }
+
+        pruneVigilanceCache(prefs, departmentCode, today, tomorrow, now)
 
         val currentLevel = prefs.getString("vigilance_current_day_level", null)
             ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
@@ -505,19 +554,25 @@ class MainActivity : Activity() {
                 "Actualisé à $time"
             } ?: "Actualisation indisponible"
             renderVigilancePhenomena(
-                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentPhenomenaUsable },
+                todayPhenomenaLabel, currentPhenomena.takeIf { currentPhenomenaUsable },
                 !currentPhenomenaUsable || now - currentPhenomenaSuccessAt > 15L * 60L * 1000L
             )
             renderVigilancePhenomena(
-                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowPhenomenaUsable },
+                tomorrowPhenomenaLabel, tomorrowPhenomena.takeIf { tomorrowPhenomenaUsable },
                 !tomorrowPhenomenaUsable || now - tomorrowPhenomenaSuccessAt > 15L * 60L * 1000L
             )
         }
 
         renderCachedButtons()
         // Throttle requests from the last attempt, including when a bulletin is unavailable.
+        val nonGreenPhenomenaMissing =
+            (currentUsable && currentLevel != DepartmentVigilance.GREEN && !currentPhenomenaUsable) ||
+                (tomorrowUsable && tomorrowLevel != DepartmentVigilance.GREEN && !tomorrowPhenomenaUsable)
+        val lastPhenomenaAttemptAt = prefs.getLong("vigilance_phenomena_last_attempt_at", 0L)
+        val phenomenaRetryDue = now - lastPhenomenaAttemptAt >= 2L * 60L * 1000L
         val cacheIsFresh = currentMatchesDate &&
-            now - currentCheckedAt in 0..15L * 60L * 1000L
+            now - currentCheckedAt in 0..15L * 60L * 1000L &&
+            (!nonGreenPhenomenaMissing || !phenomenaRetryDue)
         if (cacheIsFresh) {
             outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             return
@@ -544,6 +599,7 @@ class MainActivity : Activity() {
                     checkedAt - tomorrowPhenomenaSuccessAt in 0..6L * 60L * 60L * 1000L
 
                 val editor = prefs.edit()
+                    .putLong("vigilance_phenomena_last_attempt_at", checkedAt)
                     .putString("vigilance_level_department_code", departmentCode)
                     .putString("vigilance_current_day_date", today.toString())
                     .putString("vigilance_tomorrow_day_date", tomorrow.toString())
@@ -620,13 +676,13 @@ class MainActivity : Activity() {
                     "Actualisé à $time"
                 } ?: "Actualisation indisponible"
                 renderVigilancePhenomena(
-                    todayPhenomenaLabel, "Aujourd'hui", displayedTodayPhenomena,
+                    todayPhenomenaLabel, displayedTodayPhenomena,
                     displayedTodayPhenomena != null &&
                         checkedAt - (if (levels?.todayPhenomena != null) checkedAt else currentPhenomenaSuccessAt) >
                             15L * 60L * 1000L
                 )
                 renderVigilancePhenomena(
-                    tomorrowPhenomenaLabel, "Demain", displayedTomorrowPhenomena,
+                    tomorrowPhenomenaLabel, displayedTomorrowPhenomena,
                     displayedTomorrowPhenomena != null &&
                         checkedAt - (if (levels?.tomorrowPhenomena != null) checkedAt else tomorrowPhenomenaSuccessAt) >
                             15L * 60L * 1000L
@@ -660,19 +716,19 @@ class MainActivity : Activity() {
 
     private fun renderVigilancePhenomena(
         view: TextView,
-        dayLabel: String,
         phenomena: Map<VigilancePhenomenon, DepartmentVigilance>?,
         stale: Boolean
     ) {
-        val builder = android.text.SpannableStringBuilder("$dayLabel : ")
+        val builder = android.text.SpannableStringBuilder()
         when {
             phenomena == null -> builder.append("Phénomènes indisponibles")
             phenomena.isEmpty() -> builder.append("Aucun phénomène en vigilance.")
             else -> {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) builder.append("  •  ")
-                    builder.append(entry.key.label).append(" — ")
                     val start = builder.length
+                    builder.append(entry.key.label).append(" — ")
+                    val levelStart = builder.length
                     builder.append(entry.value.label)
                     val color = when (entry.value) {
                         DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
@@ -680,6 +736,7 @@ class MainActivity : Activity() {
                         DepartmentVigilance.ORANGE -> Color.rgb(220, 100, 0)
                         DepartmentVigilance.RED -> Color.rgb(200, 25, 30)
                     }
+                    // Color the phenomenon and its associated vigilance level consistently.
                     builder.setSpan(
                         android.text.style.ForegroundColorSpan(color),
                         start, builder.length,
@@ -687,7 +744,7 @@ class MainActivity : Activity() {
                     )
                     builder.setSpan(
                         android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                        start, builder.length,
+                        levelStart, builder.length,
                         android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }
@@ -775,22 +832,21 @@ class MainActivity : Activity() {
         )
         val zone = ZoneId.of("Europe/Paris")
         hours.map { it.validAt.atZone(zone).toLocalDate() }.distinct().forEach { date ->
-            val level = officialVigilanceForDate(date, departmentCode) ?: return@forEach
+            val dateLabel = formatVigilanceDate(date)
+            val level = officialVigilanceForDate(date, departmentCode)
             if (level == DepartmentVigilance.GREEN) return@forEach
-
-            result.append("\n\nVigilance officielle — ")
-                .append(formatVigilanceDate(date))
-                .append(" : ")
+            result.append("\n\nPhénomènes en vigilance — ").append(dateLabel).append(" : ")
             val phenomena = officialVigilancePhenomenaForDate(date, departmentCode)
             if (phenomena == null) {
-                result.append("détail des phénomènes indisponible.")
+                result.append("indisponibles.")
             } else if (phenomena.isEmpty()) {
-                result.append("détail des phénomènes indisponible.")
+                result.append("aucun.")
             } else {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) result.append("  •  ")
-                    result.append(entry.key.label).append(" — ")
                     val start = result.length
+                    result.append(entry.key.label).append(" — ")
+                    val levelStart = result.length
                     result.append(entry.value.label)
                     val color = when (entry.value) {
                         DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
@@ -798,6 +854,7 @@ class MainActivity : Activity() {
                         DepartmentVigilance.ORANGE -> Color.rgb(220, 100, 0)
                         DepartmentVigilance.RED -> Color.rgb(200, 25, 30)
                     }
+                    // Match the phenomenon name and its level to the official vigilance color.
                     result.setSpan(
                         android.text.style.ForegroundColorSpan(color),
                         start, result.length,
@@ -805,7 +862,7 @@ class MainActivity : Activity() {
                     )
                     result.setSpan(
                         android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                        start, result.length,
+                        levelStart, result.length,
                         android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }
@@ -947,6 +1004,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), 0, dp(8), 0)
             }
+            // Preserve the established order: today on the left, tomorrow on the right.
             dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
             })
@@ -988,6 +1046,7 @@ class MainActivity : Activity() {
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
             // Equal outer and central gaps; the two buttons share the remaining width.
             // Their dates use the same columns and are centered directly above them.
+            // Keep today on the left and tomorrow on the right, as before.
             buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
@@ -996,13 +1055,27 @@ class MainActivity : Activity() {
             })
             panel.addView(buttons)
             val todayPhenomenaLabel = label("", 11f, muted).apply {
-                setPadding(dp(8), dp(7), dp(8), 0)
+                contentDescription = "Phénomènes de vigilance d'aujourd'hui"
+                gravity = Gravity.START
+                setPadding(0, dp(7), 0, dp(2))
             }
             val tomorrowPhenomenaLabel = label("", 11f, muted).apply {
-                setPadding(dp(8), dp(3), dp(8), dp(2))
+                contentDescription = "Phénomènes de vigilance de demain"
+                gravity = Gravity.START
+                setPadding(0, dp(7), 0, dp(2))
             }
-            panel.addView(todayPhenomenaLabel)
-            panel.addView(tomorrowPhenomenaLabel)
+            val phenomenaColumns = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+                setPadding(dp(8), 0, dp(8), 0)
+            }
+            phenomenaColumns.addView(todayPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginEnd = dp(4)
+            })
+            phenomenaColumns.addView(tomorrowPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(4)
+            })
+            panel.addView(phenomenaColumns)
             updateOfficialVigilanceButtons(
                 departmentCode, todayButton, tomorrowButton, updatedLabel, prefs,
                 todayPhenomenaLabel, tomorrowPhenomenaLabel
@@ -1308,7 +1381,7 @@ class MainActivity : Activity() {
                 assessedHours.all { OutingAssessment.evaluate(it) == OutingAdvice.NOT_EVALUABLE }
             val emptyMessage = when {
                 allHoursUnevaluable ->
-                    "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles sur les heures examinées."
+                    "Avis non évaluable : les données nécessaires sont indisponibles sur les heures examinées."
                 else ->
                     "Aucun créneau d'au moins une heure n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
             }
@@ -1587,6 +1660,13 @@ class MainActivity : Activity() {
         header.addView(TextView(this).apply { text = "‹"; textSize = 30f; setTextColor(blue); gravity = Gravity.CENTER; contentDescription = "Retour"; setOnClickListener { rootLayout.removeAllViews(); rootLayout.addView(mainScrollView) } }, LinearLayout.LayoutParams(dp(42), dp(44)))
         pageContent.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
         pageContent.addView(label("À propos", 22f, ink, true).apply { setPadding(0, 0, 0, dp(12)) })
+        pageContent.addView(label("Stockage et cache", 16f, ink, true))
+        pageContent.addView(label(
+            "Les prévisions sont conservées temporairement pour accélérer l'affichage et dépanner en cas de panne réseau : 20 minutes pour Open-Meteo, 1 heure pour Infoclimat et jusqu'à l'expiration autorisée par MET Norway (3 heures au maximum si aucune durée n'est fournie). Les caches sont automatiquement nettoyés. L'application ne conserve que les données de la commune actuellement sélectionnée : dès qu'une autre commune est choisie ou qu'une nouvelle position est utilisée, les caches météo et leurs indicateurs de repli sont supprimés. Si vous revenez à une ancienne commune, les données sont téléchargées à nouveau. Les données de vigilance sont limitées au département sélectionné, à aujourd'hui et demain, et sont supprimées lorsqu'elles dépassent six heures ou ne correspondent plus aux dates utiles. L'application ne constitue pas d'historique météo et ne conserve pas indéfiniment les anciennes prévisions.",
+            12f, ink
+        ).apply { setPadding(0, 0, 0, dp(12)) })
+
+
         val identity = card().apply { gravity = Gravity.CENTER_HORIZONTAL }
         identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Logo Météo 24h" }, LinearLayout.LayoutParams(dp(92), dp(78)).apply { bottomMargin = dp(6) })
         identity.addView(label("Météo 24h", 18f, blue, true).apply { gravity = Gravity.CENTER })
@@ -1617,7 +1697,7 @@ class MainActivity : Activity() {
         val comfortRiskMethod = card()
         comfortRiskMethod.addView(title("Confort et vigilance officielle : méthode d’évaluation", 14f).apply { setTextColor(blue) })
         comfortRiskMethod.addView(justifiedLabel(
-            "Le confort est évalué à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. MeteoVerif retient les conditions de confort les moins favorables, sans moyenne qui effacerait un signal défavorable crédible. Les explications affichées sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France est affichée telle quelle : vert, jaune, orange ou rouge. Elle n'est jamais recalculée à partir des modèles. Si la vigilance applicable à une date ne peut pas être vérifiée, elle reste non évaluée et aucun avis de sortie rassurant n'est calculé. Le confort et la vigilance restent deux informations indépendantes présentées ensemble dans chaque avis de sortie.",
+            "Le confort est évalué à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. MeteoVerif retient les conditions de confort les moins favorables, sans moyenne qui effacerait un signal défavorable crédible. Les explications affichées sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France est affichée telle quelle : vert, jaune, orange ou rouge. Elle n'est jamais recalculée à partir des modèles. Le niveau départemental correspond au niveau officiel maximal pour la date concernée. Sous les boutons de vigilance, les phénomènes officiels non verts (jaune, orange ou rouge) sont présentés en deux colonnes : aujourd'hui à gauche, demain à droite, directement sous le bouton et sans répéter le libellé du jour déjà indiqué au-dessus. Chaque phénomène conserve son propre niveau ; un département peut donc présenter plusieurs phénomènes de couleurs différentes. Si un libellé est inconnu ou si l'extraction est incomplète, le détail des phénomènes est déclaré indisponible plutôt que présenté partiellement. Les niveaux et les détails valides sont mis en cache au maximum six heures pour le même département et la même date ; en l'absence de détail pour un niveau non vert, l'application retente la lecture du bulletin au bout de deux minutes.\n\nDans les avis de sortie, « Confort » et « Vigilance » restent affichés côte à côte : la vigilance correspond au niveau officiel départemental le plus élevé. Le détail des phénomènes et de leur niveau propre apparaît en complément uniquement dans « Pourquoi ? ». Aucun risque numérique indépendant n'est calculé à partir des modèles.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(comfortRiskMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1625,7 +1705,7 @@ class MainActivity : Activity() {
         val slotsMethod = card()
         slotsMethod.addView(title("Avis de sortie et créneaux", 14f).apply { setTextColor(blue) })
         slotsMethod.addView(justifiedLabel(
-            "L'avis de sortie est associé à chaque période continue d'au moins une heure, de jour comme de nuit. Il combine le confort, la vigilance officielle et les signaux de pluie, de vent, de température et les phénomènes dangereux. Les avis sont : Bonne sortie, Avec précautions, À éviter et Avis non évaluable.\n\nLe vote horaire utilise quatre familles indépendantes : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'est pas compté dans ce vote, car ses cumuls de pluie portent sur trois heures ; son cumul reste évalué sur son intervalle réel. Au moins deux familles doivent fournir les données nécessaires.\n\nPour la pluie, une intensité horaire connue d'au moins 0,3 mm/h peut imposer des précautions. Si l'intensité est connue et reste sous 0,3 mm/h, le seul signal de pluie ne dégrade pas le classement ; si l'intensité manque mais que la pluie est annoncée, l'application conserve une approche prudente. Un cumul supérieur à 1 mm sur le créneau pour une famille peut également imposer des précautions. Un type de précipitation non identifié rend l'évaluation incomplète, mais ne suffit pas à lui seul à dégrader le confort. Une forte pluie ne conduit à « À éviter » que si au moins deux familles indépendantes prévoient au moins 2,5 mm/h.\n\nUn vent supérieur à 28 km/h, une chaleur ou un froid gênant, ou un phénomène dangereux signalé peut aussi imposer des précautions. Une vigilance jaune impose normalement des précautions, mais un danger marqué (phénomène dangereux, rafale d'au moins 100 km/h, confort thermique déconseillé ou forte pluie confirmée par deux familles) peut conduire à « À éviter ». Une vigilance orange ou rouge conduit à éviter la sortie. Les températures extrêmes sont évaluées à partir des indicateurs de chaleur et de froid du moteur de confort.\n\nLes créneaux sont évalués sur 24 h, de jour comme de nuit. Les pictogrammes indiquent uniquement le moment de la journée et ne modifient pas l'avis météo. Chaque heure utilise le bulletin officiel correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance ou les données météo essentielles sont indisponibles, aucun avis rassurant n'est calculé.",
+            "L'avis de sortie est associé à chaque période continue d'au moins une heure, de jour comme de nuit. Il combine le confort, la vigilance officielle et les signaux de pluie, de vent, de température et les phénomènes dangereux. Les avis sont : Bonne sortie, Avec précautions, À éviter et Avis non évaluable.\n\nLe vote horaire utilise quatre familles indépendantes : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'apporte pas de vote horaire, car ses cumuls portent sur trois heures ; ils ne sont jamais répartis artificiellement en cumuls horaires. Au moins deux familles doivent fournir les données nécessaires pour les signaux de pluie, de vent et de température, avec une couverture suffisante du confort thermique.\n\nUne intensité de pluie connue d'au moins 0,3 mm/h dans une famille peut imposer des précautions. Si l'intensité manque, le signal de pluie fourni par la source est conservé ; une intensité connue inférieure à 0,3 mm/h ne dégrade pas à elle seule le classement. Un cumul supérieur à 1 mm dans une famille sur la période regroupée peut également faire passer une période autrement favorable en « Avec précautions ». Les cumuls Infoclimat restent associés à leur intervalle réel.\n\nUn vent maximal toutes sources confondues supérieur à 28 km/h, un confort défavorable ou un niveau thermique défavorable peut aussi imposer des précautions. Une vigilance jaune impose « Avec précautions ». Une vigilance orange ou rouge conduit à « À éviter ». Une forte pluie d'au moins 2,5 mm/h prévue par au moins deux familles, un phénomène dangereux identifié, un niveau thermique maximal ou une rafale d'au moins 100 km/h conduit également à « À éviter », même si la vigilance officielle est indisponible.\n\nLes créneaux sont évalués sur 24 h, de jour comme de nuit. Les pictogrammes indiquent uniquement le moment de la journée et ne modifient pas l'avis météo. Chaque heure utilise le bulletin officiel correspondant à sa propre date ; le bulletin d'aujourd'hui n'est jamais prolongé automatiquement au lendemain. Si la vigilance est indisponible, l'avis ordinaire reste non évaluable ; les signaux explicites de danger restent néanmoins affichés.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         slotsMethod.addView(justifiedLabel(
@@ -1824,7 +1904,28 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * The app follows one selected commune, not a collection of saved locations.
+     * On a real location change, discard every provider forecast and its fallback
+     * status. Returning to a previous commune will fetch fresh data again.
+     */
+    private fun clearWeatherCachesForLocationChange(newLatitude: Double, newLongitude: Double) {
+        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val oldLatitude = prefs.getString("latitude", null)?.toDoubleOrNull()
+        val oldLongitude = prefs.getString("longitude", null)?.toDoubleOrNull()
+        val unchanged = oldLatitude != null && oldLongitude != null &&
+            kotlin.math.abs(oldLatitude - newLatitude) < 0.00005 &&
+            kotlin.math.abs(oldLongitude - newLongitude) < 0.00005
+        if (unchanged) return
+
+        listOf("open_meteo_cache", "infoclimat_cache", "met_norway_cache", "forecast_cache_status")
+            .forEach { cacheName ->
+                getSharedPreferences(cacheName, MODE_PRIVATE).edit().clear().apply()
+            }
+    }
+
     private fun selectCity(city: CityLocation) {
+        clearWeatherCachesForLocationChange(city.latitude, city.longitude)
         getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
             .putString("city", city.displayName()).putLong("geonames_id", city.id)
             .putString("latitude", city.latitude.toString()).putString("longitude", city.longitude.toString())
@@ -2903,6 +3004,7 @@ class MainActivity : Activity() {
             val timezone = resolveLocationTimezone(location.latitude, location.longitude)
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
+                clearWeatherCachesForLocationChange(location.latitude, location.longitude)
                 getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
                     .putString("city", locationInfo.first)
                     .putString("latitude", location.latitude.toString())

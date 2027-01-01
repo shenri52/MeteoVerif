@@ -55,6 +55,7 @@ object MetNorwayClient {
         if (!forceRefresh && cacheHasRelevantHours && fetchedAt in 1L..now && now < cachedUntil) {
             statusPrefs.edit().putBoolean("met_norway:$locationKey", false).apply()
             WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "met_norway", prefs, "forecast_", "_fetched_at", "_cache_until")
             return decoded
         }
 
@@ -68,6 +69,7 @@ object MetNorwayClient {
                 .apply()
             statusPrefs.edit().putBoolean("met_norway:$locationKey", false).apply()
             WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "met_norway", prefs, "forecast_", "_fetched_at", "_cache_until")
             fresh
         } catch (error: Exception) {
             val stillAllowedAndRelevant = cacheHasRelevantHours && fetchedAt in 1L..now &&
@@ -78,6 +80,7 @@ object MetNorwayClient {
                 decoded!!
             } else {
                 WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "met_norway", prefs, "forecast_", "_fetched_at", "_cache_until")
                 throw error
             }
         }

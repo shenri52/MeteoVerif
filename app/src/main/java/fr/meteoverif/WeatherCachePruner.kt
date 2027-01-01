@@ -9,6 +9,34 @@ import android.content.SharedPreferences
  *   <data-key> + <timestamp-suffix>
  */
 object WeatherCachePruner {
+    /**
+     * Removes per-location fallback flags when their corresponding cached forecast
+     * has been evicted or expired. This prevents status preferences growing with
+     * every city ever consulted.
+     */
+    fun pruneOrphanedStatus(
+        statusPreferences: SharedPreferences,
+        statusKeyPrefix: String,
+        cachePreferences: SharedPreferences,
+        dataKeyPrefix: String,
+        timestampSuffix: String,
+        expirySuffix: String? = null
+    ) {
+        val cacheKeys = cachePreferences.all.keys.filter { key ->
+            key.startsWith(dataKeyPrefix) &&
+                !key.endsWith(timestampSuffix) &&
+                (expirySuffix == null || !key.endsWith(expirySuffix))
+        }.toSet()
+        val editor = statusPreferences.edit()
+        statusPreferences.all.keys
+            .filter { it.startsWith("$statusKeyPrefix:") }
+            .forEach { statusKey ->
+                val cacheKey = statusKey.removePrefix("$statusKeyPrefix:")
+                if (cacheKey !in cacheKeys) editor.remove(statusKey)
+            }
+        editor.apply()
+    }
+
     fun prune(
         preferences: SharedPreferences,
         dataKeyPrefix: String,

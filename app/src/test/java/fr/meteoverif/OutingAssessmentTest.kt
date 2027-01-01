@@ -103,6 +103,13 @@ class OutingAssessmentTest {
         assertTrue(details.contains("Vent maximal prévu toutes sources : 35 km/h"))
     }
 
+    @Test fun shortOutingExplanationDoesNotRepeatOfficialVigilance() {
+        val assessment = hour(official = DepartmentVigilance.YELLOW)
+        val explanation = OutingAssessment.explanation(
+            listOf(assessment), OutingAdvice.WITH_PRECAUTIONS
+        )
+        assertFalse(explanation.contains("vigilance", ignoreCase = true))
+    }
     @Test fun confirmedDangerousPhenomenonIsNotHiddenWhenVigilanceIsUnavailable() {
         assertEquals(
             OutingAdvice.AVOID,
@@ -638,7 +645,7 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
         val explanation = OutingAssessment.explanation(window.hours, window.advice)
         val details = OutingAssessment.details(window.hours, window.advice)
-        assertTrue(explanation.contains("vigilance jaune"))
+        assertFalse(explanation.contains("vigilance", ignoreCase = true))
         assertFalse(explanation.contains("cumul de pluie"))
         assertTrue(details.contains("Vigilance officielle Météo-France : jaune"))
         assertFalse(details.contains("Cumul de pluie prévu"))

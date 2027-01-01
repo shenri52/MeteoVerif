@@ -1,53 +1,50 @@
 # Méthodologie de lecture — MeteoVerif
 
-Cette page explique les calculs affichés dans « En Bref », les évaluations Confort et Vigilance et l'Avis de sortie. Elle décrit le fonctionnement de l'application ; elle ne constitue pas une garantie météorologique.
+Cette page décrit les calculs réellement utilisés par l'application. Les avis restent indicatifs et ne constituent ni une prévision garantie ni un conseil de sécurité.
 
-## Synthèses — prochaines 6 h, 12 h et 24 h
+## Synthèses — prochaines 6 h, 12 h, 24 h et 48 h
 
-Les trois cartes sont calculées à partir de l'heure de référence de l'application. Elles sont ouvertes par défaut et peuvent être repliées ou dépliées indépendamment. L'état de chaque carte est mémorisé entre les lancements de l'application. La matrice horaire « Prochaines heures » suit le même fonctionnement.
+Les cartes sont calculées à partir de l'heure de référence de l'application. Elles présentent les valeurs disponibles dans chaque horizon ; elles ne constituent pas une prévision unique ni une moyenne entre modèles.
 
-- **Température :** Min et Max correspondent aux valeurs finies disponibles dans les créneaux de l'horizon, tous modèles retenus confondus.
-- **Pluie :** les cumuls affichés reproduisent les quantités effectivement visibles dans la matrice horaire. Une quantité n'est retenue que si son heure d'affichage appartient à l'horizon et si la cellule de température correspondante est exploitable. Lorsqu'une source fournit plusieurs valeurs pour une même heure affichée, la dernière valeur retenue par la matrice est utilisée.
-- **Infoclimat :** les précipitations GFS sont des cumuls sur trois heures. La carte reprend le montant à l'heure où la matrice le représente ; elle ne le répartit pas artificiellement sur trois heures.
-- **Vent :** le vent moyen sur 10 minutes de MET Norway et le vent instantané fourni par les modèles Open-Meteo sont présentés séparément, car leurs définitions ne sont pas directement comparables. Les rafales sont présentées comme un maximum.
-- **Écarts entre modèles :** l'écart de température et l'écart de vent instantané sont calculés entre modèles comparables au même instant. Pour la pluie, l'écart compare les montants de sources différentes sur un intervalle strictement identique et valide, situé dans l'horizon.
-- **Sources annonçant de la pluie :** le compteur porte sur les sources disposant d'un cumul affichable ; une source est comptée comme annonçant de la pluie à partir de 0,1 mm. Ce compteur ne constitue pas un vote indépendant entre modèles.
-- **Données absentes :** les valeurs non finies, négatives ou non disponibles sont écartées. Les tirets signalent qu'aucune valeur exploitable n'est disponible pour l'indicateur concerné.
+- **Température :** les minima et maxima sont calculés à partir des valeurs finies disponibles dans l'horizon.
+- **Pluie :** les quantités affichées suivent les données effectivement représentées dans la matrice horaire. Les cumuls Infoclimat/GFS restent des cumuls sur trois heures ; ils ne sont pas répartis artificiellement en valeurs horaires.
+- **Vent :** le vent moyen sur 10 minutes de MET Norway reste distinct du vent instantané fourni par les modèles Open-Meteo. Les rafales sont affichées séparément.
+- **Écarts entre modèles :** une comparaison n'est faite qu'entre données compatibles portant sur le même instant ou le même intervalle réel.
+- **Données absentes ou invalides :** les valeurs non finies, négatives ou indisponibles sont écartées. Un tiret signifie qu'aucune valeur exploitable n'est disponible pour l'indicateur.
 
-Les minima et maxima sont une enveloppe des valeurs disponibles, pas une prévision unique ni une moyenne. Les cartes résument les données affichées ; la matrice horaire et le détail par fournisseur restent disponibles pour examiner les échéances et les valeurs individuelles.
+## Vigilance officielle Météo-France
 
-## Confort et vigilance officielle
+La vigilance départementale est reprise du bulletin officiel accessible de Météo-France ; elle n'est pas calculée à partir des modèles météo.
 
-Le confort est calculé à partir des prévisions. La vigilance est reprise directement du bulletin officiel départemental Météo-France. Elles apparaissent séparément dans chaque Avis de sortie, sous les libellés « Confort » et « Vigilance ».
+- **Niveau départemental :** l'application reprend le niveau officiel maximal du département pour aujourd'hui et, séparément, pour demain. Elle ne suppose jamais que le niveau du jour s'applique au lendemain.
+- **Phénomènes :** le détail reprend les phénomènes publiés pour le département dans les listes jaune, orange et rouge. Chaque phénomène conserve son niveau propre : un même département peut donc avoir plusieurs phénomènes de couleurs différentes. Seuls les phénomènes non verts sont affichés.
+- **Détail incomplet :** si un libellé est inconnu ou si l'extraction du bulletin est incomplète, le détail des phénomènes est déclaré indisponible dans son ensemble ; l'application n'affiche pas une liste partielle comme si elle était complète.
+- **Cache :** une lecture valide du niveau et les détails associés sont conservés au maximum six heures pour le même département et la même date. Une donnée plus ancienne ou correspondant à une autre date n'est pas réutilisée.
+- **Indépendance :** la vigilance officielle et le confort météo sont deux informations distinctes. Dans le résumé de chaque avis, « Confort » et « Vigilance » sont affichés côte à côte ; la vigilance correspond au niveau officiel départemental maximal. Le détail des phénomènes et de leur niveau propre apparaît en complément dans « Pourquoi ? ». Le confort ne peut ni abaisser ni remplacer le niveau officiel.
+- **Disposition :** sous les boutons de vigilance, les phénomènes sont répartis en deux colonnes : aujourd'hui à gauche, demain à droite. Les dates étant déjà indiquées au-dessus des boutons, elles ne sont pas répétées dans les listes.
 
-- **Confort :** retient le niveau le moins favorable rencontré dans la période, en tenant compte du vent, de la chaleur ou du froid ressentis, de la pluie et des phénomènes signalés.
-- **Vigilance officielle :** le niveau affiché est exactement celui du bulletin Météo-France pour le département et la date concernés : vert, jaune, orange ou rouge. Aucun risque indépendant n'est calculé à partir des modèles et la vigilance n'est ni relevée ni abaissée par le confort.
-- **Passage de minuit :** chaque heure utilise le bulletin officiel de sa propre date. Le bulletin du jour n'est jamais prolongé automatiquement au lendemain.
-- **Vigilance indisponible :** si le bulletin correspondant à la date ou au département ne peut pas être vérifié, la vigilance reste non évaluée et aucun avis de sortie rassurant n'est calculé. La dernière lecture valable peut être réutilisée pendant six heures, avec son heure de lecture.
-- **Phénomènes officiels :** le détail reprend les phénomènes publiés par Météo-France pour le département, séparément pour aujourd'hui et demain : vent, pluie-inondation, orages, crues, neige-verglas, canicule, grand froid, avalanches et vagues-submersion. Un même département peut avoir des phénomènes à plusieurs niveaux ; chaque niveau est conservé. Seuls les phénomènes jaunes, orange ou rouges sont affichés. Un détail incomplet ou contenant un libellé inconnu reste indisponible.
-- **Explications automatiques :** les phrases affichées sous les niveaux sont construites à partir des facteurs qui ont effectivement contribué au classement : vent, température ressentie, précipitations, phénomènes signalés et vigilance officielle. Si des données sont incomplètes, l'explication le précise.
+## Confort et explications
 
-Le confort et la vigilance restent indépendants : un bon confort ne peut jamais modifier une vigilance jaune, orange ou rouge. En cas de doute, le confort le moins favorable est retenu ; la vigilance reste celle du bulletin officiel.
+Le confort est évalué à partir des prévisions horaires disponibles, notamment le vent, les rafales, la pluie, la température ressentie et les phénomènes météo. Le niveau le moins favorable rencontré est conservé ; une moyenne ne doit pas effacer un signal défavorable crédible. Les explications affichées sont construites à partir des indicateurs qui ont effectivement contribué à la dégradation et précisent, lorsque disponible, la valeur, l'unité et la source.
 
 ## Avis de sortie et créneaux
 
-L'Avis de sortie est évalué heure par heure sur les 24 prochaines heures. Une période continue d'une heure suffit pour être affichée. Il combine le confort, la vigilance officielle et les signaux horaires de pluie, le vent maximal, les températures ressenties et les phénomènes dangereux. Les heures de jour comme de nuit sont évaluées ; les pictogrammes ☀️/🌙 indiquent uniquement le moment de la journée et ne modifient pas le classement météo.
+L'avis est évalué heure par heure sur les 24 prochaines heures, de jour comme de nuit. Une seule heure consécutive évaluée suffit pour afficher une période. Les pictogrammes ☀️ et 🌙 indiquent uniquement le moment de la journée ; ils ne modifient jamais l'évaluation météo.
 
-- **Vote horaire :** quatre familles sont utilisées : Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. Infoclimat/GFS n'est pas compté dans le vote horaire, car ses cumuls de pluie portent sur trois heures ; son cumul reste traité sur son intervalle réel.
-- **Couverture :** au moins deux familles indépendantes doivent fournir les données nécessaires pour la pluie, le vent et les températures.
-- **Pluie :** un signal horaire de pluie à partir de 0,3 mm/h peut imposer des précautions. Un cumul supérieur à 1 mm sur le créneau, confirmé au sein d'une même famille de modèles, peut également déclencher les précautions ; il est désormais mentionné dans l'explication.
-- **Vent :** le vent maximal ne déclenche les précautions qu'au-dessus de 28 km/h (soit dès 29 km/h pour une valeur entière). Une valeur de 22 km/h ne suffit donc pas à elle seule.
-- **Température et confort :** les niveaux de chaleur et de froid du moteur de confort sont réutilisés. Le niveau le moins favorable reste retenu.
-- **Vigilance :** une vigilance jaune impose des précautions, quel que soit le phénomène jaune. C'est un choix conservateur : l'application ne connaît ni le parcours ni l'exposition exacte de la promenade (par exemple proximité d'un cours d'eau en cas de crues ou exposition à la chaleur en cas de canicule). Orange ou rouge conduit à éviter la sortie. Une vigilance indisponible ou des données essentielles manquantes ne produisent aucun avis rassurant.
+- **Familles utilisées pour le vote horaire :** Météo-France (AROME/ARPEGE), ECMWF (MET Norway), DWD (ICON) et UKMO. AROME et ARPEGE ne constituent donc qu'une seule famille. Infoclimat/GFS n'est pas compté dans le vote horaire, car ses cumuls portent sur trois heures ; son intervalle réel peut toutefois contribuer aux éléments de confort et aux explications, sans être transformé en pluie horaire.
+- **Couverture minimale :** sous vigilance verte, l'évaluation ordinaire exige des données compatibles dans au moins deux familles pour les signaux de pluie, de vent et de température, ainsi qu'une couverture suffisante du confort thermique. Si cette couverture manque, l'avis ordinaire reste non évaluable plutôt que d'être considéré comme favorable.
+- **Pluie horaire :** une intensité connue d'au moins 0,3 mm/h dans une famille peut imposer des précautions. Si l'intensité n'est pas disponible, le signal de pluie fourni par la source est conservé. Une intensité connue inférieure à 0,3 mm/h ne dégrade pas à elle seule l'avis.
+- **Cumul sur la période :** un cumul supérieur à 1 mm dans une famille sur la période regroupée peut faire passer une période dont les avis horaires étaient favorables en « Avec précautions ». Les cumuls restent associés à leurs intervalles réels.
+- **Vent et thermique :** un vent maximal toutes sources confondues supérieur à 28 km/h, un confort défavorable ou un niveau thermique défavorable peut imposer des précautions. Le vent instantané n'est pas présenté comme un vent moyen sur dix minutes.
+- **Signaux conduisant à « À éviter » :** vigilance orange ou rouge ; forte pluie d'au moins 2,5 mm/h prévue par au moins deux familles ; phénomène dangereux identifié ; niveau thermique maximal ; ou rafale d'au moins 100 km/h. Ces signaux explicites restent visibles même lorsque la vigilance officielle est indisponible.
+- **Vigilance jaune :** elle impose « Avec précautions », quel que soit le phénomène, par prudence puisque l'application ne connaît ni le parcours ni l'exposition réelle de la sortie.
+- **Vigilance indisponible :** en l'absence de vigilance officielle vérifiable, l'avis ordinaire est non évaluable. Un signal explicite de danger reste néanmoins classé « À éviter » et n'est pas masqué par l'indisponibilité.
+- **Regroupement :** les heures consécutives évaluables sont regroupées par catégorie générale (sortie acceptable ou période à éviter), puis la période reçoit le niveau le moins favorable de ses heures. Une transition jour/nuit peut séparer deux périodes uniquement pour afficher le bon pictogramme. Les heures dangereuses isolées sont conservées et les heures dangereuses consécutives sont regroupées.
 
-Les heures consécutives de même catégorie sont regroupées selon l'avis le moins favorable. Une seule heure évaluée suffit. Les heures dangereuses isolées sont conservées et les heures dangereuses consécutives sont regroupées en une plage continue. Une transition jour/nuit peut séparer les périodes uniquement pour adapter le pictogramme ; elle ne change pas l'avis météo. Chaque heure utilise le bulletin Météo-France correspondant à sa propre date.
-
-Les seuils sont des repères prudents de l'application, pas des seuils officiels ni une garantie de sécurité.
+Les seuils sont des repères opérationnels de l'application, pas des seuils officiels ni une garantie de sécurité. La vigilance officielle et les consignes des autorités restent prioritaires.
 
 ## Limites importantes
 
-- Ces critères sont des repères simples de comparaison, pas une prévision garantie ni un conseil de sécurité.
 - La couverture et la fraîcheur des données varient selon les modèles et les fournisseurs.
 - Les phénomènes localisés ou dangereux ne sont pas tous capturés par ces critères simples.
-- La vigilance officielle Météo-France reste prioritaire et n'est jamais remplacée par l'Avis de sortie.
 - Les modèles automatiques ne sont pas validés par un prévisionniste humain dans l'application.

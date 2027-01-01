@@ -190,18 +190,29 @@ internal object MeteoFranceVigilanceClient {
                 dayText.substring(start, end) to DepartmentVigilance.YELLOW
             }
         )
-        val code = Regex.escape(departmentCode)
-        val entryPattern = Regex(
-            "(?m)^\\s*(?:[•*]\\s*)?[^\\n]*?\\(\\s*$code\\s*\\)\\s*([^\\n]*)"
-        )
+        val codePattern = Regex("\\(\\s*" + Regex.escape(departmentCode) + "\\s*\\)", RegexOption.IGNORE_CASE)
         val result = linkedMapOf<VigilancePhenomenon, DepartmentVigilance>()
 
         sections.forEach { (content, level) ->
-            val entry = entryPattern.find(content) ?: return@forEach
-            val names = entry.groupValues[1].trim()
-                .trimEnd('.', ';')
+            // Html.fromHtml can place the linked department name and phenomenon on separate lines.
+            val lines = content.lines()
+            val departmentLineIndex = lines.indexOfFirst { codePattern.containsMatchIn(it) }
+            if (departmentLineIndex < 0) return@forEach
+            val departmentLine = lines[departmentLineIndex]
+            val codeMatch = codePattern.find(departmentLine) ?: return@forEach
+            val sameLineNames = departmentLine.substring(codeMatch.range.last + 1).trim()
+            val names = if (sameLineNames.isNotEmpty()) {
+                sameLineNames
+            } else {
+                val nextLine = lines.drop(departmentLineIndex + 1)
+                    .firstOrNull { it.trim().removePrefix("•").trim().isNotEmpty() }
+                    ?.trim().orEmpty()
+                if (nextLine.isEmpty() ||
+                    Regex("\\([0-9]{2,3}|2A|2B\\)", RegexOption.IGNORE_CASE).containsMatchIn(nextLine)
+                ) return null
+                nextLine.removePrefix("•").trim()
+            }.trimEnd('.', ';')
             if (names.isEmpty()) return null
-
             names.split(',').forEach { rawName ->
                 val normalized = rawName.trim().lowercase(Locale.FRENCH)
                     .replace('é', 'e')

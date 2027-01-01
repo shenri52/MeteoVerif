@@ -316,6 +316,25 @@ class MeteoFranceVigilanceClientTest {
     }
 
     @Test
+    fun extractsPhenomenaWhenAccessibleTextSeparatesDepartmentLinkAndPhenomenon() {
+        val bulletin = page(
+            orangeToday = "• Aisne (02)\nVent",
+            yellowToday = "• Aisne (02)\nCrues\n• Haute-Marne (52)\nPluie-inondation"
+        ).replace("2 départements en Jaune", "1 département en Jaune")
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "02", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.ORANGE, levels?.today)
+        assertEquals(
+            mapOf(
+                VigilancePhenomenon.WIND to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW
+            ),
+            levels?.todayPhenomena
+        )
+    }
+    @Test
     fun emptyPhenomenonMapIsValidWhenDepartmentHasNoAlert() {
         val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
             page(), "02", LocalDate.of(2026, 12, 26)

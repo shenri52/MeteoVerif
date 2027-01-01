@@ -55,6 +55,7 @@ object InfoclimatClient {
         ) {
             statusPrefs.edit().putBoolean("infoclimat:$key", false).apply()
             WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "infoclimat", prefs, "gfs_utc_", "_at")
             return decoded
         }
 
@@ -65,6 +66,7 @@ object InfoclimatClient {
                 .putLong(key + "_at", refreshedAt).apply()
             statusPrefs.edit().putBoolean("infoclimat:$key", false).apply()
             WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "infoclimat", prefs, "gfs_utc_", "_at")
             fresh
         } catch (error: Exception) {
             val stillRelevant = cacheHasRelevantHours && fetchedAt in 1L..now
@@ -74,6 +76,7 @@ object InfoclimatClient {
                 decoded!!
             } else {
                 WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
+            WeatherCachePruner.pruneOrphanedStatus(statusPrefs, "infoclimat", prefs, "gfs_utc_", "_at")
                 throw error
             }
         }
