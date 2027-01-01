@@ -287,6 +287,15 @@ class OutingAssessmentTest {
         assertEquals(daytimeStart.plusSeconds(7200L), daytimeWindow.single().endExclusive)
     }
 
+    @Test fun isolatedYellowVigilanceHourIsDisplayedAsOneHourWithPrecautions() {
+        val window = OutingAssessment.windows(
+            listOf(hour(official = DepartmentVigilance.YELLOW))
+        ).single()
+        assertEquals(OutingAdvice.WITH_PRECAUTIONS, window.advice)
+        assertFalse(window.isIsolatedHazard)
+        assertEquals(3600L, window.endExclusive.epochSecond - window.start.epochSecond)
+    }
+
     @Test fun adjacentFavourableAndPossibleHoursAreGroupedAndLabelledByWorstHour() {
         val favourable = hour(at = start)
         val possible = hour(at = start.plusSeconds(3600L), official = DepartmentVigilance.YELLOW)
