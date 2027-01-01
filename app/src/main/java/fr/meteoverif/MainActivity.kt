@@ -617,17 +617,15 @@ class MainActivity : Activity() {
                 } ?: "Actualisation indisponible"
                 renderVigilancePhenomena(
                     todayPhenomenaLabel, "Aujourd'hui", displayedTodayPhenomena,
-                    levels?.todayPhenomena == null ||
-                        (displayedTodayPhenomena != null &&
-                            checkedAt - (if (levels?.todayPhenomena != null) checkedAt else currentPhenomenaSuccessAt) >
-                                15L * 60L * 1000L)
+                    displayedTodayPhenomena != null &&
+                        checkedAt - (if (levels?.todayPhenomena != null) checkedAt else currentPhenomenaSuccessAt) >
+                            15L * 60L * 1000L
                 )
                 renderVigilancePhenomena(
                     tomorrowPhenomenaLabel, "Demain", displayedTomorrowPhenomena,
-                    levels?.tomorrowPhenomena == null ||
-                        (displayedTomorrowPhenomena != null &&
-                            checkedAt - (if (levels?.tomorrowPhenomena != null) checkedAt else tomorrowPhenomenaSuccessAt) >
-                                15L * 60L * 1000L)
+                    displayedTomorrowPhenomena != null &&
+                        checkedAt - (if (levels?.tomorrowPhenomena != null) checkedAt else tomorrowPhenomenaSuccessAt) >
+                            15L * 60L * 1000L
                 )
                 outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
