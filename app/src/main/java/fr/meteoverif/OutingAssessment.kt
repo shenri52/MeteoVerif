@@ -312,10 +312,23 @@ internal object OutingAssessment {
     fun details(hours: List<OutingHourInput>, advice: OutingAdvice): String {
         if (hours.isEmpty()) return "Aucune donnée exploitable pour cette période."
 
-        // Official vigilance and its phenomenon list are displayed together in
-        // the dedicated "Pourquoi ?" section by the UI. Keep this block focused
-        // exclusively on the weather indicators that contributed to the advice.
+        // Keep the official warning visible as an explicit reason; the UI adds
+        // the date-specific phenomenon names and their individual levels below.
         val lines = mutableListOf<String>()
+        val officialLevels = hours.mapNotNull { it.officialVigilance }
+            .filter { it != DepartmentVigilance.GREEN }
+            .distinct()
+        if (officialLevels.isNotEmpty()) {
+            val labels = officialLevels.joinToString(", ") { level ->
+                when (level) {
+                    DepartmentVigilance.YELLOW -> "jaune"
+                    DepartmentVigilance.ORANGE -> "orange"
+                    DepartmentVigilance.RED -> "rouge"
+                    DepartmentVigilance.GREEN -> "vert"
+                }
+            }
+            lines += "Vigilance officielle Météo-France : $labels."
+        }
         val weatherOnlyHours = hours.map { it.copy(officialVigilance = DepartmentVigilance.GREEN) }
         val weatherOnlyWorst = weatherOnlyHours.map(::evaluate)
             .maxByOrNull { it.rank } ?: OutingAdvice.NOT_EVALUABLE
@@ -437,6 +450,9 @@ internal object OutingAssessment {
         val maxWind = hours.mapNotNull(::maxWind).maxOrNull()
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
         val reasons = mutableListOf<String>()
+        if (hours.any { it.officialVigilance == DepartmentVigilance.YELLOW }) {
+            reasons += "vigilance jaune"
+        }
         val dangerousGust = hours.any { hour ->
             hour.modelSignals.any { it.gustKmh?.let { gust -> gust.isFinite() && gust >= 100.0 } == true }
         }
