@@ -775,17 +775,18 @@ class MainActivity : Activity() {
         )
         val zone = ZoneId.of("Europe/Paris")
         hours.map { it.validAt.atZone(zone).toLocalDate() }.distinct().forEach { date ->
-            val level = officialVigilanceForDate(date, departmentCode) ?: return@forEach
+            val dateLabel = formatVigilanceDate(date)
+            val level = officialVigilanceForDate(date, departmentCode)
+            result.append("\n\nVigilance officielle — ").append(dateLabel).append(" : ")
+            if (level == null) {
+                result.append("indisponible.")
+                return@forEach
+            }
             if (level == DepartmentVigilance.GREEN) return@forEach
-
-            result.append("\n\nVigilance officielle — ")
-                .append(formatVigilanceDate(date))
-                .append(" : ")
+            result.append(level.label).append(" — phénomènes : ")
             val phenomena = officialVigilancePhenomenaForDate(date, departmentCode)
-            if (phenomena == null) {
-                result.append("détail des phénomènes indisponible.")
-            } else if (phenomena.isEmpty()) {
-                result.append("détail des phénomènes indisponible.")
+            if (phenomena == null || phenomena.isEmpty()) {
+                result.append("détail indisponible.")
             } else {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) result.append("  •  ")
@@ -1262,7 +1263,7 @@ class MainActivity : Activity() {
                     }
                 })
                 panel.addView(label(
-                    "Confort : ${comfort?.label ?: "Non évalué"}  |  Vigilance : ${risk?.label ?: "Non évalué"}",
+                    "Confort : ${comfort?.label ?: "Non évalué"}",
                     11f, ink, true
                 ))
                 panel.addView(justifiedLabel(
