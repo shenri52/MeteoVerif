@@ -844,8 +844,9 @@ class MainActivity : Activity() {
             } else {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) result.append("  •  ")
-                    result.append(entry.key.label).append(" — ")
                     val start = result.length
+                    result.append(entry.key.label).append(" — ")
+                    val levelStart = result.length
                     result.append(entry.value.label)
                     val color = when (entry.value) {
                         DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
@@ -853,6 +854,7 @@ class MainActivity : Activity() {
                         DepartmentVigilance.ORANGE -> Color.rgb(220, 100, 0)
                         DepartmentVigilance.RED -> Color.rgb(200, 25, 30)
                     }
+                    // Match the phenomenon name and its level to the official vigilance color.
                     result.setSpan(
                         android.text.style.ForegroundColorSpan(color),
                         start, result.length,
@@ -860,7 +862,7 @@ class MainActivity : Activity() {
                     )
                     result.setSpan(
                         android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                        start, result.length,
+                        levelStart, result.length,
                         android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }
