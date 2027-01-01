@@ -779,7 +779,7 @@ class MainActivity : Activity() {
             if (phenomena == null) {
                 result.append("détail des phénomènes indisponible.")
             } else if (phenomena.isEmpty()) {
-                result.append("aucun phénomène non vert identifié.")
+                result.append("détail des phénomènes indisponible.")
             } else {
                 phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
                     if (index > 0) result.append("  •  ")
