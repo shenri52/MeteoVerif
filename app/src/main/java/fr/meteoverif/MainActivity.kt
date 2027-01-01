@@ -1000,11 +1000,11 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), 0, dp(8), 0)
             }
-            // Tomorrow is the left column; today is the right column.
-            dates.addView(tomorrowDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            // Preserve the established order: today on the left, tomorrow on the right.
+            dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
             })
-            dates.addView(todayDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            dates.addView(tomorrowDate, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = dp(4)
             })
             panel.addView(dates, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1042,11 +1042,11 @@ class MainActivity : Activity() {
             val tomorrowButton = createVigilanceButton(forTomorrow = true)
             // Equal outer and central gaps; the two buttons share the remaining width.
             // Their dates use the same columns and are centered directly above them.
-            // Tomorrow occupies the left column; today occupies the right column.
-            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            // Keep today on the left and tomorrow on the right, as before.
+            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginEnd = dp(4)
             })
-            buttons.addView(todayButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            buttons.addView(tomorrowButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(4)
             })
             panel.addView(buttons)
@@ -1063,10 +1063,10 @@ class MainActivity : Activity() {
                 gravity = Gravity.TOP
                 setPadding(dp(8), 0, dp(8), 0)
             }
-            phenomenaColumns.addView(tomorrowPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            phenomenaColumns.addView(todayPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginEnd = dp(4)
             })
-            phenomenaColumns.addView(todayPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            phenomenaColumns.addView(tomorrowPhenomenaLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 marginStart = dp(4)
             })
             panel.addView(phenomenaColumns)
@@ -1691,7 +1691,7 @@ class MainActivity : Activity() {
         val comfortRiskMethod = card()
         comfortRiskMethod.addView(title("Confort et vigilance officielle : méthode d’évaluation", 14f).apply { setTextColor(blue) })
         comfortRiskMethod.addView(justifiedLabel(
-            "Le confort est évalué à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. MeteoVerif retient les conditions de confort les moins favorables, sans moyenne qui effacerait un signal défavorable crédible. Les explications affichées sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France est affichée telle quelle : vert, jaune, orange ou rouge. Elle n'est jamais recalculée à partir des modèles. Le niveau départemental correspond au niveau officiel maximal pour la date concernée. Sous les boutons de vigilance, les phénomènes officiels non verts (jaune, orange ou rouge) sont présentés en deux colonnes : demain à gauche, aujourd'hui à droite, directement sous le bouton et sans répéter le libellé du jour déjà indiqué au-dessus. Chaque phénomène conserve son propre niveau ; un département peut donc présenter plusieurs phénomènes de couleurs différentes. Si un libellé est inconnu ou si l'extraction est incomplète, le détail des phénomènes est déclaré indisponible plutôt que présenté partiellement. Les niveaux et les détails valides sont mis en cache au maximum six heures pour le même département et la même date ; en l'absence de détail pour un niveau non vert, l'application retente la lecture du bulletin au bout de deux minutes.\n\nDans les avis de sortie, « Confort » et « Vigilance » restent affichés côte à côte : la vigilance correspond au niveau officiel départemental le plus élevé. Le détail des phénomènes et de leur niveau propre apparaît en complément uniquement dans « Pourquoi ? ». Aucun risque numérique indépendant n'est calculé à partir des modèles.",
+            "Le confort est évalué à partir des prévisions horaires disponibles : vent, rafales, chaleur ou froid ressentis, pluie et phénomènes signalés. MeteoVerif retient les conditions de confort les moins favorables, sans moyenne qui effacerait un signal défavorable crédible. Les explications affichées sont générées à partir des facteurs qui ont réellement contribué au classement.\n\nLa vigilance départementale officielle Météo-France est affichée telle quelle : vert, jaune, orange ou rouge. Elle n'est jamais recalculée à partir des modèles. Le niveau départemental correspond au niveau officiel maximal pour la date concernée. Sous les boutons de vigilance, les phénomènes officiels non verts (jaune, orange ou rouge) sont présentés en deux colonnes : aujourd'hui à gauche, demain à droite, directement sous le bouton et sans répéter le libellé du jour déjà indiqué au-dessus. Chaque phénomène conserve son propre niveau ; un département peut donc présenter plusieurs phénomènes de couleurs différentes. Si un libellé est inconnu ou si l'extraction est incomplète, le détail des phénomènes est déclaré indisponible plutôt que présenté partiellement. Les niveaux et les détails valides sont mis en cache au maximum six heures pour le même département et la même date ; en l'absence de détail pour un niveau non vert, l'application retente la lecture du bulletin au bout de deux minutes.\n\nDans les avis de sortie, « Confort » et « Vigilance » restent affichés côte à côte : la vigilance correspond au niveau officiel départemental le plus élevé. Le détail des phénomènes et de leur niveau propre apparaît en complément uniquement dans « Pourquoi ? ». Aucun risque numérique indépendant n'est calculé à partir des modèles.",
             11f, ink
         ).apply { setPadding(0, dp(6), 0, 0) })
         pageContent.addView(comfortRiskMethod, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
