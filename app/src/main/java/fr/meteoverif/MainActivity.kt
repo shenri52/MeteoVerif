@@ -1051,9 +1051,11 @@ class MainActivity : Activity() {
             })
             panel.addView(buttons)
             val todayPhenomenaLabel = label("", 11f, muted).apply {
+                contentDescription = "Phénomènes de vigilance d'aujourd'hui"
                 setPadding(dp(8), dp(7), dp(8), dp(2))
             }
             val tomorrowPhenomenaLabel = label("", 11f, muted).apply {
+                contentDescription = "Phénomènes de vigilance de demain"
                 setPadding(dp(8), dp(7), dp(8), dp(2))
             }
             val phenomenaColumns = LinearLayout(this).apply {
@@ -1654,7 +1656,7 @@ class MainActivity : Activity() {
         pageContent.addView(label("À propos", 22f, ink, true).apply { setPadding(0, 0, 0, dp(12)) })
         pageContent.addView(label("Stockage et cache", 16f, ink, true))
         pageContent.addView(label(
-            "Les prévisions sont conservées temporairement pour accélérer l'affichage et dépanner en cas de panne réseau : 20 minutes pour Open-Meteo, 1 heure pour Infoclimat et jusqu'à l'expiration autorisée par MET Norway (3 heures au maximum si aucune durée n'est fournie). Les caches sont automatiquement nettoyés, limités à 24 entrées Open-Meteo, 12 Infoclimat et 12 MET Norway. Les anciennes communes ne s'accumulent donc pas sans limite. Les données de vigilance sont limitées au département sélectionné, à aujourd'hui et demain, et sont supprimées lorsqu'elles dépassent six heures ou ne correspondent plus aux dates utiles. L'application ne constitue pas d'historique météo et ne conserve pas indéfiniment les anciennes prévisions.",
+            "Les prévisions sont conservées temporairement pour accélérer l'affichage et dépanner en cas de panne réseau : 20 minutes pour Open-Meteo, 1 heure pour Infoclimat et jusqu'à l'expiration autorisée par MET Norway (3 heures au maximum si aucune durée n'est fournie). Les caches sont automatiquement nettoyés. L'application ne conserve que les données de la commune actuellement sélectionnée : dès qu'une autre commune est choisie ou qu'une nouvelle position est utilisée, les caches météo et leurs indicateurs de repli sont supprimés. Si vous revenez à une ancienne commune, les données sont téléchargées à nouveau. Les données de vigilance sont limitées au département sélectionné, à aujourd'hui et demain, et sont supprimées lorsqu'elles dépassent six heures ou ne correspondent plus aux dates utiles. L'application ne constitue pas d'historique météo et ne conserve pas indéfiniment les anciennes prévisions.",
             12f, ink
         ).apply { setPadding(0, 0, 0, dp(12)) })
 
@@ -1896,7 +1898,28 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * The app follows one selected commune, not a collection of saved locations.
+     * On a real location change, discard every provider forecast and its fallback
+     * status. Returning to a previous commune will fetch fresh data again.
+     */
+    private fun clearWeatherCachesForLocationChange(newLatitude: Double, newLongitude: Double) {
+        val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
+        val oldLatitude = prefs.getString("latitude", null)?.toDoubleOrNull()
+        val oldLongitude = prefs.getString("longitude", null)?.toDoubleOrNull()
+        val unchanged = oldLatitude != null && oldLongitude != null &&
+            kotlin.math.abs(oldLatitude - newLatitude) < 0.00005 &&
+            kotlin.math.abs(oldLongitude - newLongitude) < 0.00005
+        if (unchanged) return
+
+        listOf("open_meteo_cache", "infoclimat_cache", "met_norway_cache", "forecast_cache_status")
+            .forEach { cacheName ->
+                getSharedPreferences(cacheName, MODE_PRIVATE).edit().clear().apply()
+            }
+    }
+
     private fun selectCity(city: CityLocation) {
+        clearWeatherCachesForLocationChange(city.latitude, city.longitude)
         getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
             .putString("city", city.displayName()).putLong("geonames_id", city.id)
             .putString("latitude", city.latitude.toString()).putString("longitude", city.longitude.toString())
@@ -2975,6 +2998,7 @@ class MainActivity : Activity() {
             val timezone = resolveLocationTimezone(location.latitude, location.longitude)
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
+                clearWeatherCachesForLocationChange(location.latitude, location.longitude)
                 getSharedPreferences("meteo_preferences", MODE_PRIVATE).edit()
                     .putString("city", locationInfo.first)
                     .putString("latitude", location.latitude.toString())
