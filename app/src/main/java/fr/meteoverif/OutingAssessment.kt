@@ -450,9 +450,6 @@ internal object OutingAssessment {
         val maxWind = hours.mapNotNull(::maxWind).maxOrNull()
         val thermalWorst = hours.mapNotNull { it.thermalComfort }.maxByOrNull { it.rank }
         val reasons = mutableListOf<String>()
-        if (hours.any { it.officialVigilance == DepartmentVigilance.YELLOW }) {
-            reasons += "vigilance jaune"
-        }
         val dangerousGust = hours.any { hour ->
             hour.modelSignals.any { it.gustKmh?.let { gust -> gust.isFinite() && gust >= 100.0 } == true }
         }
