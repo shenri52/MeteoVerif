@@ -329,14 +329,32 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.AVOID, windows[1].advice)
     }
 
-    @Test fun nightHoursAreExcludedAndCannotBridgeTwoDaytimePeriods() {
+    @Test fun nightHoursAreEvaluatedAndSplitFromDaytimeWithTheirOwnPeriod() {
         val firstDayHour = hour(at = start)
         val nightHour = hour(at = start.plusSeconds(3600L), isDaylight = false)
         val nextDayHour = hour(at = start.plusSeconds(2 * 3600L))
         val windows = OutingAssessment.windows(listOf(firstDayHour, nightHour, nextDayHour))
-        assertEquals(2, windows.size)
+        assertEquals(3, windows.size)
         assertEquals(firstDayHour.validAt, windows[0].start)
-        assertEquals(nextDayHour.validAt, windows[1].start)
+        assertEquals(nightHour.validAt, windows[1].start)
+        assertEquals(OutingAdvice.FAVORABLE, windows[1].advice)
+        assertEquals(listOf(nightHour), windows[1].hours)
+        assertEquals(nextDayHour.validAt, windows[2].start)
+    }
+
+    @Test fun consecutiveNightAvoidHoursAreGroupedIntoOneContinuousPeriod() {
+        val firstNightHour = hour(at = start, official = DepartmentVigilance.ORANGE, isDaylight = false)
+        val secondNightHour = hour(
+            at = start.plusSeconds(3600L),
+            official = DepartmentVigilance.ORANGE,
+            isDaylight = false
+        )
+        val window = OutingAssessment.windows(listOf(firstNightHour, secondNightHour)).single()
+        assertEquals(OutingAdvice.AVOID, window.advice)
+        assertEquals(firstNightHour.validAt, window.start)
+        assertEquals(secondNightHour.validAt.plusSeconds(3600L), window.endExclusive)
+        assertEquals(2, window.hours.size)
+        assertFalse(window.hours.first().isDaylight)
     }
 
     @Test fun isolatedFavourableHourIsPresentedAsAValidOneHourOutingWindow() {
