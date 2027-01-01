@@ -847,8 +847,8 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The outing periods are derived from the same hourly comfort assessments.
-     * They stay within daylight; official vigilance is looked up for each date.
+     * Outing periods cover all 24 hours. Day/night only changes the icon and
+     * separates adjacent periods; it never excludes an hourly assessment.
      */
     private fun renderOutingAdviceSection(container: LinearLayout) {
         val prefs = getSharedPreferences("meteo_preferences", MODE_PRIVATE)
@@ -872,11 +872,7 @@ class MainActivity : Activity() {
         container.removeAllViews()
         container.addView(sectionTitle("Avis de sortie"))
         container.addView(label(
-            "☀️ Les créneaux proposés sont en journée.",
-            11f, muted
-        ))
-        container.addView(label(
-            "🌙 La nuit n'est pas proposée.",
+            "☀️ Jour  •  🌙 Nuit — les prévisions sont évaluées sur 24 h.",
             11f, muted
         ).apply { setPadding(0, 0, 0, dp(8)) })
 
@@ -959,8 +955,11 @@ class MainActivity : Activity() {
                     it.phenomena.comfort?.rank == ComfortLevel.DISCOURAGED.rank
                 },
                 modelSignals = modelSignals,
+                // This flag only controls the sun/moon icon and separates day from night.
                 isDaylight = if (latitude != null && longitude != null) {
-                    DaylightCalculator.coversDaylightInterval(instant, 3600L, latitude, longitude, zone) == true
+                    DaylightCalculator.isDaylight(
+                        instant.plusSeconds(1800L), latitude, longitude, zone
+                    ) == true
                 } else false,
                 comfortEvidence = modelHour.models.flatMap { model ->
                     buildList {
@@ -1016,8 +1015,9 @@ class MainActivity : Activity() {
                         setStroke(dp(1), dividerColor)
                     }
                 }
+                val periodIcon = if (window.hours.firstOrNull()?.isDaylight == false) "🌙" else "☀️"
                 panel.addView(title(
-                    "☀️ ${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
+                    "$periodIcon ${formatDateTime(window.start, zone.id)} – ${formatDateTime(window.endExclusive, zone.id)}",
                     14f
                 ).apply {
                     setTextColor(
@@ -1081,16 +1081,11 @@ class MainActivity : Activity() {
         }
 
         if (windows.isEmpty()) {
-            val daylightHours = assessedHours.filter { it.isDaylight }
-            val allDaylightHoursUnevaluable = daylightHours.isEmpty() ||
-                daylightHours.all { OutingAssessment.evaluate(it) == OutingAdvice.NOT_EVALUABLE }
+            val allHoursUnevaluable = assessedHours.isEmpty() ||
+                assessedHours.all { OutingAssessment.evaluate(it) == OutingAdvice.NOT_EVALUABLE }
             val emptyMessage = when {
-                latitude == null || longitude == null ->
-                    "La position de la commune est indisponible : les horaires de jour ne peuvent pas être déterminés."
-                daylightHours.isEmpty() ->
-                    "Aucun horaire entièrement compris entre le lever et le coucher du soleil n'est disponible."
-                allDaylightHoursUnevaluable ->
-                    "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles."
+                allHoursUnevaluable ->
+                    "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles sur les heures examinées."
                 else ->
                     "Aucun créneau d'au moins une heure n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
             }
