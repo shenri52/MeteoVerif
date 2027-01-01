@@ -34,32 +34,65 @@ object MetNorwayClient {
 
     fun fetchCached(context: Context, latitude: Double, longitude: Double, forceRefresh: Boolean = false): ProviderCurrent {
         val prefs = context.getSharedPreferences("met_norway_cache", Context.MODE_PRIVATE)
-        WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+        val statusPrefs = context.getSharedPreferences("forecast_cache_status", Context.MODE_PRIVATE)
         val locationKey = "forecast_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_')
         val fetchedAt = prefs.getLong("${locationKey}_fetched_at", 0L)
         val cachedJson = prefs.getString(locationKey, null)
         val cachedUntil = prefs.getLong("${locationKey}_cache_until", fetchedAt + CACHE_TTL_MS)
-        if (!forceRefresh && cachedJson != null && System.currentTimeMillis() < cachedUntil) {
-            val decoded = runCatching { fromJson(JSONObject(cachedJson)) }.getOrNull()
-            if (decoded != null && decoded.hourly.isNotEmpty()) return decoded
+        val now = System.currentTimeMillis()
+        val windowStart = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.HOURS)
+        val windowEnd = windowStart.plusSeconds(51 * 3600L)
+        val decoded = cachedJson?.let { runCatching { fromJson(JSONObject(it)) }.getOrNull() }
+            ?.takeIf { it.hourly.isNotEmpty() }
+        val cacheHasRelevantHours = decoded != null &&
+            ForecastCachePolicy.hasRelevantHours(decoded.hourly.map { it.validAt }, windowStart, windowEnd)
+
+        if (cachedJson != null && decoded == null) {
             // A malformed or unusable cache must not block a fresh provider request.
             prefs.edit().remove(locationKey).remove("${locationKey}_fetched_at")
                 .remove("${locationKey}_cache_until").apply()
         }
-        val (fresh, cacheUntil) = fetch(latitude, longitude, appVersion(context))
-        val now = System.currentTimeMillis()
-        prefs.edit()
-            .putString(locationKey, toJson(fresh).toString())
-            .putLong("${locationKey}_fetched_at", now)
-            .putLong("${locationKey}_cache_until", cacheUntil ?: now + CACHE_TTL_MS)
-            .apply()
-        return fresh
+        if (!forceRefresh && cacheHasRelevantHours && fetchedAt in 1L..now && now < cachedUntil) {
+            statusPrefs.edit().putBoolean("met_norway:$locationKey", false).apply()
+            WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+            return decoded
+        }
+
+        return try {
+            val (fresh, cacheUntil) = fetch(latitude, longitude, appVersion(context))
+            val refreshedAt = System.currentTimeMillis()
+            prefs.edit()
+                .putString(locationKey, toJson(fresh).toString())
+                .putLong("${locationKey}_fetched_at", refreshedAt)
+                .putLong("${locationKey}_cache_until", cacheUntil ?: refreshedAt + CACHE_TTL_MS)
+                .apply()
+            statusPrefs.edit().putBoolean("met_norway:$locationKey", false).apply()
+            WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+            fresh
+        } catch (error: Exception) {
+            val stillAllowedAndRelevant = cacheHasRelevantHours && fetchedAt in 1L..now &&
+                now < cachedUntil
+            if (stillAllowedAndRelevant) {
+                // Respect the provider's Cache-Control/Expires lifetime even during a forced refresh.
+                statusPrefs.edit().putBoolean("met_norway:$locationKey", true).apply()
+                decoded!!
+            } else {
+                WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
+                throw error
+            }
+        }
     }
 
     fun lastFetchedAt(context: Context, latitude: Double, longitude: Double): Long? {
         val prefs = context.getSharedPreferences("met_norway_cache", Context.MODE_PRIVATE)
         val locationKey = "forecast_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_')
         return prefs.getLong("${locationKey}_fetched_at", 0L).takeIf { it > 0L }
+    }
+
+    fun isUsingCacheAfterFailure(context: Context, latitude: Double, longitude: Double): Boolean {
+        val locationKey = "forecast_" + String.format(Locale.US, "%.4f_%.4f", latitude, longitude).replace('.', '_')
+        return context.getSharedPreferences("forecast_cache_status", Context.MODE_PRIVATE)
+            .getBoolean("met_norway:$locationKey", false)
     }
 
     private fun toJson(value: ProviderCurrent) = JSONObject().apply {
