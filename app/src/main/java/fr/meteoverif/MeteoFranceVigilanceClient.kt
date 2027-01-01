@@ -204,7 +204,9 @@ internal object MeteoFranceVigilanceClient {
             val names = if (sameLineNames.isNotEmpty()) {
                 sameLineNames
             } else {
-                val nextLine = lines.drop(departmentLineIndex + 1).firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+                val nextLine = lines.drop(departmentLineIndex + 1)
+                    .firstOrNull { it.trim().removePrefix("•").trim().isNotEmpty() }
+                    ?.trim().orEmpty()
                 if (nextLine.isEmpty() ||
                     Regex("\\([0-9]{2,3}|2A|2B\\)", RegexOption.IGNORE_CASE).containsMatchIn(nextLine)
                 ) return null
