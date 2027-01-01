@@ -334,4 +334,33 @@ class MeteoFranceVigilanceClientTest {
         assertNull(levels?.todayPhenomena)
     }
 
+
+    @Test
+    fun recognizesAllNineOfficialPhenomenaLabels() {
+        val bulletin = page(
+            redToday = "Aisne (02)Canicule",
+            orangeToday = "Aisne (02)Vent, Pluie-inondation, Orages, Neige-verglas, Avalanches, Vagues-submersion",
+            yellowToday = "Aisne (02)Crues, Grand froid"
+        ).replace("1 département en Jaune", "0 départements en Jaune")
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "02", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.RED, levels?.today)
+        assertEquals(
+            mapOf(
+                VigilancePhenomenon.WIND to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.RAIN_FLOOD to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.THUNDERSTORMS to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW,
+                VigilancePhenomenon.SNOW_ICE to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.HEATWAVE to DepartmentVigilance.RED,
+                VigilancePhenomenon.EXTREME_COLD to DepartmentVigilance.YELLOW,
+                VigilancePhenomenon.AVALANCHES to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.COASTAL_FLOOD to DepartmentVigilance.ORANGE
+            ),
+            levels?.todayPhenomena
+        )
+    }
+
 }
