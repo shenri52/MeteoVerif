@@ -20,7 +20,7 @@ La vigilance départementale est reprise du bulletin officiel accessible de Mét
 - **Phénomènes :** le détail reprend les phénomènes publiés pour le département dans les listes jaune, orange et rouge. Chaque phénomène conserve son niveau propre : un même département peut donc avoir plusieurs phénomènes de couleurs différentes. Seuls les phénomènes non verts sont affichés.
 - **Détail incomplet :** si un libellé est inconnu ou si l'extraction du bulletin est incomplète, le détail des phénomènes est déclaré indisponible dans son ensemble ; l'application n'affiche pas une liste partielle comme si elle était complète.
 - **Cache :** une lecture valide du niveau et les détails associés sont conservés au maximum six heures pour le même département et la même date. Une donnée plus ancienne ou correspondant à une autre date n'est pas réutilisée.
-- **Indépendance :** la vigilance officielle et le confort météo sont deux informations distinctes. Le confort ne peut ni abaisser ni remplacer le niveau officiel.
+- **Indépendance :** la vigilance officielle et le confort météo sont deux informations distinctes. Le niveau départemental est consultable dans le bloc de vigilance officielle ; dans les avis de sortie, le niveau et la liste des phénomènes concernés sont regroupés uniquement dans « Pourquoi ? ». Le confort ne peut ni abaisser ni remplacer le niveau officiel.
 
 ## Confort et explications
 
