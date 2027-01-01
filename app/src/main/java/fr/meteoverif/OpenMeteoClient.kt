@@ -194,6 +194,9 @@ object OpenMeteoClient {
                     }
                 }
             }
+            if (hourly.isEmpty()) {
+                throw IllegalStateException("Open-Meteo n’a renvoyé aucune échéance horaire exploitable.")
+            }
             return WeatherSnapshot(hourly)
         } finally { connection.disconnect() }
     }
