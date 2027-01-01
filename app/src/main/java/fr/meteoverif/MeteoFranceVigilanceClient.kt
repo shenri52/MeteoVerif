@@ -230,6 +230,9 @@ internal object MeteoFranceVigilanceClient {
         }
         // The extracted phenomena must reproduce the official department maximum.
         // Otherwise the detail is incomplete and must not be presented as complete.
+        if (result.isEmpty()) {
+            return if (expectedDepartmentLevel == DepartmentVigilance.GREEN) emptyMap() else null
+        }
         val extractedMaximum = result.values.maxByOrNull { it.ordinal }
         if (extractedMaximum != expectedDepartmentLevel) return null
         return result
