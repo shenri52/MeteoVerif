@@ -976,4 +976,21 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.FAVORABLE, OutingAssessment.evaluate(unknownLight))
     }
 
+
+    @Test fun allTwentyFourForecastHoursRemainRepresentedAcrossDayAndNight() {
+        val hours = (0 until 24).map { index ->
+            hour(
+                at = start.plusSeconds(index * 3600L),
+                official = DepartmentVigilance.GREEN,
+                isDaylight = index in 7..17
+            )
+        }
+        val windows = OutingAssessment.windows(hours)
+        assertEquals(24, windows.sumOf { it.hours.size })
+        assertTrue(windows.all { it.advice == OutingAdvice.FAVORABLE })
+        assertEquals(24L * 3600L, windows.sumOf {
+            it.endExclusive.epochSecond - it.start.epochSecond
+        })
+    }
+
 }
