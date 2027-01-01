@@ -495,8 +495,12 @@ class MainActivity : Activity() {
                     .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
                 "Actualisé à $time"
             } ?: "Actualisation indisponible"
-            renderVigilancePhenomena(todayPhenomenaLabel, "Aujourd'hui", currentPhenomena, !currentUsable)
-            renderVigilancePhenomena(tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena, !tomorrowUsable)
+            renderVigilancePhenomena(
+                todayPhenomenaLabel, "Aujourd'hui", currentPhenomena.takeIf { currentUsable }, !currentUsable
+            )
+            renderVigilancePhenomena(
+                tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena.takeIf { tomorrowUsable }, !tomorrowUsable
+            )
         }
 
         renderCachedButtons()
