@@ -411,7 +411,9 @@ class MainActivity : Activity() {
         todayButton: Button,
         tomorrowButton: Button,
         updatedLabel: TextView,
-        prefs: android.content.SharedPreferences
+        prefs: android.content.SharedPreferences,
+        todayPhenomenaLabel: TextView,
+        tomorrowPhenomenaLabel: TextView
     ) {
         val now = System.currentTimeMillis()
         val today = java.time.LocalDate.now(ZoneId.of("Europe/Paris"))
@@ -420,6 +422,7 @@ class MainActivity : Activity() {
 
         // At midnight, yesterday's bulletin for tomorrow becomes today's latest valid reading.
         val previousTomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
+        val previousTomorrowPhenomena = prefs.getString("vigilance_tomorrow_day_phenomena", null)
         val previousTomorrowAt = prefs.getLong(
             "vigilance_tomorrow_day_success_at",
             prefs.getLong("vigilance_current_day_checked_at", 0L)
@@ -433,12 +436,22 @@ class MainActivity : Activity() {
                 .putString("vigilance_current_day_date", today.toString())
                 .putString("vigilance_current_day_level", previousTomorrowLevel)
                 .putLong("vigilance_current_day_success_at", previousTomorrowAt)
+                .also {
+                    if (previousTomorrowPhenomena != null) {
+                        it.putString("vigilance_current_day_phenomena", previousTomorrowPhenomena)
+                    } else {
+                        it.remove("vigilance_current_day_phenomena")
+                    }
+                }
                 .apply()
         }
 
         val currentLevel = prefs.getString("vigilance_current_day_level", null)
             ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
         val currentCheckedAt = prefs.getLong("vigilance_current_day_checked_at", 0L)
+        val currentPhenomena = decodeVigilancePhenomena(
+            prefs.getString("vigilance_current_day_phenomena", null)
+        )
         val currentSuccessAt = prefs.getLong("vigilance_current_day_success_at", currentCheckedAt)
         val currentMatchesDate = cachedCode == departmentCode &&
             prefs.getString("vigilance_current_day_date", null) == today.toString()
@@ -447,6 +460,9 @@ class MainActivity : Activity() {
 
         val tomorrowLevel = prefs.getString("vigilance_tomorrow_day_level", null)
             ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
+        val tomorrowPhenomena = decodeVigilancePhenomena(
+            prefs.getString("vigilance_tomorrow_day_phenomena", null)
+        )
         val tomorrowSuccessAt = prefs.getLong("vigilance_tomorrow_day_success_at", currentCheckedAt)
         val tomorrowMatchesDate = cachedCode == departmentCode &&
             prefs.getString("vigilance_tomorrow_day_date", null) == tomorrow.toString()
@@ -479,6 +495,8 @@ class MainActivity : Activity() {
                     .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
                 "Actualisé à $time"
             } ?: "Actualisation indisponible"
+            renderVigilancePhenomena(todayPhenomenaLabel, "Aujourd'hui", currentPhenomena, !currentUsable)
+            renderVigilancePhenomena(tomorrowPhenomenaLabel, "Demain", tomorrowPhenomena, !tomorrowUsable)
         }
 
         renderCachedButtons()
@@ -520,6 +538,11 @@ class MainActivity : Activity() {
                     editor.remove("vigilance_current_day_level")
                         .remove("vigilance_current_day_success_at")
                 }
+                if (levels?.todayPhenomena != null) {
+                    editor.putString("vigilance_current_day_phenomena", encodeVigilancePhenomena(levels.todayPhenomena))
+                } else if (!sameCurrentCache) {
+                    editor.remove("vigilance_current_day_phenomena")
+                }
                 if (levels?.tomorrow != null) {
                     editor.putString("vigilance_tomorrow_day_level", levels.tomorrow.name)
                         .putLong("vigilance_tomorrow_day_success_at", checkedAt)
@@ -529,12 +552,19 @@ class MainActivity : Activity() {
                     editor.remove("vigilance_tomorrow_day_level")
                         .remove("vigilance_tomorrow_day_success_at")
                 }
+                if (levels?.tomorrowPhenomena != null) {
+                    editor.putString("vigilance_tomorrow_day_phenomena", encodeVigilancePhenomena(levels.tomorrowPhenomena))
+                } else if (!sameTomorrowCache) {
+                    editor.remove("vigilance_tomorrow_day_phenomena")
+                }
                 editor.apply()
 
                 val displayedToday = levels?.today ?: if (sameCurrentCache) currentLevel else null
                 val displayedTomorrow = levels?.tomorrow ?: if (sameTomorrowCache) tomorrowLevel else null
                 val todayReadAt = if (levels?.today != null) checkedAt else currentSuccessAt
                 val tomorrowReadAt = if (levels?.tomorrow != null) checkedAt else tomorrowSuccessAt
+                val displayedTodayPhenomena = levels?.todayPhenomena ?: if (sameCurrentCache) currentPhenomena else null
+                val displayedTomorrowPhenomena = levels?.tomorrowPhenomena ?: if (sameTomorrowCache) tomorrowPhenomena else null
 
                 if (displayedToday != null) {
                     applyOfficialVigilanceButton(
@@ -562,9 +592,78 @@ class MainActivity : Activity() {
                         .format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE))
                     "Actualisé à $time"
                 } ?: "Actualisation indisponible"
+                renderVigilancePhenomena(
+                    todayPhenomenaLabel, "Aujourd'hui", displayedTodayPhenomena,
+                    levels?.todayPhenomena == null
+                )
+                renderVigilancePhenomena(
+                    tomorrowPhenomenaLabel, "Demain", displayedTomorrowPhenomena,
+                    levels?.tomorrowPhenomena == null
+                )
                 outingAdvicePanel?.let { renderOutingAdviceSection(it) }
             }
         }
+    }
+
+
+    private fun encodeVigilancePhenomena(
+        phenomena: Map<VigilancePhenomenon, DepartmentVigilance>
+    ): String = phenomena.entries.sortedBy { it.key.ordinal }
+        .joinToString(";") { "${it.key.name}=${it.value.name}" }
+
+    private fun decodeVigilancePhenomena(raw: String?): Map<VigilancePhenomenon, DepartmentVigilance>? {
+        if (raw == null) return null
+        if (raw.isBlank()) return emptyMap()
+        val result = linkedMapOf<VigilancePhenomenon, DepartmentVigilance>()
+        raw.split(';').forEach { item ->
+            val parts = item.split('=', limit = 2)
+            if (parts.size != 2) return null
+            val phenomenon = runCatching { VigilancePhenomenon.valueOf(parts[0]) }.getOrNull()
+                ?: return null
+            val level = runCatching { DepartmentVigilance.valueOf(parts[1]) }.getOrNull()
+                ?: return null
+            result[phenomenon] = level
+        }
+        return result
+    }
+
+    private fun renderVigilancePhenomena(
+        view: TextView,
+        dayLabel: String,
+        phenomena: Map<VigilancePhenomenon, DepartmentVigilance>?,
+        stale: Boolean
+    ) {
+        val builder = android.text.SpannableStringBuilder("$dayLabel : ")
+        when {
+            phenomena == null -> builder.append("Phénomènes indisponibles")
+            phenomena.isEmpty() -> builder.append("Aucun phénomène en vigilance.")
+            else -> {
+                phenomena.entries.sortedBy { it.key.ordinal }.forEachIndexed { index, entry ->
+                    if (index > 0) builder.append("  •  ")
+                    builder.append(entry.key.label).append(" — ")
+                    val start = builder.length
+                    builder.append(entry.value.label)
+                    val color = when (entry.value) {
+                        DepartmentVigilance.GREEN -> Color.rgb(0, 132, 61)
+                        DepartmentVigilance.YELLOW -> Color.rgb(170, 125, 0)
+                        DepartmentVigilance.ORANGE -> Color.rgb(220, 100, 0)
+                        DepartmentVigilance.RED -> Color.rgb(200, 25, 30)
+                    }
+                    builder.setSpan(
+                        android.text.style.ForegroundColorSpan(color),
+                        start, builder.length,
+                        android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                    builder.setSpan(
+                        android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        start, builder.length,
+                        android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            }
+        }
+        if (stale && phenomena != null) builder.append("  ·  dernière donnée valide")
+        view.text = builder
     }
 
     private fun formatVigilanceDate(date: java.time.LocalDate): String =
@@ -788,8 +887,17 @@ class MainActivity : Activity() {
                 marginStart = dp(4)
             })
             panel.addView(buttons)
+            val todayPhenomenaLabel = label("", 11f, muted).apply {
+                setPadding(dp(8), dp(7), dp(8), 0)
+            }
+            val tomorrowPhenomenaLabel = label("", 11f, muted).apply {
+                setPadding(dp(8), dp(3), dp(8), dp(2))
+            }
+            panel.addView(todayPhenomenaLabel)
+            panel.addView(tomorrowPhenomenaLabel)
             updateOfficialVigilanceButtons(
-                departmentCode, todayButton, tomorrowButton, updatedLabel, prefs
+                departmentCode, todayButton, tomorrowButton, updatedLabel, prefs,
+                todayPhenomenaLabel, tomorrowPhenomenaLabel
             )
 
             panel.addView(justifiedLabel(
