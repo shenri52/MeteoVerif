@@ -273,13 +273,15 @@ class OutingAssessmentTest {
         assertEquals(OutingAdvice.NOT_EVALUABLE, OutingAssessment.evaluate(hour(rainCount = 1, dryCount = 1)))
     }
 
-    @Test fun windowsRequireTwoConsecutiveDaylightHours() {
+    @Test fun windowsAcceptOneOrMoreConsecutiveDaylightHours() {
         val daytimeStart = Instant.parse("2026-12-26T10:00:00Z")
         val first = hour(at = daytimeStart)
         val second = hour(at = daytimeStart.plusSeconds(3600L))
         val single = OutingAssessment.windows(listOf(first))
         val daytimeWindow = OutingAssessment.windows(listOf(first, second))
-        assertTrue(single.isEmpty())
+        assertEquals(1, single.size)
+        assertEquals(daytimeStart, single.single().start)
+        assertEquals(daytimeStart.plusSeconds(3600L), single.single().endExclusive)
         assertEquals(1, daytimeWindow.size)
         assertEquals(daytimeStart, daytimeWindow.single().start)
         assertEquals(daytimeStart.plusSeconds(7200L), daytimeWindow.single().endExclusive)
@@ -322,13 +324,17 @@ class OutingAssessmentTest {
         val firstDayHour = hour(at = start)
         val nightHour = hour(at = start.plusSeconds(3600L), isDaylight = false)
         val nextDayHour = hour(at = start.plusSeconds(2 * 3600L))
-        assertTrue(
-            OutingAssessment.windows(listOf(firstDayHour, nightHour, nextDayHour)).isEmpty()
-        )
+        val windows = OutingAssessment.windows(listOf(firstDayHour, nightHour, nextDayHour))
+        assertEquals(2, windows.size)
+        assertEquals(firstDayHour.validAt, windows[0].start)
+        assertEquals(nextDayHour.validAt, windows[1].start)
     }
 
-    @Test fun isolatedFavourableHourIsNotPresentedAsAValidOutingWindow() {
-        assertTrue(OutingAssessment.windows(listOf(hour())).isEmpty())
+    @Test fun isolatedFavourableHourIsPresentedAsAValidOneHourOutingWindow() {
+        val window = OutingAssessment.windows(listOf(hour())).single()
+        assertEquals(OutingAdvice.FAVORABLE, window.advice)
+        assertFalse(window.isIsolatedHazard)
+        assertEquals(3600L, window.endExclusive.epochSecond - window.start.epochSecond)
     }
 
     @Test fun independentFamiliesPreventMeteoFranceDoubleVote() {
