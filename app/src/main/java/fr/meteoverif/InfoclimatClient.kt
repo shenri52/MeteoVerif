@@ -33,26 +33,61 @@ object InfoclimatClient {
 
     fun fetchCached(context: Context, latitude: Double, longitude: Double, forceRefresh: Boolean = false): List<InfoclimatHour> {
         val prefs = context.getSharedPreferences("infoclimat_cache", Context.MODE_PRIVATE)
+        val statusPrefs = context.getSharedPreferences("forecast_cache_status", Context.MODE_PRIVATE)
         removeLegacyCacheEntries(prefs)
-        WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
         val key = "gfs_utc_" + String.format(Locale.US, "%.3f_%.3f", latitude, longitude).replace('.', '_')
         val cached = prefs.getString(key, null)
         val fetchedAt = prefs.getLong(key + "_at", 0L)
-        if (!forceRefresh && cached != null && System.currentTimeMillis() - fetchedAt in 0L until CACHE_TTL_MS) {
-            val decoded = runCatching { decodeCached(JSONObject(cached)) }.getOrNull()
-            if (!decoded.isNullOrEmpty()) return decoded
+        val now = System.currentTimeMillis()
+        val windowStart = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.HOURS)
+        val windowEnd = windowStart.plusSeconds(51 * 3600L)
+        val decoded = cached?.let { runCatching { decodeCached(JSONObject(it)) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+
+        if (cached != null && decoded == null) {
             // A malformed or incomplete cache must not prevent a fresh provider request.
             prefs.edit().remove(key).remove(key + "_at").apply()
         }
-        val fresh = fetch(latitude, longitude)
-        prefs.edit().putString(key, encode(fresh).toString()).putLong(key + "_at", System.currentTimeMillis()).apply()
-        return fresh
+        if (!forceRefresh && decoded != null && fetchedAt in 1L..now &&
+            now - fetchedAt < CACHE_TTL_MS
+        ) {
+            statusPrefs.edit().putBoolean("infoclimat:$key", false).apply()
+            WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
+            return decoded
+        }
+
+        return try {
+            val fresh = fetch(latitude, longitude)
+            val refreshedAt = System.currentTimeMillis()
+            prefs.edit().putString(key, encode(fresh).toString())
+                .putLong(key + "_at", refreshedAt).apply()
+            statusPrefs.edit().putBoolean("infoclimat:$key", false).apply()
+            WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
+            fresh
+        } catch (error: Exception) {
+            val stillRelevant = decoded != null && fetchedAt in 1L..now &&
+                ForecastCachePolicy.hasRelevantHours(decoded.map { it.validAt }, windowStart, windowEnd)
+            if (stillRelevant) {
+                // Preserve the cached three-hour products only while their forecast instants remain visible.
+                statusPrefs.edit().putBoolean("infoclimat:$key", true).apply()
+                decoded!!
+            } else {
+                WeatherCachePruner.prune(prefs, "gfs_utc_", "_at", CACHE_TTL_MS, maxEntries = 12)
+                throw error
+            }
+        }
     }
 
     fun lastFetchedAt(context: Context, latitude: Double, longitude: Double): Long? {
         val prefs = context.getSharedPreferences("infoclimat_cache", Context.MODE_PRIVATE)
         val key = "gfs_utc_" + String.format(Locale.US, "%.3f_%.3f", latitude, longitude).replace('.', '_')
         return prefs.getLong(key + "_at", 0L).takeIf { it > 0L }
+    }
+
+    fun isUsingCacheAfterFailure(context: Context, latitude: Double, longitude: Double): Boolean {
+        val key = "gfs_utc_" + String.format(Locale.US, "%.3f_%.3f", latitude, longitude).replace('.', '_')
+        return context.getSharedPreferences("forecast_cache_status", Context.MODE_PRIVATE)
+            .getBoolean("infoclimat:$key", false)
     }
 
     private fun fetch(latitude: Double, longitude: Double): List<InfoclimatHour> {
