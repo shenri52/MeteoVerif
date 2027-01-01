@@ -560,7 +560,9 @@ class MainActivity : Activity() {
                 if (levels?.todayPhenomena != null) {
                     editor.putString("vigilance_current_day_phenomena", encodeVigilancePhenomena(levels.todayPhenomena))
                         .putLong("vigilance_current_day_phenomena_success_at", checkedAt)
-                } else if (!sameCurrentPhenomenaCache) {
+                } else if (levels != null || !sameCurrentPhenomenaCache) {
+                    // A parsed bulletin with incomplete phenomenon details invalidates
+                    // the old snapshot; only a failed whole-page refresh may reuse it.
                     editor.remove("vigilance_current_day_phenomena")
                         .remove("vigilance_current_day_phenomena_success_at")
                 }
@@ -576,7 +578,7 @@ class MainActivity : Activity() {
                 if (levels?.tomorrowPhenomena != null) {
                     editor.putString("vigilance_tomorrow_day_phenomena", encodeVigilancePhenomena(levels.tomorrowPhenomena))
                         .putLong("vigilance_tomorrow_day_phenomena_success_at", checkedAt)
-                } else if (!sameTomorrowPhenomenaCache) {
+                } else if (levels != null || !sameTomorrowPhenomenaCache) {
                     editor.remove("vigilance_tomorrow_day_phenomena")
                         .remove("vigilance_tomorrow_day_phenomena_success_at")
                 }
@@ -586,8 +588,10 @@ class MainActivity : Activity() {
                 val displayedTomorrow = levels?.tomorrow ?: if (sameTomorrowCache) tomorrowLevel else null
                 val todayReadAt = if (levels?.today != null) checkedAt else currentSuccessAt
                 val tomorrowReadAt = if (levels?.tomorrow != null) checkedAt else tomorrowSuccessAt
-                val displayedTodayPhenomena = levels?.todayPhenomena ?: if (sameCurrentPhenomenaCache) currentPhenomena else null
-                val displayedTomorrowPhenomena = levels?.tomorrowPhenomena ?: if (sameTomorrowPhenomenaCache) tomorrowPhenomena else null
+                val displayedTodayPhenomena = levels?.todayPhenomena
+                    ?: if (levels == null && sameCurrentPhenomenaCache) currentPhenomena else null
+                val displayedTomorrowPhenomena = levels?.tomorrowPhenomena
+                    ?: if (levels == null && sameTomorrowPhenomenaCache) tomorrowPhenomena else null
 
                 if (displayedToday != null) {
                     applyOfficialVigilanceButton(
