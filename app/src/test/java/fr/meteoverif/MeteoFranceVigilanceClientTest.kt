@@ -289,4 +289,97 @@ class MeteoFranceVigilanceClientTest {
             inconsistent, "52", LocalDate.of(2026, 12, 26)))
     }
 
+
+    @Test
+    fun extractsEachPhenomenonAtItsOwnVigilanceLevel() {
+        val bulletin = page(
+            orangeToday = "Aisne (02)Vent",
+            yellowToday = "Aisne (02)Crues\nHaute-Marne (52)Pluie-inondation",
+            yellowTomorrow = "Aisne (02)Neige-verglas"
+        ).replace("2 départements en Jaune", "1 département en Jaune")
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "02", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.ORANGE, levels?.today)
+        assertEquals(
+            mapOf(
+                VigilancePhenomenon.WIND to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW
+            ),
+            levels?.todayPhenomena
+        )
+        assertEquals(
+            mapOf(VigilancePhenomenon.SNOW_ICE to DepartmentVigilance.YELLOW),
+            levels?.tomorrowPhenomena
+        )
+    }
+
+    @Test
+    fun emptyPhenomenonMapIsValidWhenDepartmentHasNoAlert() {
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            page(), "02", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(emptyMap<VigilancePhenomenon, DepartmentVigilance>(), levels?.todayPhenomena)
+        assertEquals(emptyMap<VigilancePhenomenon, DepartmentVigilance>(), levels?.tomorrowPhenomena)
+    }
+
+    @Test
+    fun unknownPhenomenonDoesNotProduceAnIncompletePhenomenonSnapshot() {
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            page(orangeToday = "Aisne (02)Vent, Phénomène inconnu"),
+            "02", LocalDate.of(2026, 12, 26)
+        )
+        assertEquals(DepartmentVigilance.ORANGE, levels?.today)
+        assertNull(levels?.todayPhenomena)
+    }
+
+
+    @Test
+    fun recognizesAllNineOfficialPhenomenaLabels() {
+        val bulletin = page(
+            redToday = "Aisne (02)Canicule",
+            orangeToday = "Aisne (02)Vent, Pluie-inondation, Orages, Neige-verglas, Avalanches, Vagues-submersion",
+            yellowToday = "Aisne (02)Crues, Grand froid"
+        ).replace("1 département en Jaune", "0 départements en Jaune")
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "02", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.RED, levels?.today)
+        assertEquals(
+            mapOf(
+                VigilancePhenomenon.WIND to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.RAIN_FLOOD to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.THUNDERSTORMS to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW,
+                VigilancePhenomenon.SNOW_ICE to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.HEATWAVE to DepartmentVigilance.RED,
+                VigilancePhenomenon.EXTREME_COLD to DepartmentVigilance.YELLOW,
+                VigilancePhenomenon.AVALANCHES to DepartmentVigilance.ORANGE,
+                VigilancePhenomenon.COASTAL_FLOOD to DepartmentVigilance.ORANGE
+            ),
+            levels?.todayPhenomena
+        )
+    }
+
+
+    @Test
+    fun recognizesTomorrowWhenItsDateWrapsToTheNextTextLine() {
+        val bulletin = page(yellowTomorrow = "Haute-Marne (52)Crues")
+            .replace(
+                "Vigilance météo et crues pour Dimanche 27 décembre",
+                "Vigilance météo et crues pour\nDimanche 27 décembre"
+            )
+        val levels = MeteoFranceVigilanceClient.parseCurrentAndNextDayLevels(
+            bulletin, "52", LocalDate.of(2026, 12, 26)
+        )
+
+        assertEquals(DepartmentVigilance.YELLOW, levels?.tomorrow)
+        assertEquals(
+            mapOf(VigilancePhenomenon.FLOODS to DepartmentVigilance.YELLOW),
+            levels?.tomorrowPhenomena
+        )
+    }
+
 }
