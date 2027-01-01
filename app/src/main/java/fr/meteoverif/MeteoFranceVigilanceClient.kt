@@ -122,8 +122,10 @@ internal object MeteoFranceVigilanceClient {
     }
 
     private fun headingLine(text: String, start: Int): String {
-        val end = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
-        return text.substring(start, end)
+        // HTML-to-text conversion may place the date on the line after the heading.
+        // Read a short bounded window and normalize line breaks before parsing it.
+        val end = minOf(text.length, start + 180)
+        return text.substring(start, end).replace('\n', ' ')
     }
 
     private fun parseHeadingDate(heading: String, expectedDate: LocalDate): LocalDate? {
