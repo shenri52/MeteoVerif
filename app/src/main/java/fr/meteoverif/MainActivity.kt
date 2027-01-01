@@ -1921,7 +1921,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             item.forecasts.forEach { forecast ->
                 row.addView(hourCard(forecast, compact = true),
-                    LinearLayout.LayoutParams(dp(116), dp(140)).apply { rightMargin = dp(5) })
+                    LinearLayout.LayoutParams(dp(116), dp(156)).apply { rightMargin = dp(5) })
             }
             horizontal.addView(row)
             detailsContent.addView(horizontal)
@@ -1953,7 +1953,7 @@ class MainActivity : Activity() {
         if (!compact) item.addView(label("Ressenti : ${data.feelsLike?.let { String.format(Locale.FRANCE, "%.1f°", it) } ?: "—"}", 10f, muted))
         item.addView(label("Humidité : ${data.humidityPercent?.let { "$it %" } ?: "—"}", 9f, ink))
         item.addView(label("Vent : ${data.windKmh?.let { String.format(Locale.FRANCE, "%.1f km/h", it) } ?: "—"}", 9f, ink))
-        if (!compact) item.addView(label("Rafales : ${data.gustKmh?.let { String.format(Locale.FRANCE, "%.1f km/h", it) } ?: "—"}", 10f, ink))
+        item.addView(label("Rafales : ${data.gustKmh?.let { String.format(Locale.FRANCE, "%.1f km/h", it) } ?: "—"}", if (compact) 9f else 10f, ink))
         item.addView(label("Pluie : ${formatPrecipitationMm(data.precipitationMmForDisplay) ?: data.precipitationProbabilityForDisplay?.let { "$it %" } ?: "—"}", 9f, ink))
         data.description?.let {
             item.addView(label(it, 10f, muted).apply {
