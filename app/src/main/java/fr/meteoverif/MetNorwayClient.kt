@@ -44,13 +44,15 @@ object MetNorwayClient {
         val windowEnd = windowStart.plusSeconds(51 * 3600L)
         val decoded = cachedJson?.let { runCatching { fromJson(JSONObject(it)) }.getOrNull() }
             ?.takeIf { it.hourly.isNotEmpty() }
+        val cacheHasRelevantHours = decoded != null &&
+            ForecastCachePolicy.hasRelevantHours(decoded.hourly.map { it.validAt }, windowStart, windowEnd)
 
         if (cachedJson != null && decoded == null) {
             // A malformed or unusable cache must not block a fresh provider request.
             prefs.edit().remove(locationKey).remove("${locationKey}_fetched_at")
                 .remove("${locationKey}_cache_until").apply()
         }
-        if (!forceRefresh && decoded != null && now < cachedUntil) {
+        if (!forceRefresh && cacheHasRelevantHours && fetchedAt in 1L..now && now < cachedUntil) {
             statusPrefs.edit().putBoolean("met_norway:$locationKey", false).apply()
             WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
             return decoded
@@ -68,9 +70,8 @@ object MetNorwayClient {
             WeatherCachePruner.prune(prefs, "forecast_", "_fetched_at", CACHE_TTL_MS, maxEntries = 12, expirySuffix = "_cache_until")
             fresh
         } catch (error: Exception) {
-            val stillAllowedAndRelevant = decoded != null && fetchedAt in 1L..now &&
-                now < cachedUntil &&
-                ForecastCachePolicy.hasRelevantHours(decoded.hourly.map { it.validAt }, windowStart, windowEnd)
+            val stillAllowedAndRelevant = cacheHasRelevantHours && fetchedAt in 1L..now &&
+                now < cachedUntil
             if (stillAllowedAndRelevant) {
                 // Respect the provider's Cache-Control/Expires lifetime even during a forced refresh.
                 statusPrefs.edit().putBoolean("met_norway:$locationKey", true).apply()
