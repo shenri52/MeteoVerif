@@ -29,26 +29,61 @@ object OpenMeteoClient {
 
     fun fetchCached(context: Context, latitude: Double, longitude: Double, timezone: String, model: String, forceRefresh: Boolean = false): WeatherSnapshot {
         val prefs = context.getSharedPreferences("open_meteo_cache", Context.MODE_PRIVATE)
-        WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+        val statusPrefs = context.getSharedPreferences("forecast_cache_status", Context.MODE_PRIVATE)
         val key = cacheKey(latitude, longitude, timezone, model)
         val cached = prefs.getString(key, null)
         val fetchedAt = prefs.getLong(key + "_at", 0L)
-        if (!forceRefresh && cached != null && System.currentTimeMillis() - fetchedAt in 0L until CACHE_TTL_MS) {
-            val decoded = runCatching { decode(JSONObject(cached), timezone) }.getOrNull()
-            if (decoded != null && decoded.hourly.isNotEmpty()) return decoded
+        val now = System.currentTimeMillis()
+        val windowStart = java.time.ZonedDateTime.now(ZoneId.of(timezone))
+            .withMinute(0).withSecond(0).withNano(0).toInstant()
+        val windowEnd = windowStart.plusSeconds(48 * 3600L)
+        val decoded = cached?.let { runCatching { decode(JSONObject(it), timezone) }.getOrNull() }
+            ?.takeIf { it.hourly.isNotEmpty() }
+
+        if (cached != null && decoded == null) {
             // A malformed or unusable cache must not block a fresh provider request.
             prefs.edit().remove(key).remove(key + "_at").apply()
         }
-        val fresh = fetch(latitude, longitude, timezone, model)
-        prefs.edit().putString(key, encode(fresh).toString())
-            .putLong(key + "_at", System.currentTimeMillis()).apply()
-        return fresh
+        if (!forceRefresh && decoded != null && fetchedAt in 1L..now &&
+            now - fetchedAt < CACHE_TTL_MS
+        ) {
+            statusPrefs.edit().putBoolean("open_meteo:$key", false).apply()
+            WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+            return decoded
+        }
+
+        return try {
+            val fresh = fetch(latitude, longitude, timezone, model)
+            val refreshedAt = System.currentTimeMillis()
+            prefs.edit().putString(key, encode(fresh).toString())
+                .putLong(key + "_at", refreshedAt).apply()
+            statusPrefs.edit().putBoolean("open_meteo:$key", false).apply()
+            WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+            fresh
+        } catch (error: Exception) {
+            val stillRelevant = decoded != null && fetchedAt in 1L..now &&
+                ForecastCachePolicy.hasRelevantHours(decoded.hourly.map { it.validAt }, windowStart, windowEnd)
+            if (stillRelevant) {
+                // Keep the old payload until a successful replacement is available.
+                statusPrefs.edit().putBoolean("open_meteo:$key", true).apply()
+                decoded!!
+            } else {
+                WeatherCachePruner.prune(prefs, "forecast_utc_v3_", "_at", CACHE_TTL_MS, maxEntries = 24)
+                throw error
+            }
+        }
     }
 
 
     fun lastFetchedAt(context: Context, latitude: Double, longitude: Double, timezone: String, model: String): Long? {
         val prefs = context.getSharedPreferences("open_meteo_cache", Context.MODE_PRIVATE)
         return prefs.getLong(cacheKey(latitude, longitude, timezone, model) + "_at", 0L).takeIf { it > 0L }
+    }
+
+    fun isUsingCacheAfterFailure(context: Context, latitude: Double, longitude: Double, timezone: String, model: String): Boolean {
+        val key = cacheKey(latitude, longitude, timezone, model)
+        return context.getSharedPreferences("forecast_cache_status", Context.MODE_PRIVATE)
+            .getBoolean("open_meteo:$key", false)
     }
 
     private fun cacheKey(latitude: Double, longitude: Double, timezone: String, model: String): String =
