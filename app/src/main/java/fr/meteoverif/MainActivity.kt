@@ -1092,7 +1092,7 @@ class MainActivity : Activity() {
                 allDaylightHoursUnevaluable ->
                     "Avis non évaluable : la vigilance officielle ou les prévisions essentielles sont indisponibles."
                 else ->
-                    "Aucun créneau continu d'au moins deux heures n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
+                    "Aucun créneau d'au moins une heure n'a pu être évalué. L'absence de créneau proposé ne signifie pas qu'il est impossible de sortir."
             }
             val empty = card()
             empty.addView(justifiedLabel(emptyMessage, 11f, muted))
