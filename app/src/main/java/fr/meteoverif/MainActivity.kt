@@ -1055,12 +1055,12 @@ class MainActivity : Activity() {
             val todayPhenomenaLabel = label("", 11f, muted).apply {
                 contentDescription = "Phénomènes de vigilance d'aujourd'hui"
                 gravity = Gravity.START
-                setPadding(dp(8), dp(7), dp(8), dp(2))
+                setPadding(0, dp(7), 0, dp(2))
             }
             val tomorrowPhenomenaLabel = label("", 11f, muted).apply {
                 contentDescription = "Phénomènes de vigilance de demain"
                 gravity = Gravity.START
-                setPadding(dp(8), dp(7), dp(8), dp(2))
+                setPadding(0, dp(7), 0, dp(2))
             }
             val phenomenaColumns = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
