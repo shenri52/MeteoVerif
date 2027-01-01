@@ -1224,8 +1224,6 @@ class MainActivity : Activity() {
             selectedWindows.forEach { window ->
                 val relatedHours = window.hours.mapNotNull { modelHoursByInstant[it.validAt] }
                 val comfort = relatedHours.mapNotNull { it.comfort }.maxByOrNull { it.rank }
-                val risk = if (relatedHours.any { it.risk == null }) null
-                    else relatedHours.mapNotNull { it.risk }.maxByOrNull { it.rank }
                 val panel = card().apply {
                     elevation = 0f
                     background = GradientDrawable().apply {
