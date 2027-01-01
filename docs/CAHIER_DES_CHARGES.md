@@ -34,13 +34,13 @@ Application Android native, gratuite et légère, destinée à comparer les pré
 - Harmoniser unités, fuseaux horaires et échéances sans masquer les périodes de cumul.
 - Afficher une donnée manquante comme indisponible, jamais comme une valeur inventée.
 - Ne comparer les précipitations que lorsque les fenêtres de cumul sont exactement compatibles.
-- Pour les meilleurs créneaux, exclure les données manquantes et préciser les modèles horaires réellement utilisés ; les cumuls GFS sur trois heures ne sont pas assimilés à des cumuls horaires.
+- Pour les avis de sortie, évaluer les 24 heures, jour et nuit, sans transformer l'absence de données en condition favorable. Une période continue d'une heure est affichable ; les heures dangereuses isolées et les plages dangereuses consécutives doivent être conservées. Les cumuls GFS sur trois heures ne sont pas assimilés à des cumuls horaires.
 
 ## 6. Critères de validation
 
 - Recherche, sélection et changement de ville fonctionnels.
 - Résumé, graphique, détail horaire, meilleurs créneaux et À propos accessibles sans blocage.
 - Données cohérentes : heures, unités, valeurs nulles et trous de séries.
-- Créneaux calculés uniquement lorsque suffisamment de modèles horaires sont disponibles ; seuils expliqués à l'écran.
+- Avis de sortie calculés uniquement lorsque les données horaires nécessaires sont disponibles ; vigilance officielle vérifiée pour chaque date ; seuils et facteurs déclencheurs expliqués à l'écran.
 - Installation et mise à jour APK sans désinstallation lorsque la signature est identique.
 - Audit de sécurité et validation générale avant de considérer la version comme définitive.
