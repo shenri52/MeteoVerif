@@ -406,6 +406,53 @@ class MainActivity : Activity() {
     }
 
 
+    private fun pruneVigilanceCache(
+        prefs: android.content.SharedPreferences,
+        departmentCode: String,
+        today: java.time.LocalDate,
+        tomorrow: java.time.LocalDate,
+        now: Long
+    ) {
+        val editor = prefs.edit()
+        val storedDepartment = prefs.getString("vigilance_level_department_code", null)
+        if (storedDepartment != departmentCode) {
+            listOf(
+                "vigilance_level_department_code",
+                "vigilance_current_day_date", "vigilance_current_day_level",
+                "vigilance_current_day_checked_at", "vigilance_current_day_success_at",
+                "vigilance_current_day_phenomena", "vigilance_current_day_phenomena_success_at",
+                "vigilance_tomorrow_day_date", "vigilance_tomorrow_day_level",
+                "vigilance_tomorrow_day_success_at", "vigilance_tomorrow_day_phenomena",
+                "vigilance_tomorrow_day_phenomena_success_at", "vigilance_phenomena_last_attempt_at"
+            ).forEach(editor::remove)
+            editor.apply()
+            return
+        }
+
+        fun purgeDay(prefix: String, expectedDate: java.time.LocalDate) {
+            if (prefs.getString("${prefix}_date", null) != expectedDate.toString()) {
+                listOf("date", "level", "checked_at", "success_at", "phenomena", "phenomena_success_at")
+                    .forEach { editor.remove("${prefix}_${it}") }
+                return
+            }
+            val levelAt = prefs.getLong("${prefix}_success_at", 0L)
+            if (levelAt <= 0L || levelAt > now || now - levelAt > 6L * 60L * 60L * 1000L) {
+                editor.remove("${prefix}_level").remove("${prefix}_success_at")
+            }
+            val phenomenaAt = prefs.getLong("${prefix}_phenomena_success_at", 0L)
+            if (phenomenaAt <= 0L || phenomenaAt > now || now - phenomenaAt > 6L * 60L * 60L * 1000L) {
+                editor.remove("${prefix}_phenomena").remove("${prefix}_phenomena_success_at")
+            }
+        }
+        purgeDay("vigilance_current_day", today)
+        purgeDay("vigilance_tomorrow_day", tomorrow)
+        val lastAttempt = prefs.getLong("vigilance_phenomena_last_attempt_at", 0L)
+        if (lastAttempt <= 0L || lastAttempt > now || now - lastAttempt > 6L * 60L * 60L * 1000L) {
+            editor.remove("vigilance_phenomena_last_attempt_at")
+        }
+        editor.apply()
+    }
+
     private fun updateOfficialVigilanceButtons(
         departmentCode: String,
         todayButton: Button,
@@ -448,6 +495,8 @@ class MainActivity : Activity() {
                 }
                 .apply()
         }
+
+        pruneVigilanceCache(prefs, departmentCode, today, tomorrow, now)
 
         val currentLevel = prefs.getString("vigilance_current_day_level", null)
             ?.let { runCatching { DepartmentVigilance.valueOf(it) }.getOrNull() }
@@ -1603,6 +1652,13 @@ class MainActivity : Activity() {
         header.addView(TextView(this).apply { text = "‹"; textSize = 30f; setTextColor(blue); gravity = Gravity.CENTER; contentDescription = "Retour"; setOnClickListener { rootLayout.removeAllViews(); rootLayout.addView(mainScrollView) } }, LinearLayout.LayoutParams(dp(42), dp(44)))
         pageContent.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
         pageContent.addView(label("À propos", 22f, ink, true).apply { setPadding(0, 0, 0, dp(12)) })
+        pageContent.addView(label("Stockage et cache", 16f, ink, true))
+        pageContent.addView(label(
+            "Les prévisions sont conservées temporairement pour accélérer l'affichage et dépanner en cas de panne réseau : 20 minutes pour Open-Meteo, 1 heure pour Infoclimat et jusqu'à l'expiration autorisée par MET Norway (3 heures au maximum si aucune durée n'est fournie). Les caches sont automatiquement nettoyés, limités à 24 entrées Open-Meteo, 12 Infoclimat et 12 MET Norway. Les anciennes communes ne s'accumulent donc pas sans limite. Les données de vigilance sont limitées au département sélectionné, à aujourd'hui et demain, et sont supprimées lorsqu'elles dépassent six heures ou ne correspondent plus aux dates utiles. L'application ne constitue pas d'historique météo et ne conserve pas indéfiniment les anciennes prévisions.",
+            12f, ink
+        ).apply { setPadding(0, 0, 0, dp(12)) })
+
+
         val identity = card().apply { gravity = Gravity.CENTER_HORIZONTAL }
         identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_brand_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Logo Météo 24h" }, LinearLayout.LayoutParams(dp(92), dp(78)).apply { bottomMargin = dp(6) })
         identity.addView(label("Météo 24h", 18f, blue, true).apply { gravity = Gravity.CENTER })
