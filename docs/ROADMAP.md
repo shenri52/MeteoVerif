@@ -25,7 +25,7 @@ Mise à jour : 1er janvier 2027.
 
 ## Evolution à terminer
 
-Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des phénomènes officiels, suppression de la répétition de la vigilance dans les avis (détail conservé dans « Pourquoi ? »), et synchronisation documentaire. Elles seront intégrées avec les prochaines évolutions retenues avant la prochaine release. Aucune autre évolution fonctionnelle n'est actuellement engagée ; les demandes nouvelles devront être examinées et priorisées avant développement.
+Les corrections de la PR #195 sont en cours : fiabilisation de l'extraction des phénomènes officiels et de leur rafraîchissement, affichage en deux colonnes (demain à gauche, aujourd'hui à droite), conservation du niveau départemental maximal à côté du confort dans les avis, et détail complémentaire des niveaux propres à chaque phénomène dans « Pourquoi ? ». La documentation est synchronisée avec ces choix. Ces corrections seront intégrées avec les prochaines évolutions retenues avant la prochaine release. Aucune autre évolution fonctionnelle n'est actuellement engagée ; les demandes nouvelles devront être examinées et priorisées avant développement.
 
 ## À étudier
 
