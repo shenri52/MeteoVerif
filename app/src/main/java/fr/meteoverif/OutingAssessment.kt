@@ -37,7 +37,7 @@ internal data class OutingHourInput(
     val thermalComfort: ComfortLevel?,
     val dangerousPhenomenon: Boolean = false,
     val modelSignals: List<OutingModelSignal> = emptyList(),
-    val isDaylight: Boolean = true,
+    val isDaylight: Boolean? = true,
     // Evidence from every model that actually worsened the shared comfort assessment.
     // Kept separate from modelSignals so excluded sources (e.g. 3-hour rain totals)
     // can explain comfort without gaining an hourly family vote.
