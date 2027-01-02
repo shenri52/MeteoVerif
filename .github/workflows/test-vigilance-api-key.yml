@@ -1,0 +1,58 @@
+name: Test API Vigilance Météo-France (API Key)
+
+on:
+  push:
+    branches:
+      - test/vigilance-api-key
+
+permissions:
+  contents: read
+
+jobs:
+  test-vigilance-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier la présence du secret
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_VIGILANCE_TOKEN }}
+        run: |
+          if [ -z "$METEOFRANCE_API_KEY" ]; then
+            echo "::error::Le secret METEOFRANCE_VIGILANCE_TOKEN est absent ou vide."
+            exit 1
+          fi
+          echo "Secret présent (valeur masquée)."
+
+      - name: Tester l'endpoint carte de vigilance
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_VIGILANCE_TOKEN }}
+        run: |
+          set +e
+          HTTP_CODE=$(curl --silent --show-error --max-time 30 \
+            --output /tmp/vigilance.json \
+            --write-out "%{http_code}" \
+            --header "Accept: application/json" \
+            --header "apikey: $METEOFRANCE_API_KEY" \
+            "https://public-api.meteofrance.fr/public/DPVigilance/v1/cartevigilance/encours")
+          CURL_STATUS=$?
+          set -e
+
+          if [ "$CURL_STATUS" -ne 0 ]; then
+            echo "::error::Échec réseau curl (code $CURL_STATUS)."
+            exit 1
+          fi
+
+          echo "Code HTTP : $HTTP_CODE"
+          echo "Taille de la réponse : $(wc -c < /tmp/vigilance.json) octets"
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::L'API n'a pas répondu HTTP 200. Vérifier la clé et l'abonnement Bulletin Vigilance."
+            exit 1
+          fi
+
+          if ! jq -e 'type == "object" or type == "array"' /tmp/vigilance.json >/dev/null; then
+            echo "::error::Réponse HTTP 200, mais le contenu n'est pas un JSON exploitable."
+            exit 1
+          fi
+
+          echo "JSON valide."
+          jq -r 'if type == "object" then "Clés racine : " + (keys | join(", ")) else "Racine JSON : tableau de " + (length|tostring) + " éléments" end' /tmp/vigilance.json
