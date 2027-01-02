@@ -91,6 +91,39 @@ jobs:
 
           cat /tmp/vigilance-summary.json
 
+      - name: Comparer la fraîcheur du bulletin texte (facultatif)
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_VIGILANCE_TOKEN }}
+        run: |
+          set -e
+          HTTP_CODE=$(curl --silent --show-error --max-time 30 \
+            --output /tmp/vigilance-textes.json \
+            --write-out "%{http_code}" \
+            --header "Accept: application/json" \
+            --header "apikey: $METEOFRANCE_API_KEY" \
+            "https://public-api.meteofrance.fr/public/DPVigilance/v1/textesvigilance/encours")
+
+          echo "Code HTTP du produit textes : $HTTP_CODE"
+          if [ "$HTTP_CODE" = "200" ]; then
+            if ! jq -e 'type == "object" and (.meta.product_datetime | type == "string")' /tmp/vigilance-textes.json >/dev/null; then
+              echo "::warning::Produit textes reçu mais structure ou métadonnée product_datetime inattendue."
+              exit 0
+            fi
+            CARD_TIME=$(jq -r '.meta.product_datetime // empty' /tmp/vigilance.json)
+            TEXT_TIME=$(jq -r '.meta.product_datetime // empty' /tmp/vigilance-textes.json)
+            echo "Date produit carte : $CARD_TIME"
+            echo "Date produit textes : $TEXT_TIME"
+            if [ "$CARD_TIME" = "$TEXT_TIME" ]; then
+              echo "Les deux produits ont la même date de référence."
+            else
+              echo "::warning::Les produits carte et textes ne sont pas synchronisés. Ne pas utiliser le texte comme s'il décrivait la carte actuelle."
+            fi
+          elif [ "$HTTP_CODE" = "404" ]; then
+            echo "Produit textes indisponible (404 autorisé par la documentation Météo-France)."
+          else
+            echo "::warning::Produit textes non disponible, code HTTP $HTTP_CODE. Le flux carte reste le produit de référence."
+          fi
+
       - name: Conserver le relevé structurel temporaire
         uses: actions/upload-artifact@v4
         with:
