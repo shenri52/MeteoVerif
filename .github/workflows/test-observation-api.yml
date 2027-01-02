@@ -1,0 +1,68 @@
+name: Test API Météo-France Observation
+
+on:
+  push:
+    branches:
+      - test/observation-api
+    paths:
+      - ".github/workflows/test-observation-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-observation-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier la présence du secret
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
+        run: |
+          if [ -z "$METEOFRANCE_API_KEY" ]; then
+            echo "::error::Le secret METEOFRANCE_OBSERVATION_TOKEN est absent ou vide."
+            exit 1
+          fi
+          echo "Secret présent (valeur masquée)."
+
+      - name: Tester la liste des stations
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p observation-result
+          http_code=$(curl --silent --show-error --location \
+            --output observation-result/stations.csv \
+            --write-out "%{http_code}" \
+            --header "apikey: $METEOFRANCE_API_KEY" \
+            "https://public-api.meteofrance.fr/public/DPObs/v2/liste-stations")
+          echo "HTTP: $http_code"
+          if [ "$http_code" != "200" ]; then
+            echo "::error::L'API a répondu HTTP $http_code."
+            head -c 1000 observation-result/stations.csv || true
+            exit 1
+          fi
+          if [ ! -s observation-result/stations.csv ]; then
+            echo "::error::La liste des stations est vide."
+            exit 1
+          fi
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+          path = Path("observation-result/stations.csv")
+          with path.open(encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.reader(f, delimiter=";"))
+          if not rows:
+              raise SystemExit("Réponse CSV sans ligne")
+          print("Colonnes :", " | ".join(rows[0]))
+          print("Nombre de lignes de données :", max(0, len(rows) - 1))
+          for row in rows[1:4]:
+              print("Exemple de station :", " | ".join(row[:8]))
+          PY
+
+      - name: Conserver temporairement la liste publique des stations
+        uses: actions/upload-artifact@v4
+        with:
+          name: meteo-france-observation-stations
+          path: observation-result/stations.csv
+          retention-days: 1
