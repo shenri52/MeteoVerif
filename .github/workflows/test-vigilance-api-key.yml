@@ -52,4 +52,11 @@ jobs:
             paths as $p
             | (($p | map(tostring) | join(".")) // "<racine>")
               + " : " + (getpath($p) | type)
-          ' /tmp/vigilance.json | sed -n '1,250p'
+          ' /tmp/vigilance.json | sed -n '1,250p' | tee /tmp/vigilance-structure.txt
+
+      - name: Conserver le relevé structurel temporaire
+        uses: actions/upload-artifact@v4
+        with:
+          name: vigilance-json-structure
+          path: /tmp/vigilance-structure.txt
+          retention-days: 1
