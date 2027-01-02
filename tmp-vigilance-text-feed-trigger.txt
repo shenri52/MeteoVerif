@@ -1,0 +1,1 @@
+Déclencheur temporaire de comparaison des flux carte et textes.
