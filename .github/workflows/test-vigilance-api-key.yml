@@ -54,6 +54,33 @@ jobs:
               + " : " + (getpath($p) | type)
           ' /tmp/vigilance.json | sed -n '1,250p' | tee /tmp/vigilance-structure.txt
 
+          echo "Résumé des périodes et des départements, sans texte de bulletin :"
+          jq '{
+            warning_type: .product.warning_type,
+            update_time: .product.update_time,
+            periods: [
+              .product.periods[] | {
+                echeance, begin_validity_time, end_validity_time,
+                domain_ids: [.timelaps.domain_ids[].domain_id] | unique,
+                department_02: [
+                  .timelaps.domain_ids[]
+                  | select(.domain_id == "02" or .domain_id == "002")
+                  | {
+                      domain_id, max_color_id,
+                      phenomena: [
+                        .phenomenon_items[] | {
+                          phenomenon_id, phenomenon_max_color_id,
+                          intervals: .timelaps_items
+                        }
+                      ]
+                    }
+                ]
+              }
+            ]
+          }' /tmp/vigilance.json > /tmp/vigilance-summary.json
+
+          cat /tmp/vigilance-summary.json
+
       - name: Conserver le relevé structurel temporaire
         uses: actions/upload-artifact@v4
         with:
