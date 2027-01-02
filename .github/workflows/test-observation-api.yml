@@ -15,15 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Vérifier la présence du secret
+      - name: Vérifier la présence des deux secrets
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
+          METEOFRANCE_PACKAGE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_PACKAGE_TOKEN }}
         run: |
           if [ -z "$METEOFRANCE_API_KEY" ]; then
             echo "::error::Le secret METEOFRANCE_OBSERVATION_TOKEN est absent ou vide."
             exit 1
           fi
-          echo "Secret présent (valeur masquée)."
+          if [ -z "$METEOFRANCE_PACKAGE_API_KEY" ]; then
+            echo "::error::Le secret METEOFRANCE_OBSERVATION_PACKAGE_TOKEN est absent ou vide."
+            exit 1
+          fi
+          echo "Les deux secrets sont présents (valeurs masquées)."
 
       - name: Tester la liste des stations
         env:
@@ -80,7 +85,7 @@ jobs:
 
       - name: Tester le paquet global de toutes les stations
         env:
-          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_PACKAGE_TOKEN }}
         run: |
           set -euo pipefail
           date_utc=$(python - <<'PY'
