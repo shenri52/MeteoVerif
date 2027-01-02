@@ -42,63 +42,87 @@ jobs:
             head -c 1000 observation-result/stations.csv || true
             exit 1
           fi
-          if [ ! -s observation-result/stations.csv ]; then
-            echo "::error::La liste des stations est vide."
-            exit 1
-          fi
           python - <<'PY'
           import csv
           from pathlib import Path
-          path = Path("observation-result/stations.csv")
-          with path.open(encoding="utf-8-sig", newline="") as f:
+          with Path("observation-result/stations.csv").open(encoding="utf-8-sig", newline="") as f:
               rows = list(csv.reader(f, delimiter=";"))
           if not rows:
               raise SystemExit("Réponse CSV sans ligne")
           print("Colonnes :", " | ".join(rows[0]))
           print("Nombre de lignes de données :", max(0, len(rows) - 1))
-          for row in rows[1:4]:
-              print("Exemple de station :", " | ".join(row[:8]))
           PY
 
-      - name: Tester les observations infrahoraire 6 minutes
+      - name: Tester les observations ciblées 6 minutes
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p observation-result
           http_code=$(curl --silent --show-error --location \
             --output observation-result/observation-6m.json \
             --write-out "%{http_code}" \
             --header "apikey: $METEOFRANCE_API_KEY" \
             "https://public-api.meteofrance.fr/public/DPObs/v2/station/infrahoraire-6m?id_station=01014002&format=json")
-          echo "HTTP observation 6 minutes: $http_code"
+          echo "HTTP observation ciblée 6 minutes: $http_code"
           if [ "$http_code" != "200" ]; then
-            echo "::error::L'endpoint 6 minutes a répondu HTTP $http_code."
+            echo "::error::L'endpoint ciblé a répondu HTTP $http_code."
             head -c 1000 observation-result/observation-6m.json || true
             exit 1
           fi
           python - <<'PY'
           import json
           from pathlib import Path
-          path = Path("observation-result/observation-6m.json")
-          data = json.loads(path.read_text(encoding="utf-8-sig"))
-          print("Type JSON :", type(data).__name__)
-          if isinstance(data, list):
-              print("Nombre d'enregistrements :", len(data))
-              if data and isinstance(data[0], dict):
-                  print("Champs du premier enregistrement :", " | ".join(data[0].keys()))
-          elif isinstance(data, dict):
-              print("Clés racine :", " | ".join(data.keys()))
-              for key, value in data.items():
-                  if isinstance(value, list):
-                      print("Liste", key, ":", len(value), "éléments")
-          else:
-              print("Valeur JSON non tabulaire")
+          data = json.loads(Path("observation-result/observation-6m.json").read_text(encoding="utf-8-sig"))
           if not data:
               raise SystemExit("Aucune observation retournée pour la station de test.")
+          print("Observations ciblées reçues :", len(data) if isinstance(data, list) else type(data).__name__)
           PY
 
-      - name: Conserver temporairement la liste publique des stations
+      - name: Tester le paquet global de toutes les stations
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          date_utc=$(python - <<'PY'
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          minute = (now.minute // 6) * 6
+          print(now.replace(minute=minute, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ"))
+          PY
+          )
+          echo "Date UTC demandée : $date_utc"
+          http_code=$(curl --silent --show-error --location \
+            --output observation-result/observations-toutes-stations.geojson \
+            --write-out "%{http_code}" \
+            --header "apikey: $METEOFRANCE_API_KEY" \
+            "https://public-api.meteofrance.fr/public/DPPaquetObs/v1/paquet/stations/infrahoraire-6m?date=$date_utc&format=geojson")
+          echo "HTTP paquet global: $http_code"
+          if [ "$http_code" != "200" ]; then
+            echo "::error::L'endpoint paquet global a répondu HTTP $http_code."
+            head -c 1500 observation-result/observations-toutes-stations.geojson || true
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("observation-result/observations-toutes-stations.geojson").read_text(encoding="utf-8-sig"))
+          if isinstance(data, dict):
+              features = data.get("features", [])
+          elif isinstance(data, list):
+              features = data
+          else:
+              features = []
+          print("Type GeoJSON :", type(data).__name__)
+          print("Nombre de stations avec observation :", len(features))
+          if features:
+              first = features[0]
+              print("Champs de la première station :", " | ".join((first.get("properties") or {}).keys()))
+              print("Coordonnées de la première station :", first.get("geometry", {}).get("coordinates"))
+          else:
+              raise SystemExit("Le paquet global ne contient aucune station.")
+          PY
+
+      - name: Conserver temporairement les résultats
         uses: actions/upload-artifact@v4
         with:
           name: meteo-france-observation-stations
