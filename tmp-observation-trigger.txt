@@ -1,1 +1,0 @@
-Déclenchement temporaire du test isolé de l'API d'observation. Fichier à supprimer immédiatement après le lancement.
