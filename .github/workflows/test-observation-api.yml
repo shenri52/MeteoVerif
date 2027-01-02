@@ -6,7 +6,6 @@ on:
       - test/observation-api
     paths:
       - ".github/workflows/test-observation-api.yml"
-      - "tmp-observation-trigger.txt"
 
 permissions:
   contents: read
@@ -61,9 +60,47 @@ jobs:
               print("Exemple de station :", " | ".join(row[:8]))
           PY
 
+      - name: Tester les observations infrahoraire 6 minutes
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p observation-result
+          http_code=$(curl --silent --show-error --location \
+            --output observation-result/observation-6m.json \
+            --write-out "%{http_code}" \
+            --header "apikey: $METEOFRANCE_API_KEY" \
+            "https://public-api.meteofrance.fr/public/DPObs/v2/station/infrahoraire-6m?id_station=01014002&format=json")
+          echo "HTTP observation 6 minutes: $http_code"
+          if [ "$http_code" != "200" ]; then
+            echo "::error::L'endpoint 6 minutes a répondu HTTP $http_code."
+            head -c 1000 observation-result/observation-6m.json || true
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("observation-result/observation-6m.json")
+          data = json.loads(path.read_text(encoding="utf-8-sig"))
+          print("Type JSON :", type(data).__name__)
+          if isinstance(data, list):
+              print("Nombre d'enregistrements :", len(data))
+              if data and isinstance(data[0], dict):
+                  print("Champs du premier enregistrement :", " | ".join(data[0].keys()))
+          elif isinstance(data, dict):
+              print("Clés racine :", " | ".join(data.keys()))
+              for key, value in data.items():
+                  if isinstance(value, list):
+                      print("Liste", key, ":", len(value), "éléments")
+          else:
+              print("Valeur JSON non tabulaire")
+          if not data:
+              raise SystemExit("Aucune observation retournée pour la station de test.")
+          PY
+
       - name: Conserver temporairement la liste publique des stations
         uses: actions/upload-artifact@v4
         with:
           name: meteo-france-observation-stations
-          path: observation-result/stations.csv
+          path: observation-result/
           retention-days: 1
