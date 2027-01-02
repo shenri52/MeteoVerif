@@ -6,6 +6,7 @@ on:
       - test/observation-api
     paths:
       - ".github/workflows/test-observation-api.yml"
+      - "tmp-observation-trigger.txt"
 
 permissions:
   contents: read
