@@ -85,5 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vigilance-json-structure
-          path: /tmp/vigilance-structure.txt
+          path: |
+            /tmp/vigilance-structure.txt
+            /tmp/vigilance-summary.json
           retention-days: 1
