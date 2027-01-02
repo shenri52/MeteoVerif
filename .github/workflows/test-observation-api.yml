@@ -83,9 +83,9 @@ jobs:
           print("Observations ciblées reçues :", len(data) if isinstance(data, list) else type(data).__name__)
           PY
 
-      - name: Tester le paquet global de toutes les stations
+      - name: Tester les variantes documentées du paquet global
         env:
-          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_OBSERVATION_PACKAGE_TOKEN }}
+          METEOFRANCE_PACKAGE_TOKEN: ${{ secrets.METEOFRANCE_OBSERVATION_PACKAGE_TOKEN }}
         run: |
           set -euo pipefail
           date_utc=$(python - <<'PY'
@@ -96,15 +96,32 @@ jobs:
           PY
           )
           echo "Date UTC demandée : $date_utc"
-          http_code=$(curl --silent --show-error --location \
-            --output observation-result/observations-toutes-stations.geojson \
-            --write-out "%{http_code}" \
-            --header "apikey: $METEOFRANCE_API_KEY" \
-            "https://public-api.meteofrance.fr/public/DPPaquetObs/v1/paquet/stations/infrahoraire-6m?date=$date_utc&format=geojson")
-          echo "HTTP paquet global: $http_code"
-          if [ "$http_code" != "200" ]; then
-            echo "::error::L'endpoint paquet global a répondu HTTP $http_code."
-            head -c 1500 observation-result/observations-toutes-stations.geojson || true
+          success=0
+          for api_path in \
+            "/public/DPPaquetObs/v2/paquet/stations/infrahoraire-6m" \
+            "/public/DPPaquetObs/paquet/stations/infrahoraire-6m"; do
+            safe_name=$(echo "$api_path" | tr '/' '_' | sed 's/^_*//')
+            output="observation-result/${safe_name}.geojson"
+            echo "Test endpoint : $api_path"
+            http_code=$(curl --silent --show-error --location \
+              --output "$output" \
+              --write-out "%{http_code}" \
+              --header "accept: */*" \
+              --header "Authorization: Bearer $METEOFRANCE_PACKAGE_TOKEN" \
+              "https://public-api.meteofrance.fr${api_path}?date=$date_utc&format=geojson")
+            echo "HTTP paquet global ($api_path): $http_code"
+            if [ "$http_code" = "200" ]; then
+              cp "$output" observation-result/observations-toutes-stations.geojson
+              echo "Endpoint fonctionnel : $api_path"
+              success=1
+              break
+            else
+              head -c 1000 "$output" || true
+              echo
+            fi
+          done
+          if [ "$success" -ne 1 ]; then
+            echo "::error::Aucune des deux variantes du paquet global n'a répondu HTTP 200."
             exit 1
           fi
           python - <<'PY'
