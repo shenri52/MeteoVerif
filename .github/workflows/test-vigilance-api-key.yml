@@ -62,6 +62,11 @@ jobs:
               update_time: .product.update_time,
               global_max_color_id: .product.global_max_color_id
             },
+            meta: {
+              product_datetime: .meta.product_datetime,
+              generation_timestamp: .meta.generation_timestamp,
+              snapshot_id_present: (.meta.snapshot_id != null)
+            },
             periods: [
               .product.periods[] | {
                 echeance, begin_validity_time, end_validity_time,
